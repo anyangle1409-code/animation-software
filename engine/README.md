@@ -67,8 +67,8 @@ The rack keypose is HT elevation 78°, elbow flexion 100°. The lockout keypose 
 | Grip error, AC gap | 0.0 mm, 0.0 mm | 0.0 mm, 0.0 mm |
 | Scapulohumeral ratio | 1.92 | 1.92 |
 | Blender vs engine skeleton | 0.0005 mm, 0.09° | 0.004 mm, 0.6° |
-| GLB vs Blender (all sampled frames) | 0.021 mm | 0.027 mm |
-| Mesh checks | 3 warn, 5 fail | 2 ok, 6 fail |
+| GLB vs Blender (all sampled frames) | 0.020 mm | 0.027 mm |
+| Mesh checks | 1 ok, 1 warn, 6 fail | 2 ok, 6 fail |
 | Status | **DRAFT** | **DRAFT** |
 
 Remaining fails (see `results/*.json`):
@@ -79,8 +79,9 @@ Remaining fails (see `results/*.json`):
   - The girdle rule table drives the scapula about the AC joint, and the contact solver can only use ±0.9 of each rule tolerance.
   - Either the unverified rule values or the AC-pivot model is wrong for these skeletons. This is the same question as the a41 "inferior-angle depth" item. It needs the primary tables (below).
 - **Mesh.**
-  - Dumbbell handle inside the closed hand: 133 / 25 vertices on the male, about 320 per hand on the female. The grip radius is taken from the finger bones, not the skin.
-  - Plate contact: 17 / 29 vertices on the male.
+  - Dumbbell handle inside the closed hand (more than 4 mm): 120 / 93 vertices (R/L) on the male, about 320 per hand on the female. The grip radius is taken from the finger bones, not the skin.
+  - Plate contact: 0 / 36 vertices on the male.
+  - Hand self-intersections: 217 on the male, 631 on the female (finger-palm contact in the closed grip).
   - Shoulder edge strain (99.9th percentile): 6.0 on the male, 4.2 on the female.
   - Female shoulder self-intersections: 56.
   - These are model/skin results measured on the bake, not engine bugs. The engine does not modify the models to hide them.

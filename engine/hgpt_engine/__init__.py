@@ -20,4 +20,4 @@ The engine never writes to a model checkpoint. It produces motion JSON; the
 Blender tools apply that motion to a *copy* under a new name.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.3.0-dev"

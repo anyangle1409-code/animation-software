@@ -1,11 +1,12 @@
 """Solve the soft tissue of one shoulder and arm for every distinct pose of a motion (offline authoring, needs scipy).
 
-    python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz [--cell MM] [--half F,F] [--frames F,F] [--state DIR] [--flesh-only 1]
+    python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz [--cell MM] [--half F,F] [--frames F,F] [--state DIR] [--warm DIR] [--flesh-only 1]
 
 Reads the private model package, never writes to it. The result (private as well) holds, for one side, the owned
 vertices, their hand-over weights and the solved skin for each distinct pose, plus the solver's own record.
 Garments (package role "garment") are carried by the same flesh and stored alongside.
 ``--state DIR`` keeps the solved flesh of every pose, so the skin can be worked on without solving the flesh again.
+``--warm DIR`` starts every pose from the flesh of a nearly identical motion (same frame numbers); it is still solved to the same tolerance.
 """
 from __future__ import annotations
 
@@ -58,7 +59,7 @@ def main(a):
     worn = {}
     for g in pkg.meshes:
         if g.role == "garment":
-            co = g.with_keys({})
+            co = g.with_keys(ev.static_values(g))
             q = T.own(co, g.tris)
             if len(q.idx):
                 worn[g.name] = (q, [])
@@ -85,8 +86,14 @@ def main(a):
         state.mkdir(parents=True, exist_ok=True)
     kept = lambda f: state / f"x_{f:g}.npy" if state else None
     cached = lambda f: state is not None and kept(f).exists() and np.load(kept(f), mmap_mode="r").shape == T.lattice.q.shape
+    warm = Path(opt["warm"]) if "warm" in opt else None
+
+    def near(f):
+        p = warm / f"x_{f:g}.npy" if warm else None
+        if p is not None and p.exists() and np.load(p, mmap_mode="r").shape == T.lattice.q.shape:
+            return np.load(p)
     x = T.lattice.q.copy()
-    if not cached(poses[0][0]):
+    if not cached(poses[0][0]) and near(poses[0][0]) is None:
         for u in np.linspace(0, 1, 7)[1:]:
             x, info = T.solve(ev.pose(interpolate_basis({}, poses[0][1], u)), x, iterations=15)
     res, rec, vol, flesh = {}, [], T.lattice.rest_volume_share(), []
@@ -95,7 +102,8 @@ def main(a):
         if cached(f):
             x, info = np.load(kept(f)), {"iterations": 0, "inverted_cells": int((np.linalg.det(T.lattice.deformation(np.load(kept(f)))) <= 0).sum())}
         else:
-            x, info = T.solve(P, x, iterations=45 if not rec else 30)
+            w = near(f)
+            x, info = T.solve(P, x if w is None else w, iterations=45 if not rec else 30)
             if state:
                 np.save(kept(f), x)
         info["flesh_volume_ratio"] = round(float((np.linalg.det(T.lattice.deformation(x)) * vol).sum()), 4)

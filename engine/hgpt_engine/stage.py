@@ -16,7 +16,8 @@ from .skeleton_checks import interpolate_basis, motion_bases
 
 
 class Stage:
-    """``keys``: 'model' = the model's own corrective keys act, 'none' = plain skinning.
+    """``keys``: 'model' = the model's own corrective keys act, 'none' = plain skinning of the standing shape
+    (static keys stay: they are the standing shape).
 
     ``followers``: 'engine' = helpers that repeat an engine bone are driven once, by the engine (v0.3);
     'model' = the model's own drivers move them (as the model was authored);
@@ -25,7 +26,7 @@ class Stage:
     ``layer``: {mesh name: RuntimeLayer} replaces keys and flesh by the exported runtime shapes.
     """
 
-    def __init__(self, package, motion=None, config=None, profile=None, tissue=None, keys="model", followers="engine", layer=None, recorded=None):
+    def __init__(self, package, motion=None, config=None, profile=None, tissue=None, keys="model", followers="engine", layer=None, recorded=None, hands=None, garments=None):
         self.pkg = package if isinstance(package, ModelPackage) else ModelPackage(package)
         self.cfg = load_config(config) if isinstance(config, str) else config
         self.sk = Skeleton.from_profile(profile) if isinstance(profile, (str, bytes)) or hasattr(profile, "__fspath__") else profile
@@ -38,6 +39,8 @@ class Stage:
         self.ev = make_evaluator(self.pkg, self.cfg) if followers == "engine" and self.cfg else \
             RigEvaluator(self.pkg, {"v02": "quaternion_bug_v0_2", "rest": "rest"}.get(followers, "model"))
         self.ev.key_overrides = dict((self.cfg or {}).get("key_overrides", {}))
+        self.hands = hands                      # HandShapes: the closed hands
+        self.garments = garments                # GarmentResult: clothes kept outside the moving skin
         self.recorded = recorded or {}          # {mesh name: (frames, vertices, 3)} geometry recorded elsewhere (e.g. by Blender)
         self._last = (None, None)
 
@@ -63,9 +66,15 @@ class Stage:
         """Triangle indices that are shown: skin under clothing is left out with the model's own vertex groups."""
         m = mesh or self.body
         g = [q for q in (self.cfg or {}).get("hidden_under_garments", []) if q in m.groups]
-        if not g:
+        fitted = self.garments is not None and m.name == self.body.name
+        if fitted:                                               # recomputed over every pose of the exercise
+            g = [q for q in g if q not in [(self.cfg or {}).get("garment_hides", {}).get(n) for n in self.garments.names]]
+        if not g and not fitted:
             return np.arange(len(m.tris))
-        hid = np.any([m.group_weight(q) > 0 for q in g], axis=0)
+        hid = np.any([m.group_weight(q) > 0 for q in g], axis=0) if g else np.zeros(m.n, bool)
+        if fitted:
+            hid = hid.copy()
+            hid[self.garments.hide] = True
         return np.where(~hid[m.tris].any(axis=1))[0]
 
     def matrices(self, mesh, t):
@@ -74,7 +83,7 @@ class Stage:
     def rest(self, mesh=None):
         """The standing surface: resting skeleton, keys as they evaluate there."""
         m = mesh or self.body
-        v = self.ev.key_values(m, self.ev.pose({})) if self.keys == "model" else {}
+        v = self.ev.key_values(m, self.ev.pose({})) if self.keys == "model" else self.ev.static_values(m)
         return apply(blend_matrices(m, skin_matrices(self.pkg, self.ev.pose({}))), m.with_keys(v))
 
     def positions(self, t, mesh=None):
@@ -87,8 +96,10 @@ class Stage:
         B = self.matrices(m, t)
         if self.layer is not None:
             L = self.layer.get(m.name)
-            return apply(B, m.with_keys({}) + (L.delta(t, m.n) if L is not None else 0))
-        X = apply(B, m.with_keys(self.ev.key_values(m, self.pose(t)) if self.keys == "model" else {}))
+            return apply(B, m.with_keys(self.ev.static_values(m)) + (L.delta(t, m.n) if L is not None else 0))
+        if self.garments is not None and m.name in self.garments.names:
+            return self.garments.positions(m.name, t)
+        X = apply(B, m.with_keys(self.ev.key_values(m, self.pose(t)) if self.keys == "model" else self.ev.static_values(m)))
         if self.tissue is not None:
             u = t - int(np.floor(t))
             if u < 1e-9:
@@ -96,11 +107,13 @@ class Stage:
             else:
                 a = int(np.floor(t))
                 X = self.tissue.blend(m.name, self.body.name, X, a) * (1 - u) + self.tissue.blend(m.name, self.body.name, X, a + 1) * u
+        if self.hands is not None:
+            X = self.hands.blend(m.name, self.body.name, X, self.pose(t))
         return X
 
     def regions(self):
         if not hasattr(self, "_regions"):
             i = self.body.dominant_bone()
             dom = [self.pkg.order[k] if k >= 0 else "" for k in i]
-            self._regions = RegionMap(self.sk, thorax_of(self.sk), self.body.with_keys({}), self.body.tris, dom)
+            self._regions = RegionMap(self.sk, thorax_of(self.sk), self.body.with_keys(self.ev.static_values(self.body)), self.body.tris, dom)
         return self._regions

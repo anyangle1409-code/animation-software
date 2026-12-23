@@ -56,6 +56,8 @@ class HandModel:
             k = g[self.index, c]
             W[np.arange(len(W)), np.maximum(k, 0)] += me.w[self.index, c]        # forearm share counts as hand
         self.P, self.W, self.dom = P, W, W.argmax(1)
+        # skin shared between bones is carried badly by plain weights; the elastic flesh corrects it later, so it counts less here
+        self.trust = np.clip((W.max(1) - 0.55) / 0.35, 0.15, 1.0)
         self.used = [np.where(W[:, k + 1] > 0)[0] for k in range(len(self.names))]
         back = np.full(len(rest_co), -1)
         back[self.index] = np.arange(len(self.index))
@@ -197,15 +199,20 @@ class GripSolver:
         self.scale = np.array([1.0, 1.0, 1.0, 1.5, 1.5] + [3.0] * (len(self.keys) - 5))
         self.at = {k: i for i, k in enumerate(self.keys)}
 
-    def decode(self, q):
-        h, at = self.h, self.at
+    @staticmethod
+    def angles(h, a):
+        """Joint angles by name -> turn of every digit bone from the rest pose."""
         ang = {}
         for d in FINGERS:                                       # absolute flexion -> turn from the rest pose
-            ang[f"{d}_1"] = (q[at[f"{d}_mcp"]] - h.rest_angle[f"{d}_1"], q[at[f"{d}_spread"]])
-            ang[f"{d}_2"] = q[at[f"{d}_pip"]] - h.rest_angle[f"{d}_2"]
-            ang[f"{d}_3"] = q[at[f"{d}_dip"]] - h.rest_angle[f"{d}_3"]
-        ang["thumb_1"] = (q[at["thumb_flex"]], q[at["thumb_out"]], q[at["thumb_roll"]])
-        ang["thumb_2"], ang["thumb_3"] = q[at["thumb_mcp"]], q[at["thumb_ip"]]
+            ang[f"{d}_1"] = (a[f"{d}_mcp"] - h.rest_angle[f"{d}_1"], a[f"{d}_spread"])
+            ang[f"{d}_2"] = a[f"{d}_pip"] - h.rest_angle[f"{d}_2"]
+            ang[f"{d}_3"] = a[f"{d}_dip"] - h.rest_angle[f"{d}_3"]
+        ang["thumb_1"] = (a["thumb_flex"], a["thumb_out"], a["thumb_roll"])
+        ang["thumb_2"], ang["thumb_3"] = a["thumb_mcp"], a["thumb_ip"]
+        return ang
+
+    def decode(self, q):
+        ang = self.angles(self.h, {k: q[i] for k, i in self.at.items()})
         c = q[:3] / 1000
         e = unit(np.array([math.tan(math.radians(q[3])), 1.0, math.tan(math.radians(q[4]))]))
         return c, e, ang
@@ -242,8 +249,8 @@ class GripSolver:
         dh, dp = S.sdf_parts(L)
         r = []
         give = np.where(h.dom == 0, o["palm_give"], o["skin_give"])
-        r.append(np.minimum(dh + give, 0) * 1000 * 0.9)
-        r.append(np.minimum(dp - o["head_clearance"], 0) * 1000 * 0.7)
+        r.append(np.minimum(dh + give, 0) * 1000 * 0.9 * h.trust)
+        r.append(np.minimum(dp - o["head_clearance"], 0) * 1000 * 0.7 * h.trust)
         # the hand closes: every finger segment and the palm touch the handle
         for d in FINGERS:
             for j, w in ((1, 0.8), (2, 1.6), (3, 2.0)):
@@ -335,7 +342,8 @@ class GripSolver:
             R, t = D[h.names[k]]
             X = X + h.W[i, k + 1, None] * (h.P[i] @ R.T + t)
         dh, dp = S.sdf_parts(S.local(X, c, e))
-        cost = (np.minimum(dh + 0.0008, 0) ** 2).sum() * 1e6 * 4 + (np.minimum(dp - 0.004, 0) ** 2).sum() * 1e6 * 4
+        u = h.trust[i] ** 2
+        cost = (u * np.minimum(dh + 0.0008, 0) ** 2).sum() * 1e6 * 4 + (u * np.minimum(dp - 0.004, 0) ** 2).sum() * 1e6 * 4
         C, rad = self._spheres(D, "thumb")
         near = 1.0
         for d in ("index", "middle", "ring"):
@@ -412,6 +420,104 @@ class GripSolver:
         rep = {"handle_centre_hand": c.tolist(), "handle_axis_hand": e.tolist(), "finger_basis": {n: B.tolist() for n, B in h.basis(ang).items()},
                "joint_angles": {k: round(float(v), 2) for k, v in zip(self.keys, q)}, "cost": round(self.cost, 3)}
         return rep, X, dh, dp
+
+
+HAND_SKIN = {"bend_mm": 1.6, "bend_open_mm": 3.0, "membrane_mm": 1.5, "slide_mm": 14.0, "fold_reach_m": 0.010, "fold_open_m": (0.003, 0.012),
+             "smooth_field": 3, "limit_mm": 2.5, "limit": (0.60, 1.60), "contact_reach_mm": 9.0, "contact_gap_mm": 0.15,
+             "contact_rounds": 16, "crease_mm": 4.0, "crease_max_mm": 5.0, "iterations": 40}
+FLESH = ("weights", "elastic")          # how the hand's flesh follows its bones: the rig's skin weights, or solid cells around the bones
+
+
+class HandSkin:
+    """Skin of the closed hand, constant during an exercise: creases press flat, digits do not enter each other,
+    and the skin lies on the equipment. Works in the model's rest space with only the fingers closed."""
+
+    def __init__(self, pkg, evaluator, hand: HandModel, solid, rest_co, options=None):
+        from .deform import bone_share
+        self.pkg, self.ev, self.hand, self.solid, self.rest = pkg, evaluator, hand, solid, rest_co
+        me = pkg.body
+        self.w = bone_share(me, pkg, [hand.sk.side_bone("hand", hand.side)] + [b for b in hand.bone.values()] +
+                            [hand.sk.side_bone(f"metacarpal_{f}", hand.side) for f in FINGERS if hand.sk.side_bone(f"metacarpal_{f}", hand.side) in hand.sk.bones])
+        self.idx = np.where(self.w > 0.02)[0]
+        x = hand.to_hand(rest_co[self.idx])[:, 0] / hand.head["middle_1"][0]
+        t = np.clip((x - 0.05) / 0.30, 0, 1)                                     # hands over to the arm across the wrist
+        self.w = t * t * (3 - 2 * t)
+        from .skin_layer import SkinLayer
+        self.layer = SkinLayer(rest_co, me.tris, self.idx, self.w, {**HAND_SKIN, **(options or {})})
+        self._flesh = None
+
+    def flesh(self):
+        """Elastic cells around the hand's bones (built on first use)."""
+        if self._flesh is None:
+            from .deform import bone_share
+            from .hand_tissue import HandFlesh
+            from .meshops import vertex_normals
+            hand, pkg, me = self.hand, self.pkg, self.pkg.body
+            arm = [hand.sk.side_bone("forearm", hand.side), hand.sk.side_bone("hand", hand.side)] + list(hand.bone.values()) + \
+                [b for b in pkg.bone_index if b.startswith(("forearm_tw", "metacarpal_", "hand_")) and b.endswith(hand.sk.side_bone("hand", hand.side)[-2:])]
+            tris = me.tris[:, ::-1] if np.linalg.det(hand.H.T @ hand.M) < 0 else me.tris          # left hands live in a mirrored frame
+            self._flesh = HandFlesh(hand, self.rest, tris, bone_share(me, pkg, arm) > 0.5, self.idx, self._normals(vertex_normals(self.rest, me.tris)))
+        return self._flesh
+
+    def _normals(self, N):
+        return N @ (self.hand.H.T @ self.hand.M).T
+
+    def _carried(self, grip, how):
+        """Flesh under the skin with the fingers closed: positions, gradients, record."""
+        h = self.hand
+        if how == "elastic":
+            X, F, info = self.flesh().solve(GripSolver.angles(h, grip["joint_angles"]))
+            A = h.H.T @ h.M                                                      # rest space -> hand frame directions
+            return (X @ h.H.T + h.wjc) @ h.M, np.einsum("ji,cjk,kl->cil", A, F, A), info
+        from .deform import blend_matrices, skin_matrices
+        basis = {n: np.block([[np.array(B), np.zeros((3, 1))], [np.zeros((1, 3)), np.ones((1, 1))]]) for n, B in grip["finger_basis"].items()}
+        M = blend_matrices(self.pkg.body, skin_matrices(self.pkg, self.ev.pose(basis)))[self.idx]
+        return np.einsum("cij,cj->ci", M[:, :3, :3], self.rest[self.idx]) + M[:, :3, 3], M[:, :3, :3], {}
+
+    def solve(self, grip, how="auto"):
+        """(posed positions of ``idx`` with the arm at rest, hand-over weights, record). ``grip`` from GripSolver.result.
+
+        ``how``: one of FLESH, or 'auto' = try the simple one, and the elastic one when crossings are left; keep the cleaner result."""
+        out = None
+        for m in (FLESH if how == "auto" else (how,)):
+            y, w, rec = self._solve(grip, m)
+            if out is None or (rec["crossings"], rec["too_deep"]) < (out[2]["crossings"], out[2]["too_deep"]):
+                out = y, w, rec
+            if not rec["crossings"] and not rec["too_deep"]:
+                break
+        return out
+
+    def _solve(self, grip, how):
+        h = self.hand
+        X, F, info = self._carried(grip, how)
+        c, e = np.array(grip["handle_centre_hand"]), np.array(grip["handle_axis_hand"])
+        R, o = self.solid.frame(c, e, (0, 0, 1.0))
+        A = R @ h.H.T @ h.M                                                      # rest space -> dumbbell
+        b = R @ (-h.H.T @ h.wjc - o)
+        dist = lambda y: self.solid.sdf(y @ A.T + b)
+        palm = h.to_hand(self.rest[self.idx])[:, 0] < 1.02 * h.head["middle_1"][0]
+        give = np.where(palm, 0.0015, 0.0010)
+
+        def obstacle(y):
+            d = dist(y)
+            g = np.zeros_like(y)
+            near = d < 0.003
+            if near.any():
+                q = y[near]
+                for k in range(3):
+                    s = np.zeros(3)
+                    s[k] = 2e-5
+                    g[near, k] = dist(q + s) - dist(q - s)
+                g[near] /= np.maximum(np.linalg.norm(g[near], axis=1), 1e-12)[:, None]
+            return d, g, give
+        y, rec = self.layer.relax(X, F, obstacle=obstacle)
+        rec.pop("state")
+        rec["flesh"], rec["flesh_from"] = info, how
+        d = dist(y)
+        k = classify(d)
+        rec.update({"crossings_flesh": len(self.layer.crossings(X)), "touching": int((k == 1).sum()), "pressed_in_2_to_4_mm": int((k == 2).sum()),
+                    "too_deep": int((k == 3).sum()), "deepest_mm": round(float(-min(d.min(), 0) * 1000), 2), "moved_mm": round(float(np.linalg.norm(y - X, axis=1).max() * 1000), 2)})
+        return y, self.w, rec
 
 
 def contact_report(hand, dh, dp):

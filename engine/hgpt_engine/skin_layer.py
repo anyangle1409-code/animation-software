@@ -27,6 +27,7 @@ DEFAULTS = {
     "contact_rounds": 12, "contact_steps": 10, "contact_weight": 25.0, "contact_gap_mm": 0.25, "contact_reach_mm": 16.0,
     "time_passes": 2, "time_sigma": 1.5, "time_weight": 1.5,            # steadiness over a run of poses (sigma in poses)
     "crease_mm": 10.0, "crease_gain": 1.35, "crease_keep": 0.75, "crease_max_mm": 16.0,     # a crossing within one small crease is smoothed instead
+    "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
 
 
@@ -73,6 +74,8 @@ class SkinLayer:
         m = len(u)
         self.Le = sp.csr_matrix((np.r_[np.ones(m), -np.ones(m)], (np.r_[np.arange(m), np.arange(m)], u.T.ravel())), shape=(m, n))
         self._folds()
+        self.rest_pairs = mo.intersecting_triangles(P, T)[0]
+        self.defect = self._rings(self.rest_pairs, o["defect_rings"]) if len(self.rest_pairs) else np.zeros(n, bool)
 
     def _folds(self):
         """Pairs of skin walls that face each other closely at rest."""
@@ -136,12 +139,13 @@ class SkinLayer:
             G = 0.4 * G + 0.6 * (self.avg @ G)
         return G.reshape(-1, 3, 3)
 
-    def relax(self, X, F, state=None, target=None):
+    def relax(self, X, F, state=None, target=None, obstacle=None):
         """Skin over the flesh positions X with the deformation gradient F at every vertex.
 
         ``state`` is the record's ``state`` of a neighbouring pose (where every vertex sat on the flesh, and
         where creases had to be eased); it saves time and keeps neighbouring poses alike. ``target``: positions the
-        skin should stay close to (used to keep a sequence steady).
+        skin should stay close to (used to keep a sequence steady). ``obstacle``: function of positions that returns
+        (signed distance to equipment, outward direction, how far skin may press in); skin is kept outside of it.
         """
         o, n = self.o, len(X)
         if np.abs(X - self.P).max() < 1e-9:
@@ -149,12 +153,19 @@ class SkinLayer:
         G = self._smooth(F)
         u = self.opened(X)
         start, touch, ease = state if state is not None else (None, np.zeros(n, bool), np.ones(n))
-        y, rec, state = self._solve(X, G, u, start, touch, 1 + (ease - 1) * o["crease_keep"], target)
+        y, rec, state = self._solve(X, G, u, start, touch, 1 + (ease - 1) * o["crease_keep"], target, obstacle)
         rec.update({"opened": round(float(u.max()), 3), "state": state})
         return y, rec
 
     def crossings(self, y):
         return mo.intersecting_triangles(y, self.T)[0]
+
+    def split_known(self, pairs):
+        """(crossings to answer for, crossings beside skin that already crosses at rest in the source)."""
+        if not len(pairs) or not self.defect.any():
+            return pairs, pairs[:0]
+        k = self.defect[self.T[pairs[:, 0]]].any(1) & self.defect[self.T[pairs[:, 1]]].any(1)
+        return pairs[~k], pairs[k]
 
     def _rings(self, pairs, rings):
         """Vertices within a few edges of the given triangles."""
@@ -217,7 +228,7 @@ class SkinLayer:
         T, half = self.T, 0.5 * self.o["contact_gap_mm"] / 1000
         fn, vn = mo.face_normals(y, T), mo.vertex_normals(y, T)
         V, N, O = [], [], []
-        i = np.where(near)[0]
+        i = np.where(near & ~self.defect)[0]
         if len(i):
             i = i[self._inside(y, i)]
         if len(i):
@@ -264,7 +275,7 @@ class SkinLayer:
         f, h = np.where(~self.pin)[0], np.where(self.pin)[0]
         return sl.splu(A[f][:, f].tocsc(), permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}, diag_pivot_thresh=0.0), A[f][:, h], f, h
 
-    def _solve(self, X, G, u, start, touch, ease, target=None):
+    def _solve(self, X, G, u, start, touch, ease, target=None, obstacle=None):
         from .lattice import polar
         o, n, a = self.o, len(X), self.area
         lb = (o["bend_mm"] + u * (o["bend_open_mm"] - o["bend_mm"])) / 1000
@@ -303,10 +314,19 @@ class SkinLayer:
         plane = (np.zeros(0, int), np.zeros((0, 3)), np.zeros(0))
         if touch.any():                                          # skin that touched in the neighbouring pose
             plane = self._planes(y, touch)
-        hold = a.copy()
-        hold[plane[0]] *= 1 + o["contact_weight"]
+        near_solid = np.zeros(n, bool)
+
+        def weights():
+            hold = a.copy()
+            hold[plane[0]] *= 1 + o["contact_weight"]
+            if obstacle is not None:
+                d, _, give = obstacle(y)
+                near_solid[:] |= d < 1e-4 - give
+                hold[near_solid] = a[near_solid] * (1 + o["contact_weight"])
+            return hold
+        hold = weights()
         lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
-        first, cross, rounds, it, total = None, np.zeros((0, 2), int), 0, 0, 0
+        first, cross, known, rounds, it, total = None, np.zeros((0, 2), int), (), 0, 0, 0
         gs, fs = [], []
         while True:
             it, total = it + 1, total + 1
@@ -319,6 +339,13 @@ class SkinLayer:
             i, nq, off = plane
             if len(i):                                           # flesh gives way where skin meets skin
                 p[i] = y[i] + nq * np.maximum(off - np.sum(y[i] * nq, 1), 0)[:, None]
+            if obstacle is not None:                             # skin lies on the equipment instead of in it
+                d, out, give = obstacle(p)
+                deep = d < -give
+                p = p + out * np.where(deep, -give - d, 0)[:, None]
+                if (deep & ~near_solid).any() and it % 4 == 0:
+                    hold = weights()
+                    lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
             e = y[E0] - y[E1]
             ln = np.maximum(np.linalg.norm(e, axis=1), 1e-9)
             c = e * (np.clip(ln / rest, *o["limit"]) * rest / ln - 1)[:, None]
@@ -351,7 +378,7 @@ class SkinLayer:
             y[h] = X[h]
             if it < (o["iterations"] if rounds == 0 else o["contact_steps"]) and not (step < o["tolerance_mm"] / 1000 and it > 3):
                 continue
-            cross = self.crossings(y)
+            cross, known = self.split_known(self.crossings(y))
             if first is None:
                 first = len(cross)
             if not len(cross) or rounds == o["contact_rounds"]:
@@ -370,8 +397,7 @@ class SkinLayer:
                 i, nq, off = self._planes(y, self._rings(cross[~local], 3), cross[~local])
                 old = ~np.isin(plane[0], i)                      # planes that work stay as they are
                 plane = tuple(np.concatenate([k[old], v]) for k, v in zip(plane, (i, nq, off)))
-            hold = a.copy()
-            hold[plane[0]] *= 1 + o["contact_weight"]
+            hold = weights()
             lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
         foot, nor, at = self._foot(y, X, VN, nor)
         still = np.zeros(n, bool)
@@ -380,7 +406,7 @@ class SkinLayer:
         return y, {"iterations": total, "last_step_mm": round(step * 1000, 3),
                    "off_flesh_mm": round(float(np.abs(np.sum(d * nor, 1)).max()) * 1000, 2),
                    "slide_mm": round(float(np.linalg.norm(y - X, axis=1).max()) * 1000, 2),
-                   "crossings_before_contact": first, "crossings": len(cross), "touching_vertices": int(still.sum()),
+                   "crossings_before_contact": first, "crossings": len(cross), "crossings_at_source_defect": len(known), "touching_vertices": int(still.sum()),
                    "smoothed_vertices": int((ease > 1.2).sum())}, (at, still, ease)
 
     def _foot(self, y, X, VN, nor):

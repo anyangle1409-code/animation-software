@@ -1,0 +1,77 @@
+"""Exercise definition + model -> motion with a solved grip (offline authoring; the grip needs scipy).
+
+    python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve]
+
+Writes into OUT_DIR (private data, never committed):
+  motion.json              the motion (every frame, both arms, both dumbbells)
+  grip_R.json, grip_L.json how each hand closes round the handle
+  hand_R.npz, hand_L.npz   the skin of the closed hand (constant during the exercise)
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from hgpt_engine.adapter import load_config, thorax_of            # noqa: E402
+from hgpt_engine.arm import ArmChain                               # noqa: E402
+from hgpt_engine.deform import ModelPackage                        # noqa: E402
+from hgpt_engine.girdle import GirdleSolver                        # noqa: E402
+from hgpt_engine.grip import GripSolver, HandModel, HandSkin, contact_report  # noqa: E402
+from hgpt_engine.ownership import make_evaluator                   # noqa: E402
+from hgpt_engine.press import ExerciseGenerator2, load_definition  # noqa: E402
+from hgpt_engine.skeleton import Skeleton                          # noqa: E402
+from hgpt_engine.solids import DumbbellSolid                       # noqa: E402
+
+
+def setup(pkg_dir, profile, adapter):
+    sk, pkg, cfg = Skeleton.from_profile(profile), ModelPackage(pkg_dir), load_config(adapter)
+    return sk, pkg, cfg, make_evaluator(pkg, cfg), ArmChain(sk, GirdleSolver(sk, thorax_of(sk)))
+
+
+def solve_hand(args):
+    pkg_dir, profile, adapter, exercise, out, side, keep = args
+    sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter)
+    d = load_definition(exercise)
+    e = next(q for q in d["equipment"] if q["hand"] == side)
+    me, solid = pkg.body, DumbbellSolid(e)
+    rest = me.with_keys(ev.key_values(me, ev.pose({})))
+    h = HandModel(pkg, sk, side, ch.side[side], rest, me.tris)
+    f, t = Path(out) / f"grip_{side}.json", time.time()
+    if keep and f.exists():
+        rep = json.loads(f.read_text())
+    else:
+        G = GripSolver(h, solid)
+        rep, _, dh, dp = G.result(G.solve())
+        rep["bones_only_contact"] = contact_report(h, dh, dp)
+        f.write_text(json.dumps(rep))
+    K = HandSkin(pkg, ev, h, solid, rest)
+    y, w, rec = K.solve(rep)
+    rec["seconds"] = round(time.time() - t, 1)
+    np.savez_compressed(Path(out) / f"hand_{side}.npz", idx=K.idx, w=w, P=y, meta=json.dumps(rec))
+    return side, rec
+
+
+def main(a):
+    opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
+    pkg_dir, profile, adapter, exercise, out = a[:5]
+    Path(out).mkdir(parents=True, exist_ok=True)
+    with ProcessPoolExecutor(2) as ex:
+        for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep") for s in "RL"]):
+            print(side, json.dumps(rec), flush=True)
+    sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter)
+    ch.grip = {s: json.loads((Path(out) / f"grip_{s}.json").read_text()) for s in "RL"}
+    follow = cfg.get("ownership", {}).get("engine_follower", {}).get("follows", {})
+    m = ExerciseGenerator2(sk, load_definition(exercise), ch, follow).generate()
+    (Path(out) / "motion.json").write_text(json.dumps(m))
+    H = np.array([[q[s]["wjc"] for s in "RL"] for q in m["solver"]])
+    print("frames", len(m["frames"]), "loop closes to %.6f mm" % (np.linalg.norm(H[0] - H[-1], axis=1).max() * 1000))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

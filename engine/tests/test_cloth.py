@@ -1,0 +1,149 @@
+"""Elastic garments, clothing checks and the repair of inside-out parts (the solvers need scipy; skipped without it)."""
+import types
+
+import numpy as np
+import pytest
+
+pytest.importorskip("scipy")
+from hgpt_engine import meshops as mo  # noqa: E402
+from hgpt_engine.cloth_checks import check_clothes  # noqa: E402
+from hgpt_engine.coverage import FAST, FULL  # noqa: E402
+from hgpt_engine.garment import ClothSheet, GarmentFit, wear  # noqa: E402
+from hgpt_engine.repair import turn_out, winding  # noqa: E402
+from synthetic import edges_of, tube  # noqa: E402
+
+
+def body(rings=61, seg=40, r=0.05, bulge=0.0, at=0.25):
+    co, tris = tube(rings=rings, seg=seg, radius=r, length=0.5)
+    k = 1 + bulge / r * np.exp(-((co[:, 2] - at) / 0.04) ** 2)
+    co[:, :2] *= k[:, None]
+    return co, tris
+
+
+def sleeve(r=0.053, roll=False, rings=25, seg=36):
+    """Open tube over the middle of the body; ``roll`` turns the last rows of the hem over to the inside."""
+    co, tris = tube(rings=rings, seg=seg, radius=r, length=0.16)
+    n = rings * seg
+    tris = tris[(tris < n).all(1)]
+    co = co[:n] + [0, 0, 0.17]
+    if roll:
+        z = co[:, 2].copy()
+        top = 0.17 + 0.16 * (rings - 4) / (rings - 1)
+        m = z > top + 1e-9
+        co[m, 2] = 2 * top - z[m]
+        co[m, :2] *= (r - 0.0008) / r
+    return co, tris
+
+
+def test_with_the_body_at_rest_the_garment_does_not_move():
+    B, BT = body()
+    G, T = sleeve()
+    fit = GarmentFit(G, T, B, BT)
+    assert np.allclose(fit.gap0, 0.003, atol=3e-4)
+    X, rec = wear(ClothSheet(G, T, fit), [B, B])
+    assert np.abs(X[-1] - G).max() < 2e-6
+
+
+def test_cloth_does_not_follow_skin_that_only_slides_along():
+    """The same surface with its vertices moved 30 mm along itself: glued cloth would be dragged 30 mm."""
+    B, BT = body()
+    G, T = sleeve()
+    S = B.copy()
+    S[:, 2] += 0.03 * np.sin(np.pi * np.clip(B[:, 2] / 0.5, 0, 1))
+    X, _ = wear(ClothSheet(G, T, GarmentFit(G, T, B, BT)), [B + (S - B) * u for u in np.linspace(.1, 1, 10)])
+    assert np.linalg.norm(X[-1] - G, axis=1).max() < 0.0015
+
+
+def test_a_growing_bulge_pushes_the_cloth_out_and_never_through():
+    B, BT = body()
+    G, T = sleeve()
+    fit = GarmentFit(G, T, B, BT)
+    run = [body(bulge=0.012 * u)[0] for u in np.linspace(.1, 1, 10)]
+    X, rec = wear(ClothSheet(G, T, fit), run)
+    assert min(r["least_gap_mm"] for r in rec) > 0.6
+    assert not len(mo.cross_intersections(run[-1], BT, X[-1], T)[0])
+    r = np.linalg.norm(X[-1][:, :2], axis=1)
+    assert r.max() == pytest.approx(0.0635, abs=0.0015)                               # skin at 62 mm plus the smallest gap
+    s = mo.edge_stretch(G, X[-1], edges_of(T))[0]
+    assert s.max() < 1.35
+
+
+def test_rolled_hem_is_not_pushed_the_wrong_way():
+    B, BT = body()
+    G, T = sleeve(roll=True)
+    fit = GarmentFit(G, T, B, BT)
+    radial = G * [1, 1, 0] / np.linalg.norm(G[:, :2], axis=1)[:, None]
+    assert np.sum(fit.out0 * radial, 1).min() > 0.9                                   # also on the inner side of the hem
+    X, _ = wear(ClothSheet(G, T, fit), [body(bulge=0.004 * u, at=0.30)[0] for u in (.5, 1)])
+    r0, r1 = np.linalg.norm(G[:, :2], axis=1), np.linalg.norm(X[-1][:, :2], axis=1)
+    assert (r1 - r0).min() > -0.001 and (r1 - r0).max() < 0.007
+
+
+def test_covered_skin_stays_away_from_the_hem():
+    B, BT = body()
+    G, T = sleeve()
+    c = GarmentFit(G, T, B, BT).covered(G, B, len(B))
+    z = B[c][:, 2]
+    assert c.any() and z.min() > 0.17 + 0.010 and z.max() < 0.33 - 0.010
+
+
+# ------------------------------------------------------------------ checks
+def stage(bad_frame=None, hole=False, n=24):
+    B, BT = body()
+    G, T = sleeve()
+    big = body(bulge=0.008)[0]
+    m0 = types.SimpleNamespace(name="skin", role="body", n=len(B), tris=BT, edges=edges_of(BT))
+    m1 = types.SimpleNamespace(name="sleeve", role="garment", n=len(G), tris=T, edges=edges_of(T))
+    vis = np.arange(len(BT))
+    if hole:                                                                          # skin under the cloth is left out
+        z = B[BT][:, :, 2]
+        vis = vis[(z.max(1) < 0.18) | (z.min(1) > 0.32)]
+    return types.SimpleNamespace(body=m0, n=n, pkg=types.SimpleNamespace(meshes=[m0, m1], meta={"name": "tube"}), visible_tris=lambda: vis, rest=lambda m=None: G if m is m1 else B,
+                                 positions=lambda t, m=None: G if m is m1 else (big if t == bad_frame else B))
+
+
+def row(cl, id):
+    return next(r for r in cl.rows if r["id"] == id)
+
+
+def test_skin_through_cloth_in_one_unsampled_frame_is_found():
+    assert row(check_clothes(stage(), FULL, workers=1)[0], "clothes.skin_through")["level"] == "ok"
+    fast = row(check_clothes(stage(9), FAST, workers=1)[0], "clothes.skin_through")
+    assert fast["level"] == "ok" and not fast["coverage"]["complete"]                 # missed, and the row says it is incomplete
+    r = row(check_clothes(stage(9), FULL, workers=1)[0], "clothes.skin_through")
+    assert r["level"] == "fail" and r["frame"] == 9 and r["value"] > 20 and r["highlight"]["points"]
+
+
+def test_skin_left_out_under_cloth_is_reported_but_does_not_count_as_showing():
+    r = row(check_clothes(stage(9, hole=True), FULL, workers=1)[0], "clothes.skin_through")
+    assert r["level"] == "ok" and " 0 more" not in r["note"]
+
+
+# ------------------------------------------------------------------ inside-out parts
+def finger(mirrored):
+    seg = 28
+    x = np.concatenate([np.linspace(-0.06, -0.01, 9), np.linspace(-0.006, 0.012, 7), np.linspace(0.016, 0.070, 15)])
+    r = np.where(x < -0.008, 0.030, np.where(x < 0.013, 0.030 - 0.022 * np.clip((x + 0.006) / 0.018, 0, 1), 0.008))
+    a = np.linspace(0, 2 * np.pi, seg, endpoint=False)
+    co = np.array([[q * np.cos(t), q * np.sin(t), h] for h, q in zip(x, r) for t in a] + [[0, 0, x[0]], [0, 0, x[-1]]])
+    tris = tube(rings=len(x), seg=seg)[1]
+    if mirrored:
+        m = co[:, 2] > 0.0145
+        co[m, 1] *= -1
+    return co, tris
+
+
+def test_inside_out_finger_is_turned_right_side_out_and_nothing_else_moves():
+    good, tris = finger(False)
+    bad, _ = finger(True)
+    base, tip, axis = np.array([0, 0, 0.012]), np.array([0, 0, 0.070]), np.array([0, 1.0, 0])
+    e = edges_of(tris)
+    assert winding(bad, tris, np.array([[0, 0, .05]]))[0] == pytest.approx(-1, abs=1e-6)
+    X, rec = turn_out(bad, tris, e, base, tip, axis, reach=0.075)
+    assert rec["turned_vertices"] > 300 and rec["crossing_pairs_after"] == 0 and rec["winding_in_part_after"] == pytest.approx(1)
+    far = good[:, 2] < -0.012
+    assert np.abs(X[far] - good[far]).max() < 1e-12
+    out = good[:, 2] > 0.03
+    assert np.linalg.norm(X[out] - good[out], axis=1).max() < 1e-9                    # the finger itself keeps its exact size and shape
+    Y, rec = turn_out(good, tris, e, base, tip, axis, reach=0.075)
+    assert rec["turned_vertices"] == 0 and np.array_equal(Y, good)                    # a healthy finger is left alone

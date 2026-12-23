@@ -151,3 +151,56 @@ def tube(rings=24, seg=20, radius=0.05, length=0.5):
 def edges_of(tris):
     e = np.sort(np.vstack([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
     return np.unique(e, axis=0)
+
+
+# ------------------------------------------------------------------ a small model package
+def write_package(path, driver=True, static=0.004, helper=True, sleeve=True):
+    """A tube along +X (trunk bone, then an arm bone that starts in its middle) as a model package on disk.
+
+    Keys: ``shape`` (static, no driver, moves the tip outwards) and ``bulge`` (driven by the arm's turn). ``helper_l`` is a rig bone the
+    model's own driver turns with the arm. ``sleeve`` adds a wider open tube as a garment. Returns the path.
+    """
+    import json
+    from pathlib import Path
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    M = lambda x, y=0.0, z=0.0: [[0, 1, 0, x], [-1, 0, 0, y], [0, 0, 1, z], [0, 0, 0, 1]]             # bone +Y = armature... +X is the bone's X; kept simple
+    bone = lambda n, p, x, L=0.25: {"name": n, "parent": p, "deform": True, "length": L, "matrix_local": M(x), "inherit_rotation": True, "inherit_scale": "FULL",
+                                    "use_local_location": True, "use_connect": False, "rotation_mode": "XYZ", "constraints": []}
+    bones = [bone("trunk", None, 0.0), bone("arm", "trunk", 0.25), bone("ref", "trunk", 0.25)] + ([bone("helper", "trunk", 0.25)] if helper else [])
+    diff = {"name": "e", "type": "ROTATION_DIFF", "targets": [{"object": "R", "bone": b, "transform_type": "LOC_X", "transform_space": "WORLD_SPACE", "rotation_mode": "AUTO", "data_path": ""} for b in ("arm", "ref")]}
+    drv = lambda path_, i, ex: {"data_path": path_, "array_index": i, "type": "SCRIPTED", "expression": ex, "variables": [diff], "keyframes": [], "modifiers": []}
+    arrays, meshes = {}, []
+
+    def add(i, name, role, co, tris, w, keys=(), drivers=()):
+        p = f"m{i}_"
+        groups = ["trunk", "arm"] + (["helper"] if helper else [])
+        W = np.column_stack([w, np.zeros(len(co))]) if helper else w
+        r, g = np.nonzero(W > 0)
+        arrays.update({p + "co": co.astype(np.float64), p + "loop_v": tris.ravel(), p + "poly_start": np.arange(len(tris)) * 3, p + "poly_total": np.full(len(tris), 3), p + "poly_smooth": np.zeros(len(tris), bool),
+                       p + "poly_mat": np.zeros(len(tris), int), p + "w_start": np.concatenate([[0], np.cumsum(np.bincount(r, minlength=len(co)))]), p + "w_group": g, p + "w_val": W[r, g]})
+        blocks = [{"name": "Basis", "value": 1.0, "mute": False, "min": 0.0, "max": 1.0, "vertex_group": ""}]
+        for j, (n, v, idx, d) in enumerate(keys, 1):
+            blocks.append({"name": n, "value": v, "mute": False, "min": 0.0, "max": 1.0, "vertex_group": ""})
+            arrays[f"{p}k{j}_i"], arrays[f"{p}k{j}_d"] = idx, d
+        meshes.append({"index": i, "name": name, "role": role, "vertices": len(co), "polygons": len(tris), "vertex_groups": groups, "smooth_polygons": 0, "custom_normals": False, "modifiers": [],
+                       "materials": [], "shape_keys": {"blocks": blocks, "drivers": list(drivers), "action": None} if keys else None, "uv": False})
+    co, tris = tube(rings=41, seg=24, radius=0.05, length=0.5)
+    co = co[:, [2, 0, 1]]                                                              # along +X, still outward
+    t = np.clip((co[:, 0] - 0.20) / 0.10, 0, 1)
+    w = np.column_stack([1 - t, t])
+    out = co * [0, 1, 1] / 0.05
+    tip, mid = np.where(co[:, 0] > 0.42)[0], np.where(np.abs(co[:, 0] - 0.35) < 0.03)[0]
+    add(0, "skin", "body", co, tris, w, [("shape", 1.0, tip, out[tip] * static), ("bulge", 0.0, mid, out[mid] * 0.010)], [drv('key_blocks["bulge"].value', 0, "min(1.0, e / 1.0)")] if driver else [])
+    if sleeve:
+        c2, t2 = tube(rings=17, seg=24, radius=0.053, length=0.16)
+        keep = np.arange(len(c2) - 2)
+        t2 = t2[(t2 < len(keep)).all(1)]                                                # open ends
+        c2 = c2[keep][:, [2, 0, 1]] + [0.17, 0, 0]
+        t = np.clip((c2[:, 0] - 0.20) / 0.10, 0, 1)
+        add(1, "sleeve", "garment", c2, t2, np.column_stack([1 - t, t]))
+    meta = {"format": "hgpt.model_package/1", "name": "synthetic arm", "source_file": "", "source_sha256": "", "blender": "", "armature": "R", "armature_matrix_identity": True, "armature_action": None, "bones": bones,
+            "bone_drivers": [drv('pose.bones["helper"].rotation_euler', 2, "e")] if helper else [], "meshes": meshes, "privacy": "synthetic"}
+    (path / "package.json").write_text(json.dumps(meta))
+    np.savez(path / "package.npz", **arrays)
+    return path

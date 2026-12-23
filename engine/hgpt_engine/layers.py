@@ -50,6 +50,45 @@ class TissueResult:
         return X
 
 
+class HandShapes:
+    """The closed hand of one or both sides (files written by tools/generate_motion.py): one constant shape that rides on the hand bone."""
+
+    def __init__(self, files, sk):
+        self.side = {}
+        for s, p in files.items():
+            z = np.load(p, allow_pickle=True)
+            b = sk.side_bone("hand", s)
+            self.side[s] = {"bone": b, "inv": np.linalg.inv(sk.bones[b].rest), "idx": z["idx"], "w": z["w"], "P": z["P"].astype(float)}
+
+    def blend(self, mesh_name, body_name, X, pose):
+        if mesh_name != body_name:
+            return X
+        X = X.copy()
+        for h in self.side.values():
+            D = pose[h["bone"]] @ h["inv"]
+            i, w = h["idx"], h["w"][:, None]
+            X[i] = X[i] * (1 - w) + (h["P"] @ D[:3, :3].T + D[:3, 3]) * w
+        return X
+
+
+class GarmentResult:
+    """Clothes fitted to the solved skin (file written by tools/fit_garments.py)."""
+
+    def __init__(self, path):
+        z = np.load(path, allow_pickle=True)
+        self.P = {str(z[k]): z[k[:-5] + "_P"] for k in z.files if k.endswith("_name")}
+        self.names, self.hide = list(self.P), z["hide"]
+        self.reps, self.rep_of_frame = z["reps"], z["rep_of_frame"]
+
+    def at(self, name, f):
+        return self.P[name][int(np.where(self.reps == self.rep_of_frame[int(f)])[0][0])].astype(float)
+
+    def positions(self, name, t):
+        a = int(np.floor(t))
+        u = t - a
+        return self.at(name, a) if u < 1e-9 else self.at(name, a) * (1 - u) + self.at(name, a + 1) * u
+
+
 def smooth_in_time(D, period_frames, sigma=1.1):
     """Gaussian smoothing over consecutive poses, exact for straight-line change; the ends are held (rests of the press)."""
     if sigma <= 0 or len(D) < 3:
@@ -99,12 +138,12 @@ def distinct_frames(arrays, tol=1e-9):
     return reps, idx
 
 
-def build_layer(mesh, evaluator, pkg, bases, tissue, body_name, tolerance_mm=0.15, max_shapes=24, sigma=1.1):
+def build_layer(mesh, evaluator, pkg, bases, tissue, body_name, tolerance_mm=0.15, max_shapes=24, sigma=1.1, hands=None, garments=None):
     """Compress model keys + solved flesh of one mesh into a :class:`RuntimeLayer`.
 
     Returns the layer and a report with the largest remaining error over every frame.
     """
-    co = mesh.with_keys({})
+    co = mesh.with_keys(evaluator.static_values(mesh))
     flat = [np.concatenate([np.asarray(b[k])[:3].ravel() for k in sorted(b)]) for b in bases]
     reps, index = distinct_frames(flat)
     # poses in the order of the lift, so that smoothing in time means something
@@ -116,6 +155,10 @@ def build_layer(mesh, evaluator, pkg, bases, tissue, body_name, tolerance_mm=0.1
         X = apply(S, keyed)
         if tissue is not None:
             X = tissue.blend(mesh.name, body_name, X, f)
+        if hands is not None:
+            X = hands.blend(mesh.name, body_name, X, P)
+        if garments is not None and mesh.name in garments.names:
+            X = garments.at(mesh.name, f)
         D.append(rest_delta(S, X, co)[0])
         B.append(S)
     D = np.stack(D)

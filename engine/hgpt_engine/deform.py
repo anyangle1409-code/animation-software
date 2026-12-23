@@ -137,6 +137,13 @@ class ModelPackage:
         self.bone_rec = {b["name"]: b for b in self.meta["bones"]}
         deform = {n for n, b in bones.items() if b.deform}
         self.meshes = [MeshData(r, self.arrays, deform, self.bone_index) for r in self.meta["meshes"]]
+        self.repairs = None                                  # static repair of a source defect (hgpt_engine/repair.py), kept outside the source
+        f = path / "repairs.npz"
+        if f.exists():
+            z = np.load(f)
+            self.repairs = json.loads(str(z["meta"]))
+            self.mesh(self.repairs["mesh"]).keys.append({"name": self.repairs["name"], "value": 1.0, "mute": False, "min": 0.0, "max": 1.0,
+                                                         "vertex_group": "", "index": z["index"], "delta": np.asarray(z["delta"], float)})
 
     @property
     def body(self) -> MeshData:
@@ -408,6 +415,10 @@ class RigEvaluator:
         return out
 
     # -- shape keys ---------------------------------------------------------
+    def static_values(self, mesh: MeshData) -> dict[str, float]:
+        """Keys without a driver: part of the standing shape itself (static keys, adapter overrides, repairs)."""
+        return {k["name"]: float(self.key_overrides.get(k["name"], k["value"])) for k in mesh.keys if k["name"] not in mesh.key_drivers}
+
     def key_values(self, mesh: MeshData, pose) -> dict[str, float]:
         out = {}
         for k in mesh.keys:
@@ -457,6 +468,12 @@ def blend_matrices(mesh: MeshData, S: np.ndarray) -> np.ndarray:
     if mesh.unweighted.any():
         B[mesh.unweighted] = np.eye(3, 4)
     return B
+
+
+def bone_share(mesh: MeshData, pkg: ModelPackage, names) -> np.ndarray:
+    """Per vertex: how much of its skin weight belongs to the named bones (0..1)."""
+    ids = [pkg.bone_index[n] for n in names if n in pkg.bone_index]
+    return np.where(np.isin(mesh.w_bone, ids), mesh.w, 0).sum(1)
 
 
 def apply(B: np.ndarray, co: np.ndarray) -> np.ndarray:

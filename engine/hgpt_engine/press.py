@@ -13,7 +13,7 @@ import numpy as np
 from . import __version__
 from .exercise import EASINGS, ExerciseError
 from .ik import solve_pose
-from .rotations import to_quat_wxyz
+from .rotations import to_quat_wxyz, unit
 
 SCHEMA = "hgpt.exercise/2"
 FIELDS = ("elbow_flexion", "forearm_lean_in", "forearm_lean_forward", "elbow_flare", "palm_yaw", "wrist_extension")
@@ -55,6 +55,14 @@ def load_definition(path):
     if errs:
         raise ExerciseError("; ".join(errs))
     return d
+
+
+def dumbbell_axes(axis, up):
+    """Orientation of a dumbbell whose heads stand level: columns are its local x, y (up) and z (along the handle)."""
+    z = unit(np.asarray(axis, float))
+    y = np.asarray(up, float) - (np.asarray(up, float) @ z) * z
+    y = unit(y)
+    return np.column_stack([np.cross(y, z), y, z])
 
 
 class ExerciseGenerator2:
@@ -143,17 +151,21 @@ class ExerciseGenerator2:
 
     def generate(self):
         frames, infos, eq = [], [], {e["hand"]: [] for e in self.d.get("equipment", [])}
-        cache = {}
+        cache = {}                                               # orientation of each dumbbell in its hand, fixed at the first frame
         for f in range(self.d["frame_count"]):
             basis, info = self.solve_frame(f)
             frames.append({"rot": {n: to_quat_wxyz(B[:3, :3]) for n, B in basis.items()},
                            "loc": {n: B[:3, 3].tolist() for n, B in basis.items()
                                    if B.shape == (4, 4) and np.linalg.norm(B[:3, 3]) > 1e-9}})
-            for s in eq:
+            pose = self.sk.fk(basis)
+            for s in eq:                                         # the dumbbell is held: it turns with the hand, never inside it
                 i = info[s]
-                eq[s].append({"centre": i.get("handle", i["wjc"]), "axis": i.get("handle_axis", [1.0, 0, 0])})
+                c, a = i.get("handle", i["wjc"]), i.get("handle_axis", [1.0, 0, 0])
+                H = pose[self.sk.side_bone("hand", s)][:3, :3]
+                if s not in cache:
+                    cache[s] = H.T @ dumbbell_axes(a, self.sk.up)
+                eq[s].append({"centre": c, "axis": a, "rotation": to_quat_wxyz(H @ cache[s])})
             infos.append(info)
-        del cache
         return {"format": "hgpt.motion/1", "engine_version": __version__, "exercise": self.d["id"],
                 "exercise_version": self.d.get("version"), "skeleton": self.sk.name, "fps": self.d["fps"],
                 "frame_count": self.d["frame_count"],

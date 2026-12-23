@@ -201,6 +201,13 @@
   "HGPT_HIDE_UNDER_SHORTS_SUPPLIED",
   "HGPT_HIDE_UNDER_SHOES"
  ],
+ "garment_hides": {
+  "HGPT_Female_SportsBra_Supplied": "HGPT_HIDE_UNDER_SPORTSBRA_SUPPLIED"
+ },
+ "garment_hides_note": "a garment that moves with the arms gets its hidden skin recomputed over every pose of the exercise; the model's own group was made for one pose and leaves holes at the back of the armpit once the skin slides",
+ "source_repairs": {
+  "HGPT_ENGINE_REPAIR_INSIDE_OUT": "both thumbs are stored inside out in the source. The engine turns them right side out in its own copy (hgpt_engine/repair.py). The left thumb is also wired to the back of the wrist, which only new mesh connectivity can cure: 77 triangle pairs still cross there at rest"
+ },
  "key_overrides": {
   "R54_BREATH": 0.0,
   "R54_BLINK": 0.0,

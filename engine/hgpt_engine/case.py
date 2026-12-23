@@ -1,0 +1,67 @@
+"""A *case*: one version of one model doing one exercise, described by a small private JSON file.
+
+Verification, pictures, videos, export and the viewer all start from the same case, so versions are always compared
+with the same model source, equipment, cameras, frames and definitions. Paths may be relative to the case file.
+
+    {"label": "Male 07c, v0.3", "version": "v0.3", "package": "...", "adapter": "male07c", "profile": "...", "motion": "...",
+     "tissue": {"R": "...", "L": "..."}, "hands": {"R": "...", "L": "..."}, "garments": "...", "followers": "engine", "keys": "model",
+     "recorded": {"mesh name": "positions.npy"}, "equipment": {measured dimensions that replace those in the motion}}
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from .equipment_checks import equipment_pose
+from .layers import GarmentResult, HandShapes, TissueResult
+from .solids import DumbbellSolid
+from .stage import Stage
+
+COLOUR = {"body": (.80, .70, .62), "garment": (.20, .27, .36), "footwear": (.75, .75, .78), "hair": (.30, .22, .17), "equipment": (.32, .33, .35)}
+
+
+class Case:
+    def __init__(self, spec: dict, base="."):
+        base = Path(base)
+        at = lambda p: str(p if Path(p).is_absolute() else base / p)
+        self.spec, self.label, self.version = spec, spec["label"], spec.get("version", "")
+        self.motion = json.loads(Path(at(spec["motion"])).read_text())
+        for e in self.motion["equipment"].values():              # the same real dumbbell for every version
+            e["definition"] = {**e["definition"], **spec.get("equipment", {})}
+        both = lambda k: {s: at(p) for s, p in spec[k].items()} if spec.get(k) else None
+        self.stage = Stage(at(spec["package"]), self.motion, spec["adapter"], at(spec["profile"]), keys=spec.get("keys", "model"),
+                           followers=spec.get("followers", "engine"), tissue=TissueResult(both("tissue")) if both("tissue") else None,
+                           recorded={n: np.load(at(p), mmap_mode="r") for n, p in spec.get("recorded", {}).items()})
+        if both("hands"):
+            self.stage.hands = HandShapes(both("hands"), self.stage.sk)
+        if spec.get("garments"):
+            self.stage.garments = GarmentResult(at(spec["garments"]))
+        self.solids = {s: DumbbellSolid(e["definition"]) for s, e in self.motion["equipment"].items()}
+
+    @classmethod
+    def load(cls, path):
+        path = Path(path)
+        return cls(json.loads(path.read_text()), path.parent)
+
+    @property
+    def others(self):
+        """Visible meshes besides the body."""
+        return [m for m in self.stage.pkg.meshes if m is not self.stage.body and m.role in ("garment", "footwear", "hair")]
+
+    def dumbbell(self, side, t, seg=32):
+        c, R = equipment_pose(self.motion["equipment"][side], t)
+        P, T = self.solids[side].mesh(seg)
+        return P @ R.T + c, T
+
+    def objects(self, t, colours=None, equipment=True):
+        """Everything visible at frame t for the picture renderer. ``colours``: per-vertex colours of the body."""
+        st, b = self.stage, self.stage.body
+        out = [{"P": st.positions(t), "tris": b.tris[st.visible_tris()], "colour": COLOUR["body"] if colours is None else colours, "name": b.name}]
+        out += [{"P": st.positions(t, m), "tris": m.tris, "colour": COLOUR[m.role], "name": m.name} for m in self.others]
+        if equipment:
+            for s in self.solids:
+                P, T = self.dumbbell(s, t)
+                out.append({"P": P, "tris": T, "colour": COLOUR["equipment"], "flat": True, "name": f"dumbbell_{s}"})
+        return out

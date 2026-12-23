@@ -1,0 +1,26 @@
+{
+  "id": "hgpt_girdle_rules_v1",
+  "status": "REFERENCE_RANGE_UNVERIFIED",
+  "applies_to": "humerothoracic elevation in or near the scapular plane (plane of elevation 0-60 deg), arm raised actively, standing",
+  "independent_variable": "humerothoracic elevation, deg (ISB Y-X-Y, 0 = arm hanging)",
+  "angles_deg_from_rest": "each value is the change from the rest (arm hanging) value",
+  "knots": [0, 30, 60, 90, 120, 150, 170],
+  "rules": {
+    "ST_upward_rotation":   {"values": [0, 4, 13, 24, 35, 45, 50], "tolerance": 8},
+    "ST_posterior_tilt":    {"values": [0, 1, 4, 8, 13, 19, 23],   "tolerance": 8},
+    "ST_internal_rotation": {"values": [0, 1, 2, 2, 1, -2, -4],    "tolerance": 8},
+    "SC_elevation":         {"values": [0, 1, 3, 5, 7, 8, 9],      "tolerance": 5},
+    "SC_retraction":        {"values": [0, 2, 5, 8, 11, 14, 15],   "tolerance": 7},
+    "SC_posterior_axial_rotation": {"values": [0, 1, 4, 10, 18, 26, 30], "tolerance": 10}
+  },
+  "derived_checks": {
+    "GH_elevation_max_deg": 125,
+    "scapulohumeral_ratio_above_30deg": {"expected": 2.0, "range": [1.4, 3.0], "definition": "d(GH elevation)/d(ST upward rotation)"}
+  },
+  "sources": [
+    {"ref": "Ludewig PM et al. Motion of the shoulder complex during multiplanar humeral elevation. J Bone Joint Surg Am 2009;91(2):378-389 (bone-pin study, ISB sequences)", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2657311", "use": "pattern: clavicle elevation, retraction and posterior axial rotation; scapular upward rotation, posterior tilt, small internal-rotation change"},
+    {"ref": "Inman VT, Saunders JB, Abbott LC. Observations on the function of the shoulder joint. J Bone Joint Surg 1944;26:1-30", "use": "overall 2:1 glenohumeral:scapulothoracic rhythm"},
+    {"ref": "docs/CLAUDE_SHOULDER_R58_HANDOFF_20261020.md (this repository)", "use": "earlier project summary: SC elevation typically under 10 deg; scapular upward rotation about 50-60 deg at maximum"}
+  ],
+  "verification_note": "The knot values are a smooth reference curve chosen inside the ranges these sources describe. The primary tables could not be read in this session (pmc.ncbi.nlm.nih.gov is outside the session's network allowlist), so every value must be checked against Ludewig 2009 Table/Figures before this rule table can leave REFERENCE_RANGE_UNVERIFIED. The a41 male investigation files (girdle_rules_v1.py, girdle_rule_table_v1.json, male_model_offsets_v1.py) were not found in animation-software, PT-App or Home-Gym-PT-Models, so this table is not derived from them."
+}

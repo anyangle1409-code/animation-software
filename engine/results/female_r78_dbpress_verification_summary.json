@@ -1,0 +1,1404 @@
+{
+ "format": "hgpt.verification_summary/1",
+ "model": "female_r78",
+ "status": "DRAFT",
+ "summary": {
+  "ok": 61,
+  "warn": 9,
+  "fail": 2
+ },
+ "rows": [
+  {
+   "check": "skeleton.joint_offset_drift_mm",
+   "side": null,
+   "level": "ok",
+   "value": 8.54583310691029e-13,
+   "frame": 9,
+   "bound": {
+    "warn": 0.01,
+    "fail": 0.1
+   },
+   "detail": "bones other than the scapula must not translate relative to their parent"
+  },
+  {
+   "check": "skeleton.scapula_pivot_translation_mm_max",
+   "side": null,
+   "level": "ok",
+   "value": 19.36900137044869,
+   "frame": 39,
+   "bound": null,
+   "detail": "informational: scapula head translation that keeps the AC joint congruent"
+  },
+  {
+   "check": "skeleton.acromioclavicular_gap_mm",
+   "side": "R",
+   "level": "ok",
+   "value": 7.618987121887055e-06,
+   "frame": 27,
+   "bound": {
+    "warn": 1,
+    "fail": 3
+   },
+   "detail": "acromion point on the scapula vs lateral clavicle end"
+  },
+  {
+   "check": "skeleton.acromioclavicular_gap_mm",
+   "side": "L",
+   "level": "ok",
+   "value": 6.983788547326453e-06,
+   "frame": 59,
+   "bound": {
+    "warn": 1,
+    "fail": 3
+   },
+   "detail": "acromion point on the scapula vs lateral clavicle end"
+  },
+  {
+   "check": "skeleton.side_labels_consistent_with_profile",
+   "side": null,
+   "level": "ok",
+   "value": null,
+   "frame": null,
+   "bound": null,
+   "detail": "bone suffix '_l' is on the ANATOMICAL RIGHT of this model"
+  },
+  {
+   "check": "limits.HT.elevation",
+   "side": "R",
+   "level": "ok",
+   "value": 159.9999741617601,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.EL.flexion",
+   "side": "R",
+   "level": "ok",
+   "value": 100.0000206998463,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.GH.elevation",
+   "side": "R",
+   "level": "ok",
+   "value": 113.7183513734615,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.SC.elevation",
+   "side": "R",
+   "level": "ok",
+   "value": 7.085285739249527,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.SC.retraction",
+   "side": "R",
+   "level": "ok",
+   "value": 18.177901616590116,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.SC.posterior_axial_rotation",
+   "side": "R",
+   "level": "ok",
+   "value": 26.37807331644789,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.ST.upward_rotation",
+   "side": "R",
+   "level": "ok",
+   "value": 41.63381570202876,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.ST.posterior_tilt",
+   "side": "R",
+   "level": "ok",
+   "value": 18.991673704226596,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.ST.internal_rotation",
+   "side": "R",
+   "level": "ok",
+   "value": 4.075378054740774,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "girdle.ST_upward_rotation.deviation_deg",
+   "side": "R",
+   "level": "ok",
+   "value": 0.0017504768920382219,
+   "frame": 16,
+   "bound": {
+    "warn": 4.0,
+    "fail": 8.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.ST_posterior_tilt.deviation_deg",
+   "side": "R",
+   "level": "warn",
+   "value": 5.986890026927792,
+   "frame": 40,
+   "bound": {
+    "warn": 4.0,
+    "fail": 8.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.ST_internal_rotation.deviation_deg",
+   "side": "R",
+   "level": "warn",
+   "value": 7.200376788678169,
+   "frame": 36,
+   "bound": {
+    "warn": 4.0,
+    "fail": 8.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.SC_elevation.deviation_deg",
+   "side": "R",
+   "level": "ok",
+   "value": 0.00031858091238623487,
+   "frame": 16,
+   "bound": {
+    "warn": 2.5,
+    "fail": 5.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.SC_retraction.deviation_deg",
+   "side": "R",
+   "level": "warn",
+   "value": 6.300325510358849,
+   "frame": 57,
+   "bound": {
+    "warn": 3.5,
+    "fail": 7.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.SC_posterior_axial_rotation.deviation_deg",
+   "side": "R",
+   "level": "ok",
+   "value": 0.0012949526248959842,
+   "frame": 59,
+   "bound": {
+    "warn": 5.0,
+    "fail": 10.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.GH_elevation_max_deg",
+   "side": "R",
+   "level": "ok",
+   "value": 113.7183513734615,
+   "frame": 40,
+   "bound": {
+    "warn": 120,
+    "fail": 125
+   },
+   "detail": ""
+  },
+  {
+   "check": "girdle.scapulohumeral_ratio",
+   "side": "R",
+   "level": "ok",
+   "value": 1.916948517644795,
+   "frame": null,
+   "bound": [
+    1.4,
+    3.0
+   ],
+   "detail": "slope of GH elevation against ST upward rotation, HT > 30 deg"
+  },
+  {
+   "check": "scapulothoracic.AI_into_thorax_mm",
+   "side": "R",
+   "level": "warn",
+   "value": 9.124161678807711,
+   "frame": 39,
+   "bound": {
+    "warn": 5,
+    "fail": 12
+   },
+   "detail": "change from rest, model back-skin surface; positive = moved into the ribcage"
+  },
+  {
+   "check": "scapulothoracic.AI_away_from_thorax_mm",
+   "side": "R",
+   "level": "ok",
+   "value": 6.074873906824265,
+   "frame": 32,
+   "bound": {
+    "warn": 8,
+    "fail": 20
+   },
+   "detail": "change from rest; positive = lifting off the ribcage (winging)"
+  },
+  {
+   "check": "scapulothoracic.TS_into_thorax_mm",
+   "side": "R",
+   "level": "fail",
+   "value": 15.343796884783247,
+   "frame": 39,
+   "bound": {
+    "warn": 5,
+    "fail": 12
+   },
+   "detail": "change from rest, model back-skin surface; positive = moved into the ribcage"
+  },
+  {
+   "check": "scapulothoracic.TS_away_from_thorax_mm",
+   "side": "R",
+   "level": "ok",
+   "value": -0.6393163712283267,
+   "frame": 79,
+   "bound": {
+    "warn": 8,
+    "fail": 20
+   },
+   "detail": "change from rest; positive = lifting off the ribcage (winging)"
+  },
+  {
+   "check": "girdle.GH_centre_rise_mm_max",
+   "side": "R",
+   "level": "ok",
+   "value": 18.73269747515316,
+   "frame": 39,
+   "bound": null,
+   "detail": "informational: shoulder-joint elevation from girdle motion"
+  },
+  {
+   "check": "limits.HT.elevation",
+   "side": "L",
+   "level": "ok",
+   "value": 159.99997015693998,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.EL.flexion",
+   "side": "L",
+   "level": "ok",
+   "value": 100.00000457036649,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.GH.elevation",
+   "side": "L",
+   "level": "ok",
+   "value": 114.23869894995737,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.SC.elevation",
+   "side": "L",
+   "level": "ok",
+   "value": 7.0852983016402105,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.SC.retraction",
+   "side": "L",
+   "level": "ok",
+   "value": 18.177913306744337,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.SC.posterior_axial_rotation",
+   "side": "L",
+   "level": "ok",
+   "value": 26.37812636973396,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.ST.upward_rotation",
+   "side": "L",
+   "level": "ok",
+   "value": 41.63387735456236,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.ST.posterior_tilt",
+   "side": "L",
+   "level": "ok",
+   "value": 20.132102499898124,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "limits.ST.internal_rotation",
+   "side": "L",
+   "level": "ok",
+   "value": 4.116222814155812,
+   "frame": null,
+   "bound": null,
+   "detail": ""
+  },
+  {
+   "check": "girdle.ST_upward_rotation.deviation_deg",
+   "side": "L",
+   "level": "ok",
+   "value": 0.0017300557469432931,
+   "frame": 17,
+   "bound": {
+    "warn": 4.0,
+    "fail": 8.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.ST_posterior_tilt.deviation_deg",
+   "side": "L",
+   "level": "ok",
+   "value": 3.2809279296088203,
+   "frame": 29,
+   "bound": {
+    "warn": 4.0,
+    "fail": 8.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.ST_internal_rotation.deviation_deg",
+   "side": "L",
+   "level": "warn",
+   "value": 7.149589230939383,
+   "frame": 46,
+   "bound": {
+    "warn": 4.0,
+    "fail": 8.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.SC_elevation.deviation_deg",
+   "side": "L",
+   "level": "ok",
+   "value": 0.0003148603510352288,
+   "frame": 17,
+   "bound": {
+    "warn": 2.5,
+    "fail": 5.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.SC_retraction.deviation_deg",
+   "side": "L",
+   "level": "warn",
+   "value": 6.300223704240379,
+   "frame": 55,
+   "bound": {
+    "warn": 3.5,
+    "fail": 7.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.SC_posterior_axial_rotation.deviation_deg",
+   "side": "L",
+   "level": "ok",
+   "value": 0.0010632262286733862,
+   "frame": 32,
+   "bound": {
+    "warn": 5.0,
+    "fail": 10.0
+   },
+   "detail": "rule table hgpt_girdle_rules_v1 (REFERENCE_RANGE_UNVERIFIED)"
+  },
+  {
+   "check": "girdle.GH_elevation_max_deg",
+   "side": "L",
+   "level": "ok",
+   "value": 114.23869894995737,
+   "frame": 40,
+   "bound": {
+    "warn": 120,
+    "fail": 125
+   },
+   "detail": ""
+  },
+  {
+   "check": "girdle.scapulohumeral_ratio",
+   "side": "L",
+   "level": "ok",
+   "value": 1.917399833585698,
+   "frame": null,
+   "bound": [
+    1.4,
+    3.0
+   ],
+   "detail": "slope of GH elevation against ST upward rotation, HT > 30 deg"
+  },
+  {
+   "check": "scapulothoracic.AI_into_thorax_mm",
+   "side": "L",
+   "level": "ok",
+   "value": 0.7970103398169704,
+   "frame": 24,
+   "bound": {
+    "warn": 5,
+    "fail": 12
+   },
+   "detail": "change from rest, model back-skin surface; positive = moved into the ribcage"
+  },
+  {
+   "check": "scapulothoracic.AI_away_from_thorax_mm",
+   "side": "L",
+   "level": "ok",
+   "value": 6.886686220693109,
+   "frame": 57,
+   "bound": {
+    "warn": 8,
+    "fail": 20
+   },
+   "detail": "change from rest; positive = lifting off the ribcage (winging)"
+  },
+  {
+   "check": "scapulothoracic.TS_into_thorax_mm",
+   "side": "L",
+   "level": "fail",
+   "value": 18.57212401182054,
+   "frame": 39,
+   "bound": {
+    "warn": 5,
+    "fail": 12
+   },
+   "detail": "change from rest, model back-skin surface; positive = moved into the ribcage"
+  },
+  {
+   "check": "scapulothoracic.TS_away_from_thorax_mm",
+   "side": "L",
+   "level": "ok",
+   "value": -0.6981673955329913,
+   "frame": 79,
+   "bound": {
+    "warn": 8,
+    "fail": 20
+   },
+   "detail": "change from rest; positive = lifting off the ribcage (winging)"
+  },
+  {
+   "check": "girdle.GH_centre_rise_mm_max",
+   "side": "L",
+   "level": "ok",
+   "value": 19.05580201492785,
+   "frame": 39,
+   "bound": null,
+   "detail": "informational: shoulder-joint elevation from girdle motion"
+  },
+  {
+   "check": "symmetry.HT.elevation_R_minus_L_deg",
+   "side": null,
+   "level": "ok",
+   "value": 1.0848980872878258,
+   "frame": 59,
+   "bound": {
+    "warn": 3,
+    "fail": 9
+   },
+   "detail": ""
+  },
+  {
+   "check": "symmetry.EL.flexion_R_minus_L_deg",
+   "side": null,
+   "level": "ok",
+   "value": 1.0991915726394197,
+   "frame": 59,
+   "bound": {
+    "warn": 3,
+    "fail": 9
+   },
+   "detail": ""
+  },
+  {
+   "check": "exercise.elbow_min_flexion_deg",
+   "side": "R",
+   "level": "ok",
+   "value": 10.000004776116313,
+   "frame": 40,
+   "bound": 3,
+   "detail": "no hyperextension / hard lock"
+  },
+  {
+   "check": "exercise.elbow_min_flexion_deg",
+   "side": "L",
+   "level": "ok",
+   "value": 10.000020646175509,
+   "frame": 40,
+   "bound": 3,
+   "detail": "no hyperextension / hard lock"
+  },
+  {
+   "check": "exercise.forearm_from_vertical_deg",
+   "side": "R",
+   "level": "warn",
+   "value": 23.686009334402552,
+   "frame": 24,
+   "bound": {
+    "warn": 15.0,
+    "fail": 25
+   },
+   "detail": ""
+  },
+  {
+   "check": "exercise.forearm_from_vertical_deg",
+   "side": "L",
+   "level": "warn",
+   "value": 23.767279467595777,
+   "frame": 24,
+   "bound": {
+    "warn": 15.0,
+    "fail": 25
+   },
+   "detail": ""
+  },
+  {
+   "check": "temporal.max_bone_angular_velocity_deg_s",
+   "side": null,
+   "level": "ok",
+   "value": 172.55270255586484,
+   "frame": 56,
+   "bound": {
+    "warn": 300,
+    "fail": 600
+   },
+   "detail": "worst bone upperarm_r"
+  },
+  {
+   "check": "temporal.acceleration_spike_ratio",
+   "side": null,
+   "level": "ok",
+   "value": 1.023804111921941,
+   "frame": 56,
+   "bound": {
+    "warn": 1.5,
+    "fail": 3.0
+   },
+   "detail": "max change of peak bone acceleration between frames / 90th percentile acceleration"
+  },
+  {
+   "check": "temporal.loop_closure_deg",
+   "side": null,
+   "level": "ok",
+   "value": 0.06194289809363259,
+   "frame": 159,
+   "bound": 0.5,
+   "detail": ""
+  },
+  {
+   "check": "temporal.foot_slide_mm",
+   "side": "R",
+   "level": "ok",
+   "value": 0.0,
+   "frame": 0,
+   "bound": {
+    "warn": 1,
+    "fail": 5
+   },
+   "detail": ""
+  },
+  {
+   "check": "temporal.foot_slide_mm",
+   "side": "L",
+   "level": "ok",
+   "value": 0.0,
+   "frame": 0,
+   "bound": {
+    "warn": 1,
+    "fail": 5
+   },
+   "detail": ""
+  },
+  {
+   "check": "temporal.repetition_consistency_deg",
+   "side": null,
+   "level": "ok",
+   "value": 7.105427357601002e-14,
+   "frame": 1,
+   "bound": {
+    "warn": 1,
+    "fail": 5
+   },
+   "detail": ""
+  },
+  {
+   "check": "equipment.grip_error_mm",
+   "side": "R",
+   "level": "ok",
+   "value": 0.0010911122413786378,
+   "frame": 40,
+   "bound": {
+    "warn": 2,
+    "fail": 10
+   },
+   "detail": "handle centre vs requested path"
+  },
+  {
+   "check": "equipment.handle_tilt_from_horizontal_deg",
+   "side": "R",
+   "level": "ok",
+   "value": 17.007514297402295,
+   "frame": 40,
+   "bound": {
+    "warn": 20,
+    "fail": 40
+   },
+   "detail": ""
+  },
+  {
+   "check": "equipment.head_clearance_m",
+   "side": "R",
+   "level": "ok",
+   "value": 0.07946099694854336,
+   "frame": 22,
+   "bound": 0.03,
+   "detail": "head approximated by a sphere from the mesh"
+  },
+  {
+   "check": "equipment.grip_error_mm",
+   "side": "L",
+   "level": "ok",
+   "value": 0.0006550993973113931,
+   "frame": 53,
+   "bound": {
+    "warn": 2,
+    "fail": 10
+   },
+   "detail": "handle centre vs requested path"
+  },
+  {
+   "check": "equipment.handle_tilt_from_horizontal_deg",
+   "side": "L",
+   "level": "ok",
+   "value": 16.98582414165736,
+   "frame": 40,
+   "bound": {
+    "warn": 20,
+    "fail": 40
+   },
+   "detail": ""
+  },
+  {
+   "check": "equipment.head_clearance_m",
+   "side": "L",
+   "level": "ok",
+   "value": 0.0936206058882734,
+   "frame": 66,
+   "bound": 0.03,
+   "detail": "head approximated by a sphere from the mesh"
+  },
+  {
+   "check": "equipment.dumbbell_to_dumbbell_m",
+   "side": null,
+   "level": "ok",
+   "value": 0.2795057362766521,
+   "frame": 40,
+   "bound": 0.01,
+   "detail": ""
+  },
+  {
+   "check": "ik.reach",
+   "side": null,
+   "level": "ok",
+   "value": 0.0,
+   "frame": null,
+   "bound": 0,
+   "detail": "frames where the handle path was out of reach"
+  },
+  {
+   "check": "muscles.max_relative_length",
+   "side": null,
+   "level": "warn",
+   "value": 1.5877029570933971,
+   "frame": 36,
+   "bound": {
+    "warn": 1.45,
+    "fail": 1.7
+   },
+   "detail": "worst teres_major_L"
+  },
+  {
+   "check": "muscles.min_relative_length",
+   "side": null,
+   "level": "ok",
+   "value": 0.5598998167897923,
+   "frame": 54,
+   "bound": 0.55,
+   "detail": "worst serratus_anterior_L"
+  },
+  {
+   "check": "muscles.expected_trends",
+   "side": null,
+   "level": "ok",
+   "value": 0.0,
+   "frame": null,
+   "bound": 0,
+   "detail": ""
+  }
+ ],
+ "muscle_trends": [
+  {
+   "phase": "press_1",
+   "muscle": "deltoid_anterior_R",
+   "expected": "shorten",
+   "relative_change": -0.12410959342825434,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "deltoid_anterior_L",
+   "expected": "shorten",
+   "relative_change": -0.13420700204184055,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "deltoid_middle_R",
+   "expected": "shorten",
+   "relative_change": -0.13824300816793644,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "deltoid_middle_L",
+   "expected": "shorten",
+   "relative_change": -0.14527919663790467,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "supraspinatus_R",
+   "expected": "shorten",
+   "relative_change": -0.17100124278706041,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "supraspinatus_L",
+   "expected": "shorten",
+   "relative_change": -0.1677232523462321,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "trapezius_upper_R",
+   "expected": "shorten",
+   "relative_change": -0.07170577394322775,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "trapezius_upper_L",
+   "expected": "shorten",
+   "relative_change": -0.0715485822468288,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "serratus_anterior_R",
+   "expected": "shorten",
+   "relative_change": -0.21886797151754867,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "serratus_anterior_L",
+   "expected": "shorten",
+   "relative_change": -0.3026881490681266,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "triceps_lateral_R",
+   "expected": "shorten",
+   "relative_change": -0.09937637518707243,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "triceps_lateral_L",
+   "expected": "shorten",
+   "relative_change": -0.09937600449794481,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "latissimus_dorsi_R",
+   "expected": "lengthen",
+   "relative_change": 0.09674688841543722,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "latissimus_dorsi_L",
+   "expected": "lengthen",
+   "relative_change": 0.09574558917166498,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "teres_major_R",
+   "expected": "lengthen",
+   "relative_change": 0.14047678091218918,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "teres_major_L",
+   "expected": "lengthen",
+   "relative_change": 0.14049073698237335,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "pectoralis_major_sternal_R",
+   "expected": "lengthen",
+   "relative_change": 0.13634561482612062,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "pectoralis_major_sternal_L",
+   "expected": "lengthen",
+   "relative_change": 0.12104114321418225,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "brachialis_R",
+   "expected": "lengthen",
+   "relative_change": 0.2099129313132383,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "brachialis_L",
+   "expected": "lengthen",
+   "relative_change": 0.20991275809863097,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "rhomboid_major_R",
+   "expected": "lengthen",
+   "relative_change": 0.19260071344568508,
+   "ok": true
+  },
+  {
+   "phase": "press_1",
+   "muscle": "rhomboid_major_L",
+   "expected": "lengthen",
+   "relative_change": 0.16466480961650087,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "latissimus_dorsi_R",
+   "expected": "shorten",
+   "relative_change": -0.09674638914372458,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "latissimus_dorsi_L",
+   "expected": "shorten",
+   "relative_change": -0.09574484845599152,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "teres_major_R",
+   "expected": "shorten",
+   "relative_change": -0.14047464140250332,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "teres_major_L",
+   "expected": "shorten",
+   "relative_change": -0.140488851279285,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "pectoralis_major_sternal_R",
+   "expected": "shorten",
+   "relative_change": -0.1363448133137528,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "pectoralis_major_sternal_L",
+   "expected": "shorten",
+   "relative_change": -0.12103989793784509,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "brachialis_R",
+   "expected": "shorten",
+   "relative_change": -0.20991332454027467,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "brachialis_L",
+   "expected": "shorten",
+   "relative_change": -0.20991330007704923,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "rhomboid_major_R",
+   "expected": "shorten",
+   "relative_change": -0.19260297026972806,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "rhomboid_major_L",
+   "expected": "shorten",
+   "relative_change": -0.16466628094794,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "deltoid_anterior_R",
+   "expected": "lengthen",
+   "relative_change": 0.12411099038943652,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "deltoid_anterior_L",
+   "expected": "lengthen",
+   "relative_change": 0.13420884476839878,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "deltoid_middle_R",
+   "expected": "lengthen",
+   "relative_change": 0.1382431694647992,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "deltoid_middle_L",
+   "expected": "lengthen",
+   "relative_change": 0.1452797901560834,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "supraspinatus_R",
+   "expected": "lengthen",
+   "relative_change": 0.17100157670986071,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "supraspinatus_L",
+   "expected": "lengthen",
+   "relative_change": 0.16772377253646598,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "trapezius_upper_R",
+   "expected": "lengthen",
+   "relative_change": 0.07170627370678495,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "trapezius_upper_L",
+   "expected": "lengthen",
+   "relative_change": 0.07154882763740789,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "serratus_anterior_R",
+   "expected": "lengthen",
+   "relative_change": 0.2188704776480611,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "serratus_anterior_L",
+   "expected": "lengthen",
+   "relative_change": 0.3026904313397919,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "triceps_lateral_R",
+   "expected": "lengthen",
+   "relative_change": 0.09937682488420485,
+   "ok": true
+  },
+  {
+   "phase": "lower_1",
+   "muscle": "triceps_lateral_L",
+   "expected": "lengthen",
+   "relative_change": 0.09937666017012758,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "deltoid_anterior_R",
+   "expected": "shorten",
+   "relative_change": -0.12410959342825412,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "deltoid_anterior_L",
+   "expected": "shorten",
+   "relative_change": -0.1342070020418401,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "deltoid_middle_R",
+   "expected": "shorten",
+   "relative_change": -0.138243008167937,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "deltoid_middle_L",
+   "expected": "shorten",
+   "relative_change": -0.14527919663790456,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "supraspinatus_R",
+   "expected": "shorten",
+   "relative_change": -0.17100124278706086,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "supraspinatus_L",
+   "expected": "shorten",
+   "relative_change": -0.16772325234623175,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "trapezius_upper_R",
+   "expected": "shorten",
+   "relative_change": -0.07170577394322775,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "trapezius_upper_L",
+   "expected": "shorten",
+   "relative_change": -0.0715485822468288,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "serratus_anterior_R",
+   "expected": "shorten",
+   "relative_change": -0.21886797151754878,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "serratus_anterior_L",
+   "expected": "shorten",
+   "relative_change": -0.30268814906812613,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "triceps_lateral_R",
+   "expected": "shorten",
+   "relative_change": -0.0993763751870731,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "triceps_lateral_L",
+   "expected": "shorten",
+   "relative_change": -0.09937600449794637,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "latissimus_dorsi_R",
+   "expected": "lengthen",
+   "relative_change": 0.09674688841543588,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "latissimus_dorsi_L",
+   "expected": "lengthen",
+   "relative_change": 0.09574558917166454,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "teres_major_R",
+   "expected": "lengthen",
+   "relative_change": 0.14047678091218696,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "teres_major_L",
+   "expected": "lengthen",
+   "relative_change": 0.14049073698237358,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "pectoralis_major_sternal_R",
+   "expected": "lengthen",
+   "relative_change": 0.13634561482612018,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "pectoralis_major_sternal_L",
+   "expected": "lengthen",
+   "relative_change": 0.12104114321418225,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "brachialis_R",
+   "expected": "lengthen",
+   "relative_change": 0.20991293131323763,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "brachialis_L",
+   "expected": "lengthen",
+   "relative_change": 0.20991275809862864,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "rhomboid_major_R",
+   "expected": "lengthen",
+   "relative_change": 0.19260071344568486,
+   "ok": true
+  },
+  {
+   "phase": "press_2",
+   "muscle": "rhomboid_major_L",
+   "expected": "lengthen",
+   "relative_change": 0.16466480961650243,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "latissimus_dorsi_R",
+   "expected": "shorten",
+   "relative_change": -0.09674638914372458,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "latissimus_dorsi_L",
+   "expected": "shorten",
+   "relative_change": -0.09574484845599152,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "teres_major_R",
+   "expected": "shorten",
+   "relative_change": -0.14047464140250332,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "teres_major_L",
+   "expected": "shorten",
+   "relative_change": -0.140488851279285,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "pectoralis_major_sternal_R",
+   "expected": "shorten",
+   "relative_change": -0.1363448133137528,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "pectoralis_major_sternal_L",
+   "expected": "shorten",
+   "relative_change": -0.12103989793784509,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "brachialis_R",
+   "expected": "shorten",
+   "relative_change": -0.20991332454027467,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "brachialis_L",
+   "expected": "shorten",
+   "relative_change": -0.20991330007704923,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "rhomboid_major_R",
+   "expected": "shorten",
+   "relative_change": -0.19260297026972806,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "rhomboid_major_L",
+   "expected": "shorten",
+   "relative_change": -0.16466628094794,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "deltoid_anterior_R",
+   "expected": "lengthen",
+   "relative_change": 0.12411099038943652,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "deltoid_anterior_L",
+   "expected": "lengthen",
+   "relative_change": 0.13420884476839878,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "deltoid_middle_R",
+   "expected": "lengthen",
+   "relative_change": 0.1382431694647992,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "deltoid_middle_L",
+   "expected": "lengthen",
+   "relative_change": 0.1452797901560834,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "supraspinatus_R",
+   "expected": "lengthen",
+   "relative_change": 0.17100157670986071,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "supraspinatus_L",
+   "expected": "lengthen",
+   "relative_change": 0.16772377253646598,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "trapezius_upper_R",
+   "expected": "lengthen",
+   "relative_change": 0.07170627370678495,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "trapezius_upper_L",
+   "expected": "lengthen",
+   "relative_change": 0.07154882763740789,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "serratus_anterior_R",
+   "expected": "lengthen",
+   "relative_change": 0.2188704776480611,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "serratus_anterior_L",
+   "expected": "lengthen",
+   "relative_change": 0.3026904313397919,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "triceps_lateral_R",
+   "expected": "lengthen",
+   "relative_change": 0.09937682488420485,
+   "ok": true
+  },
+  {
+   "phase": "lower_2",
+   "muscle": "triceps_lateral_L",
+   "expected": "lengthen",
+   "relative_change": 0.09937666017012758,
+   "ok": true
+  }
+ ],
+ "exercise": "standing_dumbbell_shoulder_press",
+ "generate_s": 8.1,
+ "verify_s": 0.7
+}

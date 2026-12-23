@@ -1,0 +1,187 @@
+{
+  "schema": "hgpt.exercise/1",
+  "id": "standing_dumbbell_shoulder_press",
+  "version": "1.0.0-draft",
+  "title": "Standing dumbbell shoulder press",
+  "status": "DRAFT",
+  "fps": 20,
+  "frame_count": 160,
+  "repetitions": 2,
+  "stance": {
+    "trunk": "fixed_neutral",
+    "feet": "fixed",
+    "note": "trunk and legs are held at the model's rest stance; no lumbar compensation"
+  },
+  "grip": "power",
+  "equipment": [
+    {
+      "id": "dumbbell_R",
+      "type": "dumbbell",
+      "hand": "R",
+      "mass_kg": 10,
+      "handle_length": 0.135,
+      "handle_radius": 0.016,
+      "plate_radius": 0.095,
+      "plate_width": 0.05
+    },
+    {
+      "id": "dumbbell_L",
+      "type": "dumbbell",
+      "hand": "L",
+      "mass_kg": 10,
+      "handle_length": 0.135,
+      "handle_radius": 0.016,
+      "plate_radius": 0.095,
+      "plate_width": 0.05
+    }
+  ],
+  "keyposes": {
+    "rack": {
+      "description": "bottom: upper arms just below horizontal, slightly forward of the frontal plane, forearms vertical, palms forward",
+      "R": {
+        "plane_of_elevation": 30,
+        "elevation": 78,
+        "elbow_flexion": 100,
+        "forearm_preference": "vertical_up",
+        "palm": "forward"
+      },
+      "L": {
+        "plane_of_elevation": 30,
+        "elevation": 78,
+        "elbow_flexion": 100,
+        "forearm_preference": "vertical_up",
+        "palm": "forward"
+      }
+    },
+    "lockout": {
+      "description": "top: arms overhead, elbows soft (not hyperextended), dumbbells over the shoulders and slightly in",
+      "R": {
+        "plane_of_elevation": 30,
+        "elevation": 160,
+        "elbow_flexion": 10,
+        "forearm_preference": "vertical_up",
+        "palm": "forward"
+      },
+      "L": {
+        "plane_of_elevation": 30,
+        "elevation": 160,
+        "elbow_flexion": 10,
+        "forearm_preference": "vertical_up",
+        "palm": "forward"
+      }
+    }
+  },
+  "timeline": [
+    {
+      "name": "rack_hold_1",
+      "from": 0,
+      "to": 9,
+      "start": "rack",
+      "end": "rack"
+    },
+    {
+      "name": "press_1",
+      "from": 10,
+      "to": 39,
+      "start": "rack",
+      "end": "lockout",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "lockout_1",
+      "from": 40,
+      "to": 49,
+      "start": "lockout",
+      "end": "lockout"
+    },
+    {
+      "name": "lower_1",
+      "from": 50,
+      "to": 79,
+      "start": "lockout",
+      "end": "rack",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "rack_hold_2",
+      "from": 80,
+      "to": 89,
+      "start": "rack",
+      "end": "rack"
+    },
+    {
+      "name": "press_2",
+      "from": 90,
+      "to": 119,
+      "start": "rack",
+      "end": "lockout",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "lockout_2",
+      "from": 120,
+      "to": 129,
+      "start": "lockout",
+      "end": "lockout"
+    },
+    {
+      "name": "lower_2",
+      "from": 130,
+      "to": 159,
+      "start": "lockout",
+      "end": "rack",
+      "easing": "minimum_jerk"
+    }
+  ],
+  "limits_override": {
+    "EL.flexion": [
+      3,
+      120
+    ]
+  },
+  "checks": {
+    "elbow_min_flexion_deg": 3,
+    "forearm_vertical_tolerance_deg": 25,
+    "head_clearance_m": 0.03,
+    "dumbbell_clearance_m": 0.01,
+    "symmetry_tolerance_deg": 3,
+    "loop": true
+  },
+  "muscle_expectations": {
+    "press_": {
+      "shorten": [
+        "deltoid_anterior",
+        "deltoid_middle",
+        "supraspinatus",
+        "trapezius_upper",
+        "serratus_anterior",
+        "triceps_lateral"
+      ],
+      "lengthen": [
+        "latissimus_dorsi",
+        "teres_major",
+        "pectoralis_major_sternal",
+        "brachialis",
+        "rhomboid_major"
+      ]
+    },
+    "lower_": {
+      "shorten": [
+        "latissimus_dorsi",
+        "teres_major",
+        "pectoralis_major_sternal",
+        "brachialis",
+        "rhomboid_major"
+      ],
+      "lengthen": [
+        "deltoid_anterior",
+        "deltoid_middle",
+        "supraspinatus",
+        "trapezius_upper",
+        "serratus_anterior",
+        "triceps_lateral"
+      ]
+    }
+  },
+  "muscle_expectations_note": "expected muscle-tendon length change over each phase from the joint motion; not a statement of activation"
+}

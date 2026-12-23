@@ -1,0 +1,978 @@
+{
+ "id": "hgpt_muscle_map_v1",
+ "status": "ESTIMATED_ATTACHMENTS",
+ "note": "Attachment placement rules relative to joint centres and estimated ISB landmarks; offsets in metres at 1.82 m stature. Approximations to textbook attachments (e.g. Gray's Anatomy; Moore, Clinically Oriented Anatomy), not imaging-derived. Wrap spheres approximate the humeral head plus cuff thickness.",
+ "muscles": [
+  {
+   "name": "deltoid_anterior",
+   "group": "shoulder",
+   "path": [
+    {
+     "bone": "clavicle",
+     "at": [
+      [
+       0.3,
+       "SC"
+      ],
+      [
+       0.7,
+       "AC"
+      ],
+      [
+       0.01,
+       "fwd"
+      ]
+     ]
+    },
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       0.55,
+       "GH"
+      ],
+      [
+       0.45,
+       "J:forearm"
+      ],
+      [
+       0.012,
+       "lat"
+      ]
+     ]
+    }
+   ],
+   "wrap": {
+    "bone": "upperarm",
+    "at": [
+     [
+      1,
+      "GH"
+     ]
+    ],
+    "radius": 0.03
+   }
+  },
+  {
+   "name": "deltoid_middle",
+   "group": "shoulder",
+   "path": [
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       1,
+       "AC"
+      ],
+      [
+       0.012,
+       "lat"
+      ]
+     ]
+    },
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       0.55,
+       "GH"
+      ],
+      [
+       0.45,
+       "J:forearm"
+      ],
+      [
+       0.012,
+       "lat"
+      ]
+     ]
+    }
+   ],
+   "wrap": {
+    "bone": "upperarm",
+    "at": [
+     [
+      1,
+      "GH"
+     ]
+    ],
+    "radius": 0.03
+   }
+  },
+  {
+   "name": "deltoid_posterior",
+   "group": "shoulder",
+   "path": [
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       0.6,
+       "AA"
+      ],
+      [
+       0.4,
+       "TS"
+      ],
+      [
+       0.005,
+       "up"
+      ]
+     ]
+    },
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       0.55,
+       "GH"
+      ],
+      [
+       0.45,
+       "J:forearm"
+      ],
+      [
+       0.012,
+       "lat"
+      ]
+     ]
+    }
+   ],
+   "wrap": {
+    "bone": "upperarm",
+    "at": [
+     [
+      1,
+      "GH"
+     ]
+    ],
+    "radius": 0.03
+   }
+  },
+  {
+   "name": "supraspinatus",
+   "group": "rotator_cuff",
+   "path": [
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       0.75,
+       "TS"
+      ],
+      [
+       0.25,
+       "AA"
+      ],
+      [
+       0.025,
+       "up"
+      ]
+     ]
+    },
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       1,
+       "GH"
+      ],
+      [
+       0.026,
+       "lat"
+      ],
+      [
+       0.012,
+       "up"
+      ]
+     ]
+    }
+   ],
+   "wrap": {
+    "bone": "upperarm",
+    "at": [
+     [
+      1,
+      "GH"
+     ]
+    ],
+    "radius": 0.022
+   }
+  },
+  {
+   "name": "infraspinatus",
+   "group": "rotator_cuff",
+   "path": [
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       0.4,
+       "TS"
+      ],
+      [
+       0.3,
+       "AI"
+      ],
+      [
+       0.3,
+       "AA"
+      ]
+     ]
+    },
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       1,
+       "GH"
+      ],
+      [
+       0.024,
+       "lat"
+      ],
+      [
+       0.012,
+       "back"
+      ]
+     ]
+    }
+   ],
+   "wrap": {
+    "bone": "upperarm",
+    "at": [
+     [
+      1,
+      "GH"
+     ]
+    ],
+    "radius": 0.02
+   }
+  },
+  {
+   "name": "subscapularis",
+   "group": "rotator_cuff",
+   "path": [
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       0.4,
+       "TS"
+      ],
+      [
+       0.3,
+       "AI"
+      ],
+      [
+       0.3,
+       "AA"
+      ],
+      [
+       0.015,
+       "fwd"
+      ]
+     ]
+    },
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       1,
+       "GH"
+      ],
+      [
+       0.022,
+       "fwd"
+      ],
+      [
+       0.01,
+       "med"
+      ]
+     ]
+    }
+   ],
+   "wrap": {
+    "bone": "upperarm",
+    "at": [
+     [
+      1,
+      "GH"
+     ]
+    ],
+    "radius": 0.018
+   }
+  },
+  {
+   "name": "teres_major",
+   "group": "shoulder",
+   "path": [
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       0.9,
+       "AI"
+      ],
+      [
+       0.1,
+       "AA"
+      ],
+      [
+       0.01,
+       "lat"
+      ]
+     ]
+    },
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       0.8,
+       "GH"
+      ],
+      [
+       0.2,
+       "J:forearm"
+      ],
+      [
+       0.012,
+       "fwd"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "latissimus_dorsi",
+   "group": "shoulder",
+   "path": [
+    {
+     "bone": "spine_01",
+     "at": [
+      [
+       1,
+       "J:spine_01"
+      ],
+      [
+       0.09,
+       "back"
+      ],
+      [
+       0.03,
+       "lat"
+      ]
+     ]
+    },
+    {
+     "bone": "spine_02",
+     "at": [
+      [
+       1,
+       "J:spine_02"
+      ],
+      [
+       0.13,
+       "lat"
+      ],
+      [
+       0.06,
+       "back"
+      ],
+      [
+       0.05,
+       "up"
+      ]
+     ]
+    },
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       0.85,
+       "GH"
+      ],
+      [
+       0.15,
+       "J:forearm"
+      ],
+      [
+       0.015,
+       "fwd"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "pectoralis_major_clavicular",
+   "group": "shoulder",
+   "path": [
+    {
+     "bone": "clavicle",
+     "at": [
+      [
+       0.6,
+       "SC"
+      ],
+      [
+       0.4,
+       "AC"
+      ],
+      [
+       0.01,
+       "fwd"
+      ]
+     ]
+    },
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       0.8,
+       "GH"
+      ],
+      [
+       0.2,
+       "J:forearm"
+      ],
+      [
+       0.012,
+       "fwd"
+      ],
+      [
+       0.008,
+       "lat"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "pectoralis_major_sternal",
+   "group": "shoulder",
+   "path": [
+    {
+     "bone": "spine_03",
+     "at": [
+      [
+       0.5,
+       "IJ"
+      ],
+      [
+       0.5,
+       "PX"
+      ],
+      [
+       0.03,
+       "lat"
+      ],
+      [
+       0.01,
+       "fwd"
+      ]
+     ]
+    },
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       0.8,
+       "GH"
+      ],
+      [
+       0.2,
+       "J:forearm"
+      ],
+      [
+       0.012,
+       "fwd"
+      ],
+      [
+       0.008,
+       "lat"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "pectoralis_minor",
+   "group": "girdle",
+   "path": [
+    {
+     "bone": "spine_03",
+     "at": [
+      [
+       0.6,
+       "PX"
+      ],
+      [
+       0.4,
+       "IJ"
+      ],
+      [
+       0.08,
+       "lat"
+      ]
+     ]
+    },
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       1,
+       "AC"
+      ],
+      [
+       0.035,
+       "fwd"
+      ],
+      [
+       0.02,
+       "med"
+      ],
+      [
+       0.01,
+       "down"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "trapezius_upper",
+   "group": "girdle",
+   "path": [
+    {
+     "bone": "neck",
+     "at": [
+      [
+       1,
+       "C7"
+      ],
+      [
+       0.05,
+       "up"
+      ],
+      [
+       0.02,
+       "back"
+      ]
+     ]
+    },
+    {
+     "bone": "clavicle",
+     "at": [
+      [
+       0.25,
+       "SC"
+      ],
+      [
+       0.75,
+       "AC"
+      ],
+      [
+       0.01,
+       "up"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "trapezius_middle",
+   "group": "girdle",
+   "path": [
+    {
+     "bone": "spine_03",
+     "at": [
+      [
+       1,
+       "C7"
+      ],
+      [
+       0.05,
+       "down"
+      ],
+      [
+       0.03,
+       "back"
+      ]
+     ]
+    },
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       0.5,
+       "AA"
+      ],
+      [
+       0.5,
+       "TS"
+      ],
+      [
+       0.01,
+       "up"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "trapezius_lower",
+   "group": "girdle",
+   "path": [
+    {
+     "bone": "spine_02",
+     "at": [
+      [
+       1,
+       "J:spine_02"
+      ],
+      [
+       0.07,
+       "back"
+      ]
+     ]
+    },
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       1,
+       "TS"
+      ],
+      [
+       0.01,
+       "lat"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rhomboid_major",
+   "group": "girdle",
+   "path": [
+    {
+     "bone": "spine_03",
+     "at": [
+      [
+       1,
+       "T8"
+      ],
+      [
+       0.06,
+       "back"
+      ],
+      [
+       0.06,
+       "up"
+      ]
+     ]
+    },
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       0.5,
+       "TS"
+      ],
+      [
+       0.5,
+       "AI"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "levator_scapulae",
+   "group": "girdle",
+   "path": [
+    {
+     "bone": "neck",
+     "at": [
+      [
+       1,
+       "J:head"
+      ],
+      [
+       0.03,
+       "lat"
+      ],
+      [
+       0.012,
+       "down"
+      ],
+      [
+       0.005,
+       "back"
+      ]
+     ]
+    },
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       1,
+       "TS"
+      ],
+      [
+       0.03,
+       "up"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "serratus_anterior",
+   "group": "girdle",
+   "path": [
+    {
+     "bone": "spine_03",
+     "at": [
+      [
+       1,
+       "T8"
+      ],
+      [
+       0.11,
+       "lat"
+      ],
+      [
+       0.07,
+       "fwd"
+      ],
+      [
+       0.06,
+       "down"
+      ]
+     ]
+    },
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       1,
+       "AI"
+      ],
+      [
+       0.01,
+       "fwd"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "biceps_long",
+   "group": "elbow",
+   "path": [
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       1,
+       "GH"
+      ],
+      [
+       0.025,
+       "up"
+      ]
+     ]
+    },
+    {
+     "bone": "forearm",
+     "at": [
+      [
+       0.88,
+       "J:forearm"
+      ],
+      [
+       0.12,
+       "J:hand"
+      ],
+      [
+       0.012,
+       "fwd"
+      ]
+     ]
+    }
+   ],
+   "wrap": {
+    "bone": "upperarm",
+    "at": [
+     [
+      1,
+      "GH"
+     ]
+    ],
+    "radius": 0.02
+   }
+  },
+  {
+   "name": "biceps_short",
+   "group": "elbow",
+   "path": [
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       1,
+       "AC"
+      ],
+      [
+       0.035,
+       "fwd"
+      ],
+      [
+       0.02,
+       "med"
+      ],
+      [
+       0.01,
+       "down"
+      ]
+     ]
+    },
+    {
+     "bone": "forearm",
+     "at": [
+      [
+       0.88,
+       "J:forearm"
+      ],
+      [
+       0.12,
+       "J:hand"
+      ],
+      [
+       0.012,
+       "fwd"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "triceps_long",
+   "group": "elbow",
+   "path": [
+    {
+     "bone": "scapula",
+     "at": [
+      [
+       1,
+       "GH"
+      ],
+      [
+       0.03,
+       "down"
+      ],
+      [
+       0.005,
+       "back"
+      ]
+     ]
+    },
+    {
+     "bone": "forearm",
+     "at": [
+      [
+       1,
+       "J:forearm"
+      ],
+      [
+       0.022,
+       "back"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "triceps_lateral",
+   "group": "elbow",
+   "path": [
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       0.7,
+       "GH"
+      ],
+      [
+       0.3,
+       "J:forearm"
+      ],
+      [
+       0.012,
+       "back"
+      ],
+      [
+       0.008,
+       "lat"
+      ]
+     ]
+    },
+    {
+     "bone": "forearm",
+     "at": [
+      [
+       1,
+       "J:forearm"
+      ],
+      [
+       0.022,
+       "back"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "brachialis",
+   "group": "elbow",
+   "path": [
+    {
+     "bone": "upperarm",
+     "at": [
+      [
+       0.44999999999999996,
+       "GH"
+      ],
+      [
+       0.55,
+       "J:forearm"
+      ],
+      [
+       0.01,
+       "fwd"
+      ]
+     ]
+    },
+    {
+     "bone": "forearm",
+     "at": [
+      [
+       0.9,
+       "J:forearm"
+      ],
+      [
+       0.1,
+       "J:hand"
+      ],
+      [
+       0.008,
+       "fwd"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

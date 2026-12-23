@@ -1,0 +1,1076 @@
+{
+ "format": "hgpt.mesh_verification/1",
+ "source_sha256": "614de6f56505a3bc215e8d0b124fc97d45d2768ca94f93756644106ac811f77c",
+ "model": "R78T_Body",
+ "frames_checked": 40,
+ "step": 4,
+ "summary": {
+  "ok": 2,
+  "warn": 0,
+  "fail": 6
+ },
+ "rows": [
+  {
+   "check": "mesh.self_intersections_shoulder_max",
+   "level": "fail",
+   "value": 56,
+   "bound": {
+    "warn": 0,
+    "fail": 20
+   },
+   "detail": "worst frame 36; with correctives muted there: 56"
+  },
+  {
+   "check": "mesh.self_intersections_hands_max",
+   "level": "fail",
+   "value": 631,
+   "bound": {
+    "warn": 60,
+    "fail": 200
+   },
+   "detail": "grip: finger-palm contact produces some"
+  },
+  {
+   "check": "mesh.edge_strain_shoulder_p99_9",
+   "level": "fail",
+   "value": 4.183916583405806,
+   "bound": {
+    "warn": 1.6,
+    "fail": 2.2
+   },
+   "detail": "99.9th percentile of edge length / rest; single worst edge 10.40"
+  },
+  {
+   "check": "mesh.edge_compression_shoulder_p0_1",
+   "level": "fail",
+   "value": 17.18236594299981,
+   "bound": {
+    "warn": 2.0,
+    "fail": 4.0
+   },
+   "detail": "rest / 0.1th percentile edge length; single worst 64.57"
+  },
+  {
+   "check": "equipment.dumbbell_plate_body_verts_R",
+   "level": "ok",
+   "value": 0,
+   "bound": {
+    "warn": 0,
+    "fail": 10
+   },
+   "detail": ""
+  },
+  {
+   "check": "equipment.dumbbell_handle_deep_verts_R",
+   "level": "fail",
+   "value": 323,
+   "bound": {
+    "warn": 5,
+    "fail": 40
+   },
+   "detail": "vertices more than 4 mm inside the handle"
+  },
+  {
+   "check": "equipment.dumbbell_plate_body_verts_L",
+   "level": "ok",
+   "value": 0,
+   "bound": {
+    "warn": 0,
+    "fail": 10
+   },
+   "detail": ""
+  },
+  {
+   "check": "equipment.dumbbell_handle_deep_verts_L",
+   "level": "fail",
+   "value": 315,
+   "bound": {
+    "warn": 5,
+    "fail": 40
+   },
+   "detail": "vertices more than 4 mm inside the handle"
+  }
+ ],
+ "ablation": {
+  "frame": 36,
+  "with_correctives": 56,
+  "correctives_muted": 56
+ },
+ "skeleton_fidelity": {
+  "blender_vs_engine_head_mm": 0.003998593504250884,
+  "blender_vs_engine_rot_deg": 0.6047880969438074,
+  "excluded_rig_driven_bones": [
+   "shoulder_helper_l",
+   "upperarm_tw0_l",
+   "shoulder_helper_r",
+   "upperarm_tw0_r"
+  ],
+  "note": "bones moved by the model's own drivers/constraints are not engine-controlled"
+ },
+ "baked_blend": {
+  "file": "HGPT_FemaleR78_ENGINE_DBPress_v0_1_TESTONLY.blend",
+  "sha256": "f25cbc890de7aee5f94dd6a0e1da4e6f55de51bbe1a0bebce18a863d1d24d6ce"
+ },
+ "frames": [
+  {
+   "frame": 0,
+   "self_intersections_shoulder": 29,
+   "self_intersections_hands": 626,
+   "strain_shoulder_max": 8.920528055371744,
+   "strain_shoulder_min": 0.07070036320517223,
+   "strain_shoulder_p999": 2.8290979658479656,
+   "strain_shoulder_p001": 0.23231043389905476,
+   "strain_over_1_6": 660,
+   "strain_under_0_5": 569,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 4,
+   "self_intersections_shoulder": 29,
+   "self_intersections_hands": 626,
+   "strain_shoulder_max": 8.920541772012543,
+   "strain_shoulder_min": 0.07070003819849324,
+   "strain_shoulder_p999": 2.829123784795473,
+   "strain_shoulder_p001": 0.23230929615095622,
+   "strain_over_1_6": 660,
+   "strain_under_0_5": 569,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 8,
+   "self_intersections_shoulder": 29,
+   "self_intersections_hands": 626,
+   "strain_shoulder_max": 8.920541772012543,
+   "strain_shoulder_min": 0.07070003819849324,
+   "strain_shoulder_p999": 2.829123784795473,
+   "strain_shoulder_p001": 0.23230929615095622,
+   "strain_over_1_6": 660,
+   "strain_under_0_5": 569,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 12,
+   "self_intersections_shoulder": 29,
+   "self_intersections_hands": 626,
+   "strain_shoulder_max": 8.925012269052916,
+   "strain_shoulder_min": 0.0711325606271409,
+   "strain_shoulder_p999": 2.8326344121764535,
+   "strain_shoulder_p001": 0.2328462185658683,
+   "strain_over_1_6": 660,
+   "strain_under_0_5": 570,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 16,
+   "self_intersections_shoulder": 25,
+   "self_intersections_hands": 621,
+   "strain_shoulder_max": 9.006470213415044,
+   "strain_shoulder_min": 0.08193618392503813,
+   "strain_shoulder_p999": 2.8899413533959892,
+   "strain_shoulder_p001": 0.222188035507329,
+   "strain_over_1_6": 692,
+   "strain_under_0_5": 589,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 20,
+   "self_intersections_shoulder": 30,
+   "self_intersections_hands": 618,
+   "strain_shoulder_max": 9.201378011210611,
+   "strain_shoulder_min": 0.05187886287709001,
+   "strain_shoulder_p999": 2.9825556752399645,
+   "strain_shoulder_p001": 0.17740430954855238,
+   "strain_over_1_6": 785,
+   "strain_under_0_5": 667,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 322
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 24,
+   "self_intersections_shoulder": 15,
+   "self_intersections_hands": 614,
+   "strain_shoulder_max": 9.198167236446977,
+   "strain_shoulder_min": 0.03437047831538282,
+   "strain_shoulder_p999": 3.1165632738868023,
+   "strain_shoulder_p001": 0.062022987565050466,
+   "strain_over_1_6": 914,
+   "strain_under_0_5": 795,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 322
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 28,
+   "self_intersections_shoulder": 12,
+   "self_intersections_hands": 619,
+   "strain_shoulder_max": 8.908467144480738,
+   "strain_shoulder_min": 0.06157058981892658,
+   "strain_shoulder_p999": 3.500674808830137,
+   "strain_shoulder_p001": 0.11189331562277616,
+   "strain_over_1_6": 1084,
+   "strain_under_0_5": 845,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 32,
+   "self_intersections_shoulder": 37,
+   "self_intersections_hands": 631,
+   "strain_shoulder_max": 8.841815934878923,
+   "strain_shoulder_min": 0.1054596697993622,
+   "strain_shoulder_p999": 3.899713666159505,
+   "strain_shoulder_p001": 0.19390774885027934,
+   "strain_over_1_6": 1251,
+   "strain_under_0_5": 758,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 36,
+   "self_intersections_shoulder": 56,
+   "self_intersections_hands": 618,
+   "strain_shoulder_max": 10.140656649571502,
+   "strain_shoulder_min": 0.05691259296393841,
+   "strain_shoulder_p999": 4.164152068540109,
+   "strain_shoulder_p001": 0.21877015229313335,
+   "strain_over_1_6": 1335,
+   "strain_under_0_5": 711,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 314
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 40,
+   "self_intersections_shoulder": 49,
+   "self_intersections_hands": 614,
+   "strain_shoulder_max": 10.3983424604438,
+   "strain_shoulder_min": 0.04515033525245866,
+   "strain_shoulder_p999": 4.183916583405806,
+   "strain_shoulder_p001": 0.2225840671992953,
+   "strain_over_1_6": 1345,
+   "strain_under_0_5": 705,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 314
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 44,
+   "self_intersections_shoulder": 49,
+   "self_intersections_hands": 614,
+   "strain_shoulder_max": 10.398460272953074,
+   "strain_shoulder_min": 0.04514934765768221,
+   "strain_shoulder_p999": 4.183916229505551,
+   "strain_shoulder_p001": 0.22258766266162844,
+   "strain_over_1_6": 1345,
+   "strain_under_0_5": 705,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 314
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 48,
+   "self_intersections_shoulder": 49,
+   "self_intersections_hands": 614,
+   "strain_shoulder_max": 10.398460272953074,
+   "strain_shoulder_min": 0.04514934765768221,
+   "strain_shoulder_p999": 4.183916229505551,
+   "strain_shoulder_p001": 0.22258766266162844,
+   "strain_over_1_6": 1345,
+   "strain_under_0_5": 705,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 314
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 52,
+   "self_intersections_shoulder": 51,
+   "self_intersections_hands": 617,
+   "strain_shoulder_max": 10.310738025245305,
+   "strain_shoulder_min": 0.04799943541247397,
+   "strain_shoulder_p999": 4.1783713945071845,
+   "strain_shoulder_p001": 0.22099361758429936,
+   "strain_over_1_6": 1340,
+   "strain_under_0_5": 709,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 314
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 56,
+   "self_intersections_shoulder": 54,
+   "self_intersections_hands": 627,
+   "strain_shoulder_max": 9.151382050474462,
+   "strain_shoulder_min": 0.1337674481014017,
+   "strain_shoulder_p999": 3.974798871952875,
+   "strain_shoulder_p001": 0.20721331040385077,
+   "strain_over_1_6": 1290,
+   "strain_under_0_5": 744,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 60,
+   "self_intersections_shoulder": 16,
+   "self_intersections_hands": 621,
+   "strain_shoulder_max": 8.92717809253375,
+   "strain_shoulder_min": 0.015487053214745639,
+   "strain_shoulder_p999": 3.626683005763595,
+   "strain_shoulder_p001": 0.14353162471299438,
+   "strain_over_1_6": 1133,
+   "strain_under_0_5": 821,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 64,
+   "self_intersections_shoulder": 8,
+   "self_intersections_hands": 614,
+   "strain_shoulder_max": 9.180968152711165,
+   "strain_shoulder_min": 0.028632958203976717,
+   "strain_shoulder_p999": 3.230705507643538,
+   "strain_shoulder_p001": 0.05819920279415336,
+   "strain_over_1_6": 944,
+   "strain_under_0_5": 803,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 322
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 68,
+   "self_intersections_shoulder": 32,
+   "self_intersections_hands": 613,
+   "strain_shoulder_max": 9.242570007742673,
+   "strain_shoulder_min": 0.06202443791822734,
+   "strain_shoulder_p999": 3.0124449893290772,
+   "strain_shoulder_p001": 0.15630969780926074,
+   "strain_over_1_6": 815,
+   "strain_under_0_5": 706,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 322
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 72,
+   "self_intersections_shoulder": 23,
+   "self_intersections_hands": 619,
+   "strain_shoulder_max": 9.0368410549294,
+   "strain_shoulder_min": 0.07372500025389188,
+   "strain_shoulder_p999": 2.9020256499667516,
+   "strain_shoulder_p001": 0.22194557577621613,
+   "strain_over_1_6": 712,
+   "strain_under_0_5": 607,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 76,
+   "self_intersections_shoulder": 29,
+   "self_intersections_hands": 624,
+   "strain_shoulder_max": 8.93425554238773,
+   "strain_shoulder_min": 0.07212309098977822,
+   "strain_shoulder_p999": 2.8403861700915654,
+   "strain_shoulder_p001": 0.23407237057472277,
+   "strain_over_1_6": 662,
+   "strain_under_0_5": 572,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 80,
+   "self_intersections_shoulder": 29,
+   "self_intersections_hands": 626,
+   "strain_shoulder_max": 8.920538968336551,
+   "strain_shoulder_min": 0.07068895109879453,
+   "strain_shoulder_p999": 2.829080151475271,
+   "strain_shoulder_p001": 0.2323085437953047,
+   "strain_over_1_6": 660,
+   "strain_under_0_5": 569,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 84,
+   "self_intersections_shoulder": 29,
+   "self_intersections_hands": 626,
+   "strain_shoulder_max": 8.920541772012543,
+   "strain_shoulder_min": 0.07070003819849324,
+   "strain_shoulder_p999": 2.829123784795473,
+   "strain_shoulder_p001": 0.23230929615095622,
+   "strain_over_1_6": 660,
+   "strain_under_0_5": 569,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 88,
+   "self_intersections_shoulder": 29,
+   "self_intersections_hands": 626,
+   "strain_shoulder_max": 8.920541772012543,
+   "strain_shoulder_min": 0.07070003819849324,
+   "strain_shoulder_p999": 2.829123784795473,
+   "strain_shoulder_p001": 0.23230929615095622,
+   "strain_over_1_6": 660,
+   "strain_under_0_5": 569,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 92,
+   "self_intersections_shoulder": 29,
+   "self_intersections_hands": 626,
+   "strain_shoulder_max": 8.925012269052916,
+   "strain_shoulder_min": 0.0711325606271409,
+   "strain_shoulder_p999": 2.8326344121764535,
+   "strain_shoulder_p001": 0.2328462185658683,
+   "strain_over_1_6": 660,
+   "strain_under_0_5": 570,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 96,
+   "self_intersections_shoulder": 25,
+   "self_intersections_hands": 621,
+   "strain_shoulder_max": 9.006470213415044,
+   "strain_shoulder_min": 0.08193618392503813,
+   "strain_shoulder_p999": 2.8899413533959892,
+   "strain_shoulder_p001": 0.222188035507329,
+   "strain_over_1_6": 692,
+   "strain_under_0_5": 589,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 100,
+   "self_intersections_shoulder": 30,
+   "self_intersections_hands": 618,
+   "strain_shoulder_max": 9.201378011210611,
+   "strain_shoulder_min": 0.05187886287709001,
+   "strain_shoulder_p999": 2.9825556752399645,
+   "strain_shoulder_p001": 0.17740430954855238,
+   "strain_over_1_6": 785,
+   "strain_under_0_5": 667,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 322
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 104,
+   "self_intersections_shoulder": 15,
+   "self_intersections_hands": 614,
+   "strain_shoulder_max": 9.198167236446977,
+   "strain_shoulder_min": 0.03437047831538282,
+   "strain_shoulder_p999": 3.1165632738868023,
+   "strain_shoulder_p001": 0.062022987565050466,
+   "strain_over_1_6": 914,
+   "strain_under_0_5": 795,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 322
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 108,
+   "self_intersections_shoulder": 12,
+   "self_intersections_hands": 619,
+   "strain_shoulder_max": 8.908467144480738,
+   "strain_shoulder_min": 0.06157058981892658,
+   "strain_shoulder_p999": 3.500674808830137,
+   "strain_shoulder_p001": 0.11189331562277616,
+   "strain_over_1_6": 1084,
+   "strain_under_0_5": 845,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 112,
+   "self_intersections_shoulder": 37,
+   "self_intersections_hands": 631,
+   "strain_shoulder_max": 8.841815934878923,
+   "strain_shoulder_min": 0.1054596697993622,
+   "strain_shoulder_p999": 3.899713666159505,
+   "strain_shoulder_p001": 0.19390774885027934,
+   "strain_over_1_6": 1251,
+   "strain_under_0_5": 758,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 116,
+   "self_intersections_shoulder": 56,
+   "self_intersections_hands": 618,
+   "strain_shoulder_max": 10.140656649571502,
+   "strain_shoulder_min": 0.05691259296393841,
+   "strain_shoulder_p999": 4.164152068540109,
+   "strain_shoulder_p001": 0.21877015229313335,
+   "strain_over_1_6": 1335,
+   "strain_under_0_5": 711,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 314
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 120,
+   "self_intersections_shoulder": 49,
+   "self_intersections_hands": 614,
+   "strain_shoulder_max": 10.3983424604438,
+   "strain_shoulder_min": 0.04515033525245866,
+   "strain_shoulder_p999": 4.183916583405806,
+   "strain_shoulder_p001": 0.2225840671992953,
+   "strain_over_1_6": 1345,
+   "strain_under_0_5": 705,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 314
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 124,
+   "self_intersections_shoulder": 49,
+   "self_intersections_hands": 614,
+   "strain_shoulder_max": 10.398460272953074,
+   "strain_shoulder_min": 0.04514934765768221,
+   "strain_shoulder_p999": 4.183916229505551,
+   "strain_shoulder_p001": 0.22258766266162844,
+   "strain_over_1_6": 1345,
+   "strain_under_0_5": 705,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 314
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 128,
+   "self_intersections_shoulder": 49,
+   "self_intersections_hands": 614,
+   "strain_shoulder_max": 10.398460272953074,
+   "strain_shoulder_min": 0.04514934765768221,
+   "strain_shoulder_p999": 4.183916229505551,
+   "strain_shoulder_p001": 0.22258766266162844,
+   "strain_over_1_6": 1345,
+   "strain_under_0_5": 705,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 314
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 132,
+   "self_intersections_shoulder": 51,
+   "self_intersections_hands": 617,
+   "strain_shoulder_max": 10.310738025245305,
+   "strain_shoulder_min": 0.04799943541247397,
+   "strain_shoulder_p999": 4.1783713945071845,
+   "strain_shoulder_p001": 0.22099361758429936,
+   "strain_over_1_6": 1340,
+   "strain_under_0_5": 709,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 314
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 136,
+   "self_intersections_shoulder": 54,
+   "self_intersections_hands": 627,
+   "strain_shoulder_max": 9.151382050474462,
+   "strain_shoulder_min": 0.1337674481014017,
+   "strain_shoulder_p999": 3.974798871952875,
+   "strain_shoulder_p001": 0.20721331040385077,
+   "strain_over_1_6": 1290,
+   "strain_under_0_5": 744,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 140,
+   "self_intersections_shoulder": 16,
+   "self_intersections_hands": 621,
+   "strain_shoulder_max": 8.92717809253375,
+   "strain_shoulder_min": 0.015487053214745639,
+   "strain_shoulder_p999": 3.626683005763595,
+   "strain_shoulder_p001": 0.14353162471299438,
+   "strain_over_1_6": 1133,
+   "strain_under_0_5": 821,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 321
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 144,
+   "self_intersections_shoulder": 8,
+   "self_intersections_hands": 614,
+   "strain_shoulder_max": 9.180968152711165,
+   "strain_shoulder_min": 0.028632958203976717,
+   "strain_shoulder_p999": 3.230705507643538,
+   "strain_shoulder_p001": 0.05819920279415336,
+   "strain_over_1_6": 944,
+   "strain_under_0_5": 803,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 322
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 148,
+   "self_intersections_shoulder": 32,
+   "self_intersections_hands": 613,
+   "strain_shoulder_max": 9.242570007742673,
+   "strain_shoulder_min": 0.06202443791822734,
+   "strain_shoulder_p999": 3.0124449893290772,
+   "strain_shoulder_p001": 0.15630969780926074,
+   "strain_over_1_6": 815,
+   "strain_under_0_5": 706,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 322
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 152,
+   "self_intersections_shoulder": 23,
+   "self_intersections_hands": 619,
+   "strain_shoulder_max": 9.0368410549294,
+   "strain_shoulder_min": 0.07372500025389188,
+   "strain_shoulder_p999": 2.9020256499667516,
+   "strain_shoulder_p001": 0.22194557577621613,
+   "strain_over_1_6": 712,
+   "strain_under_0_5": 607,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  },
+  {
+   "frame": 156,
+   "self_intersections_shoulder": 29,
+   "self_intersections_hands": 624,
+   "strain_shoulder_max": 8.93425554238773,
+   "strain_shoulder_min": 0.07212309098977822,
+   "strain_shoulder_p999": 2.8403861700915654,
+   "strain_shoulder_p001": 0.23407237057472277,
+   "strain_over_1_6": 662,
+   "strain_under_0_5": 572,
+   "dumbbell": {
+    "R": {
+     "plate_verts": 0,
+     "plate_verts_hand": 145,
+     "handle_deep_verts": 323
+    },
+    "L": {
+     "plate_verts": 0,
+     "plate_verts_hand": 177,
+     "handle_deep_verts": 315
+    }
+   },
+   "correctives": {}
+  }
+ ]
+}

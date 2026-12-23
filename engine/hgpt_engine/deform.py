@@ -48,6 +48,7 @@ class MeshData:
         self.tris, self.tri_loops, self.tri_poly = triangulate(self.co, self.loop_v, self.poly_start, self.poly_total)
         self.edges = polygon_edges(self.loop_v, self.poly_start, self.poly_total)
         self.groups = rec["vertex_groups"]
+        self._raw = (np.asarray(arrays[p + "w_start"]), np.asarray(arrays[p + "w_group"]), np.asarray(arrays[p + "w_val"]))
         self._set_weights(arrays[p + "w_start"], arrays[p + "w_group"], arrays[p + "w_val"], deform_bones, bone_index)
         self.keys = []
         ks = rec.get("shape_keys")
@@ -86,6 +87,28 @@ class MeshData:
         j = self.w.argmax(axis=1)
         b = self.w_bone[np.arange(self.n), j]
         return np.where(self.unweighted, -1, b)
+
+    def group_weight(self, name) -> np.ndarray:
+        """Weight of one vertex group per vertex (0 where a vertex is not in the group)."""
+        start, group, val = self._raw
+        out = np.zeros(self.n)
+        rows = np.repeat(np.arange(self.n), np.diff(start))
+        m = group == self.groups.index(name)
+        out[rows[m]] = np.asarray(val, float)[m]
+        return out
+
+    def hidden_vertices(self) -> np.ndarray:
+        """Vertices the model's own mask modifiers remove (skin that lies under clothing)."""
+        out = np.zeros(self.n, bool)
+        for q in self.rec["modifiers"]:
+            if q["type"] != "MASK" or not q.get("show_viewport", True):
+                continue
+            s = q.get("settings", q)
+            if s.get("mode", "VERTEX_GROUP") != "VERTEX_GROUP" or s.get("vertex_group") not in self.groups:
+                continue
+            inside = self.group_weight(s["vertex_group"]) > s.get("threshold", 0.0)
+            out |= inside if s.get("invert_vertex_group", False) else ~inside
+        return out
 
     def with_keys(self, values: dict[str, float]) -> np.ndarray:
         """Rest-space vertices with shape keys applied (relative keys)."""
@@ -266,6 +289,7 @@ class RigEvaluator:
             raise ValueError(helper_policy)
         self.pkg, self.policy = pkg, helper_policy
         self.overrides = overrides or {}
+        self.key_overrides = {}                # {shape key: value} set by the adapter (e.g. a breath saved in the file)
         self.driven = {}
         for d in pkg.meta["bone_drivers"]:
             if d["data_path"].startswith("pose.bones"):
@@ -388,7 +412,8 @@ class RigEvaluator:
         out = {}
         for k in mesh.keys:
             d = mesh.key_drivers.get(k["name"])
-            out[k["name"]] = evaluate_driver(d, pose) if d else float(k["value"])
+            out[k["name"]] = float(self.key_overrides[k["name"]]) if k["name"] in self.key_overrides else \
+                evaluate_driver(d, pose) if d else float(k["value"])
         return out
 
 

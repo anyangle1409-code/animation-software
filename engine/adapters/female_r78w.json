@@ -192,12 +192,20 @@
  "limitations": [
   "the baked export body R78T_Body must NOT be used at rest: its basis is a mean shape for its own press, with shoulders 30-35 mm too high (found by the owner, 23 Dec 2026)",
   "glenohumeral bone head sits closer to the top of the shoulder than expected; recorded, not moved",
-  "garments: supplied bra and shorts with their own skin weights; the current bra design (R61) has no skin weights and follows the body by a Blender-only modifier"
+  "garments: supplied bra and shorts with their own skin weights; the current bra design (R61) has no skin weights and follows the body by a Blender-only modifier",
+  "the forearm shape HGPT_R62_ForearmRef is stored twice in the source and both copies are on (3 mm each); used as delivered, reported to the owner"
  ],
  "body_object": "HGPT_Female_Body_ChestRebuild_WORKING",
  "hidden_under_garments": [
   "HGPT_HIDE_UNDER_SPORTSBRA_SUPPLIED",
   "HGPT_HIDE_UNDER_SHORTS_SUPPLIED",
   "HGPT_HIDE_UNDER_SHOES"
- ]
+ ],
+ "key_overrides": {
+  "R54_BREATH": 0.0,
+  "R54_BLINK": 0.0,
+  "R54_BLINK_MID": 0.0,
+  "R54_EFFORT": 0.0
+ },
+ "key_overrides_note": "Breathing, blinking and effort shapes belong to the model's own press animation. The source file was saved at full breath (body 1.00, bra 0.12), which pushes the chest 5 mm through the bra; the standing pose uses 0 for both."
 }

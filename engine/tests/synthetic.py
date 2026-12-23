@@ -129,3 +129,25 @@ def calibrated(right_suffix="_l", arm_abduction_deg=20.0, carrying_deg=12.0):
     sk.meta["thorax"] = tx.calibrate(skin, lm, 1.82, "male", fwd)
     sk.meta["sex"] = "male"
     return sk
+
+
+# ------------------------------------------------------------------ simple surfaces
+def tube(rings=24, seg=20, radius=0.05, length=0.5):
+    """A closed tube along +Z (positions, outward triangles)."""
+    a = np.linspace(0, 2 * np.pi, seg, endpoint=False)
+    z = np.linspace(0, length, rings)
+    co = np.array([[radius * np.cos(t), radius * np.sin(t), h] for h in z for t in a] + [[0, 0, 0], [0, 0, length]])
+    tris = []
+    for r in range(rings - 1):
+        for s in range(seg):
+            p, q = r * seg + s, r * seg + (s + 1) % seg
+            tris += [[p, q, q + seg], [p, q + seg, p + seg]]
+    lo, hi = rings * seg, rings * seg + 1
+    for s in range(seg):
+        tris += [[lo, (s + 1) % seg, s], [hi, (rings - 1) * seg + s, (rings - 1) * seg + (s + 1) % seg]]
+    return co, np.array(tris)
+
+
+def edges_of(tris):
+    e = np.sort(np.vstack([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
+    return np.unique(e, axis=0)

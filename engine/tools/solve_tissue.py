@@ -1,0 +1,128 @@
+"""Solve the soft tissue of one shoulder and arm for every distinct pose of a motion (offline authoring, needs scipy).
+
+    python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz [--cell MM] [--half F,F] [--frames F,F] [--state DIR] [--flesh-only 1]
+
+Reads the private model package, never writes to it. The result (private as well) holds, for one side, the owned
+vertices, their hand-over weights and the solved skin for each distinct pose, plus the solver's own record.
+Garments (package role "garment") are carried by the same flesh and stored alongside.
+``--state DIR`` keeps the solved flesh of every pose, so the skin can be worked on without solving the flesh again.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from hgpt_engine.adapter import load_config, thorax_of          # noqa: E402
+from hgpt_engine.deform import ModelPackage                      # noqa: E402
+from hgpt_engine.muscle_layer import MuscleLayer                 # noqa: E402
+from hgpt_engine.ownership import make_evaluator                 # noqa: E402
+from hgpt_engine.skeleton import Skeleton                        # noqa: E402
+from hgpt_engine.skeleton_checks import interpolate_basis, motion_bases  # noqa: E402
+from hgpt_engine.skin_layer import SkinLayer                     # noqa: E402
+from hgpt_engine.tissue import ShoulderTissue                    # noqa: E402
+
+
+def distinct(bases, names, tol=1e-7):
+    """Group frames with the same pose of the named bones: (representative frames, index per frame)."""
+    reps, index, keys = [], [], []
+    for f, b in enumerate(bases):
+        k = np.concatenate([np.asarray(b.get(n, np.eye(4)))[:3].ravel() for n in names])
+        for i, q in enumerate(keys):
+            if np.abs(q - k).max() < tol:
+                index.append(i)
+                break
+        else:
+            keys.append(k)
+            reps.append(f)
+            index.append(len(reps) - 1)
+    return reps, index
+
+
+def main(a):
+    opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
+    pkg_dir, profile, adapter, motion, side, out = a[:6]
+    t0 = time.time()
+    sk, pkg, cfg = Skeleton.from_profile(profile), ModelPackage(pkg_dir), load_config(adapter)
+    me, m = pkg.body, json.loads(Path(motion).read_text())
+    B, ev, th = motion_bases(m), make_evaluator(pkg, cfg), thorax_of(sk)
+    rest = me.with_keys(ev.key_values(me, ev.pose({})))
+    M = MuscleLayer(sk, th, side)
+    T = ShoulderTissue(sk, th, side, rest, me.tris, muscles=M, options={"cell_mm": float(opt.get("cell", 11))})
+    M.bind(T.lattice, T.joint)
+    K = SkinLayer(rest, me.tris, T.idx, T.w)
+    worn = {}
+    for g in pkg.meshes:
+        if g.role == "garment":
+            co = g.with_keys({})
+            q = T.own(co, g.tris)
+            if len(q.idx):
+                worn[g.name] = (q, [])
+    bones = [sk.side_bone(b, side) for b in ("clavicle", "scapula", "upperarm", "forearm")]
+    reps, index = distinct(B, bones)
+    poses = [(float(f), B[f]) for f in reps]
+    for h in [float(x) for x in opt.get("half", "").split(",") if x]:    # truth between frames, for runtime checks
+        poses.append((h, interpolate_basis(B[int(h)], B[int(h) + 1], h - int(h))))
+    if "frames" in opt:
+        w = [float(x) for x in opt["frames"].split(",")]
+        poses = [p for p in poses if p[0] in w]
+    print(f"{sk.meta.get('model', '')} {side}: {len(T.lattice)} cells, {len(T.idx)} skin vertices, {len(poses)} distinct poses, set-up {time.time() - t0:.1f}s", flush=True)
+    leak = float(np.abs(T.skin(T.lattice.q, ev.pose({})) - rest[T.idx]).max() * 1000)
+    # order by how far the arm is raised, so that every solve starts from its neighbour
+    gh, ej = T.L["GH"], T.L["EJC"]
+
+    def height(b):
+        P = ev.pose(b)
+        D = P[bones[2]] @ np.linalg.inv(sk.bones[bones[2]].rest)
+        return float((D[:3, :3] @ (ej - gh))[2])
+    poses.sort(key=lambda p: height(p[1]))
+    state = Path(opt["state"]) if "state" in opt else None
+    if state:
+        state.mkdir(parents=True, exist_ok=True)
+    kept = lambda f: state / f"x_{f:g}.npy" if state else None
+    cached = lambda f: state is not None and kept(f).exists() and np.load(kept(f), mmap_mode="r").shape == T.lattice.q.shape
+    x = T.lattice.q.copy()
+    if not cached(poses[0][0]):
+        for u in np.linspace(0, 1, 7)[1:]:
+            x, info = T.solve(ev.pose(interpolate_basis({}, poses[0][1], u)), x, iterations=15)
+    res, rec, vol, flesh = {}, [], T.lattice.rest_volume_share(), []
+    for f, b in poses:
+        P = ev.pose(b)
+        if cached(f):
+            x, info = np.load(kept(f)), {"iterations": 0, "inverted_cells": int((np.linalg.det(T.lattice.deformation(np.load(kept(f)))) <= 0).sum())}
+        else:
+            x, info = T.solve(P, x, iterations=45 if not rec else 30)
+            if state:
+                np.save(kept(f), x)
+        info["flesh_volume_ratio"] = round(float((np.linalg.det(T.lattice.deformation(x)) * vol).sum()), 4)
+        rec.append({"frame": f, "flesh": info})
+        print(f"  frame {f:g} {info}, {time.time() - t0:.0f}s", flush=True)
+        if "flesh-only" not in opt:
+            flesh.append((T.skin(x, P), T.skin_gradient(x)))
+            for g in worn.values():
+                g[1].append(T.skin(x, P, g[0]))
+    if "flesh-only" in opt:
+        return
+    Y, sk_rec = K.relax_sequence(*zip(*flesh))
+    for r, y, s in zip(rec, Y, sk_rec):
+        res[r["frame"]], r["skin"] = y, s
+        print(f"  frame {r['frame']:g} skin {s}", flush=True)
+    print(f"  skin done, {time.time() - t0:.0f}s", flush=True)
+    order = sorted(res)
+    srt = np.argsort([f for f, _ in poses])
+    extra = {}
+    for i, (name, g) in enumerate(worn.items()):
+        extra.update({f"g{i}_name": name, f"g{i}_idx": g[0].idx, f"g{i}_w": g[0].w, f"g{i}_P": np.stack(g[1])[srt].astype(np.float32)})
+    np.savez_compressed(out, **extra, idx=T.idx, w=T.w, frames=np.array(order), P=np.stack([res[f] for f in order]).astype(np.float32),
+                        rep_of_frame=np.array([reps[i] for i in index], float),
+                        meta=json.dumps({"side": side, "leak_mm": leak, "options": {**T.opt, "skin": K.o}, "record": rec, "cells": len(T.lattice),
+                                         "seconds": round(time.time() - t0, 1), "muscle_spec": M.spec["id"]}))
+    print("saved", out, f"{time.time() - t0:.0f}s")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

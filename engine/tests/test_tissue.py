@@ -1,0 +1,114 @@
+"""Tissue lattice and solver on synthetic shapes (needs scipy; skipped without it)."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+pytest.importorskip("scipy")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hgpt_engine import lattice as lt  # noqa: E402
+from hgpt_engine import meshops as mo  # noqa: E402
+from hgpt_engine.rotations import axis_angle  # noqa: E402
+
+
+def box(lo, hi, n=8):
+    """Closed box surface, outward normals."""
+    lo, hi = np.array(lo, float), np.array(hi, float)
+    V, T = [], []
+    g = np.linspace(0, 1, n + 1)
+    for ax in range(3):
+        for side in (0, 1):
+            u, v = [(1, 2), (2, 0), (0, 1)][ax]
+            b = len(V)
+            for a in g:
+                for c in g:
+                    p = np.zeros(3)
+                    p[ax], p[u], p[v] = side, a, c
+                    V.append(lo + p * (hi - lo))
+            for i in range(n):
+                for j in range(n):
+                    a, b1, c, d = b + i * (n + 1) + j, b + (i + 1) * (n + 1) + j, b + (i + 1) * (n + 1) + j + 1, b + i * (n + 1) + j + 1
+                    q = [[a, b1, c], [a, c, d]]
+                    T += q if side else [t[::-1] for t in q]
+    return np.array(V), np.array(T)
+
+
+def test_box_surface_is_closed_and_outward():
+    V, T = box((0, 0, 0), (.1, .2, .3))
+    assert mo.signed_volume(V, T) == pytest.approx(.006, rel=1e-9)
+
+
+def test_parts_separated_by_a_thin_gap_do_not_share_nodes():
+    a, ta = box((0, 0, 0), (.05, .05, .20))
+    b, tb = box((.054, 0, 0), (.10, .05, .20))                   # 4 mm gap, cells are 10 mm
+    L = lt.Lattice(np.vstack([a, b]), np.vstack([ta, tb + len(a)]), (-.02, -.02, -.02), (.12, .07, .22), h=.010, sub=5)
+    ca = L.locate(np.array([[.049, .02, .1]]))[0]
+    cb = L.locate(np.array([[.056, .02, .1]]))[0]
+    assert ca >= 0 and cb >= 0 and ca != cb
+    assert not set(L.cells[ca]) & set(L.cells[cb])               # a plain grid would glue them
+    from scipy.sparse.csgraph import connected_components
+    assert connected_components(L.adj)[0] == 2
+
+
+def test_embedding_is_exact_at_rest_and_for_affine_motion():
+    V, T = box((0, 0, 0), (.08, .06, .15))
+    L = lt.Lattice(V, T, (-.02, -.02, -.02), (.10, .08, .17))
+    n = mo.vertex_normals(V, T)
+    c = L.locate(V, -n)
+    W = L.embed(V, c)
+    assert np.abs(W @ L.q - V).max() < 1e-12                     # standing pose is reproduced exactly: no leakage
+    A = axis_angle([1, 2, 3], 80) @ np.diag([1.2, .9, 1.1])
+    t = np.array([.3, -.2, .1])
+    assert np.abs(W @ (L.q @ A.T + t) - (V @ A.T + t)).max() < 1e-12
+
+
+def bend(k_volume, angle=90.0):
+    V, T = box((-.03, -.03, 0), (.03, .03, .30), 12)
+    L = lt.Lattice(V, T, (-.05, -.05, -.02), (.05, .05, .32), h=.0125)
+    fixed = (L.q[:, 2] < .06) | (L.q[:, 2] > .24)
+    S = lt.ElasticSolver(L, np.ones(len(L)), np.full(len(L), k_volume), fixed)
+    x = L.q.copy()
+    for a in np.linspace(0, angle, 10)[1:]:
+        R = axis_angle([0, 1, 0], a)
+        c = np.array([0, 0, .15])
+        tgt = np.where(L.q[:, 2:] > .15, (L.q - c) @ R.T + c, L.q)
+        x, info = S.solve(x, tgt[S.fixed], [], iterations=120, tol=1e-6)
+    W = L.embed(V, L.locate(V, -mo.vertex_normals(V, T)))
+    return V, T, W @ x, info
+
+
+def test_bending_keeps_volume_and_does_not_fold():
+    V, T, P, info = bend(4.0)
+    v0, v1 = mo.signed_volume(V, T), mo.signed_volume(P, T)
+    assert abs(v1 / v0 - 1) < .04
+    assert info["inverted_cells"] == 0
+    soft = bend(0.0)
+    assert abs(mo.signed_volume(soft[2], T) / v0 - 1) > abs(v1 / v0 - 1)
+
+
+def test_zero_motion_gives_zero_displacement():
+    V, T = box((0, 0, 0), (.08, .06, .15))
+    L = lt.Lattice(V, T, (-.02, -.02, -.02), (.10, .08, .17))
+    fixed = L.q[:, 2] < .03
+    S = lt.ElasticSolver(L, np.ones(len(L)), np.ones(len(L)), fixed)
+    x, info = S.solve(L.q, L.q[S.fixed], [], iterations=5)
+    assert np.abs(x - L.q).max() < 1e-9
+
+
+def test_muscle_stretch_shortens_along_the_fibre_and_thickens_across():
+    V, T = box((0, 0, 0), (.06, .06, .12))
+    L = lt.Lattice(V, T, (-.02, -.02, -.02), (.08, .08, .14))
+    fixed = np.zeros(len(L.q), bool)
+    fixed[np.argmin(np.linalg.norm(L.q - [.03, .03, 0], axis=1))] = True
+    lam = .7
+    f = np.array([0, 0, 1.0])
+    s = lam * np.outer(f, f) + lam ** -.5 * (np.eye(3) - np.outer(f, f))
+    S = lt.ElasticSolver(L, np.ones(len(L)), np.ones(len(L)), fixed)
+    x, _ = S.solve(L.q, L.q[S.fixed], [], stretch=np.repeat(s[None], len(L), 0), iterations=200, tol=1e-7)
+    W = L.embed(V, L.locate(V, -mo.vertex_normals(V, T)))
+    P = W @ x
+    assert np.ptp(P[:, 2]) == pytest.approx(.12 * lam, rel=.02)
+    assert np.ptp(P[:, 0]) == pytest.approx(.06 * lam ** -.5, rel=.02)
+    assert mo.signed_volume(P, T) == pytest.approx(mo.signed_volume(V, T), rel=.02)

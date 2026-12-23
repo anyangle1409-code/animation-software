@@ -14,6 +14,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from hgpt_engine.adapter import calibrate_model, load_config  # noqa: E402
 from hgpt_engine.deform import ModelPackage  # noqa: E402
+from hgpt_engine.ownership import make_evaluator  # noqa: E402
 
 
 def main(a):
@@ -26,7 +27,9 @@ def main(a):
     missing = [n for n in pkg.order if n not in owned]
     if missing:
         raise SystemExit(f"bones without an owner: {missing}")
-    sk, cal = calibrate_model(pkg, cfg)
+    ev = make_evaluator(pkg, cfg)                                 # the standing surface exactly as the engine will show it
+    stand = ev.pose({})
+    sk, cal = calibrate_model(pkg, cfg, {m.name: ev.key_values(m, stand) for m in pkg.meshes})
     out.mkdir(parents=True, exist_ok=True)
     conv = lambda o: o.tolist() if isinstance(o, np.ndarray) else float(o)
     json.dump(cal, open(out / f"{cfg['model']}_calibration.json", "w"), indent=1, default=conv)

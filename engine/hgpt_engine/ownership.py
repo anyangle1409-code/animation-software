@@ -27,6 +27,7 @@ def followers(config: dict) -> dict:
 def make_evaluator(pkg, config, motion_has_followers=True) -> RigEvaluator:
     """Rig evaluator for engine motions: drivers of engine-owned followers are off, all others run as authored."""
     ev = RigEvaluator(pkg, "model")
+    ev.key_overrides = dict(config.get("key_overrides", {}))
     if motion_has_followers:
         for b in followers(config):
             ev.driven.pop(b, None)

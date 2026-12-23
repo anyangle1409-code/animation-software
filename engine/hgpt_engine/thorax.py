@@ -58,21 +58,60 @@ class ThoraxModel:
         n = np.where(a >= 0, N_FRONT, N_BACK)
         return (np.abs((X[:, 0] - self.x0) / w) ** n + np.abs(a / d) ** n) ** (1 / n)
 
-    def gap_rest(self, X, h=1e-4):
-        """Approximate signed distance (m) to the rib surface, rest space; positive outside."""
+    def _phi_grad(self, X):
+        """Implicit radius and its gradient (analytic)."""
+        z = X[:, 2]
+        w, f, b, c = self._section(z)
+        i = np.clip(np.searchsorted(self.z, z) - 1, 0, len(self.z) - 2)
+        inr = (z >= self.z[0]) & (z <= self.z[-1])
+        slope = lambda v: np.where(inr, (v[i + 1] - v[i]) / (self.z[i + 1] - self.z[i]), 0.0)
+        a = (X[:, 1] - c) * self.fs
+        ant = a >= 0
+        d, n = np.where(ant, f, b), np.where(ant, N_FRONT, N_BACK)
+        dd = np.where(ant, slope(self.f), slope(self.b))
+        u, v = np.abs(X[:, 0] - self.x0) / w, np.abs(a) / d
+        phi = np.maximum((u ** n + v ** n) ** (1 / n), 1e-6)
+        k = phi ** (1 - n)
+        gx = k * u ** (n - 1) * np.sign(X[:, 0] - self.x0) / w
+        ga = k * v ** (n - 1) * np.sign(a) / d
+        gz = -k * (u ** n * slope(self.w) / w + v ** n * dd / d) - ga * self.fs * slope(self.c)
+        return phi, np.column_stack([gx, ga * self.fs, gz])
+
+    def gap_rest(self, X, iterations=18):
+        """Signed distance (m) to the rib surface and the outward direction at the nearest point, rest space.
+
+        Walks the foot point along the surface until it lies straight below X. The cage ends at the
+        first rib: a point above it is measured to the rim, it is never "inside".
+        """
         X = np.atleast_2d(np.asarray(X, float))
+        top = self.z[-1]
+        c = self._section(X[:, 2])[3]
         phi = self._phi(X)
-        g = np.stack([(self._phi(X + h * e) - self._phi(X - h * e)) / (2 * h) for e in np.eye(3)], axis=1)
-        gn = np.linalg.norm(g, axis=1)
-        d = (phi - 1) / np.maximum(gn, 1e-6)
-        # one Newton refinement: walk to the surface along the gradient, measure again there
-        n = g / np.maximum(gn, 1e-9)[:, None]
-        for _ in range(3):
-            Y = X - n * d[:, None]
-            py = self._phi(Y)
-            gy = np.sum(np.stack([(self._phi(Y + h * e) - self._phi(Y - h * e)) / (2 * h) for e in np.eye(3)], axis=1) * n, axis=1)
-            d = d + (py - 1) / np.where(np.abs(gy) > 1e-3, gy, 1e-3)
-        return d, n
+        inside = (phi < 1) & (X[:, 2] < top)
+        A = np.column_stack([np.full(len(X), self.x0), c, X[:, 2]])
+        Y = A + (X - A) / np.maximum(phi, 1e-3)[:, None]        # sections are star-shaped: this is on the surface
+        Y[:, 2] = np.minimum(Y[:, 2], top)
+        n = None
+        for _ in range(iterations):
+            p, g = self._phi_grad(Y)
+            gn = np.maximum(np.linalg.norm(g, axis=1), 1e-9)
+            n = g / gn[:, None]
+            d = X - Y
+            t = 0.5 * (d - np.sum(d * n, axis=1)[:, None] * n)
+            m = np.linalg.norm(t, axis=1)
+            Y = Y + t * np.minimum(1.0, 0.02 / np.maximum(m, 1e-12))[:, None]
+            Y[:, 2] = np.minimum(Y[:, 2], top)
+            for _ in range(2):
+                p, g = self._phi_grad(Y)
+                Y = Y - g * ((p - 1) / np.maximum(np.sum(g * g, axis=1), 1e-12))[:, None]
+                Y[:, 2] = np.minimum(Y[:, 2], top)
+        d = X - Y
+        dist = np.linalg.norm(d, axis=1)
+        p, g = self._phi_grad(Y)
+        n = g / np.maximum(np.linalg.norm(g, axis=1), 1e-9)[:, None]
+        rim = ~inside & (X[:, 2] > top) & (dist > 1e-6)
+        n = np.where(rim[:, None], d / np.maximum(dist, 1e-9)[:, None], n)
+        return np.where(inside, -dist, dist), n
 
     # ---- posed --------------------------------------------------------------------------
     def to_rest(self, pose, X):

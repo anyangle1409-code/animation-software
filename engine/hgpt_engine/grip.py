@@ -1,0 +1,428 @@
+"""Surface-aware power grip: how a particular hand closes round a particular handle.
+
+The skin of the hand is measured against the solid of the equipment; bones only carry it. Unknown are where
+the handle lies in the hand and how far each finger and thumb joint turns. The handle is never resized or
+moved out of the hand to look right, and the result is expressed in the hand's own frame, so it is the same
+grip whatever the arm does.
+
+Hand frame of one side: x = finger direction, y = thumb side, z = back of the hand; origin = wrist centre.
+The left hand is mirrored into the same frame, so both hands are solved by the same code.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from .isb import isb_basis
+from .rotations import axis_angle, unit
+from .solids import classify
+
+FINGERS = ("index", "middle", "ring", "pinky")
+DIGITS = ("thumb",) + FINGERS
+LIMITS = {"mcp": (-10, 95), "pip": (0, 112), "dip": (0, 82), "spread": (-12, 12),
+          "thumb_flex": (-40, 50), "thumb_out": (-50, 50), "thumb_roll": (-15, 40), "thumb_mcp": (-5, 60), "thumb_ip": (-10, 80)}
+
+
+def _seg(p, a, b):
+    d = b - a
+    t = (p - a) @ d / (d @ d)
+    return t, p - a - np.outer(t, d)
+
+
+class HandModel:
+    """One hand of one model: skin vertices, digit joints and axes in the hand frame."""
+
+    def __init__(self, pkg, sk, side, chain_side, rest_co, tris):
+        self.side, self.sk = side, sk
+        self.M, self.H, self.wjc = isb_basis(sk, side), chain_side["hand"], chain_side["wjc"]
+        me = pkg.body
+        self.to_hand = lambda X: (np.asarray(X, float) @ self.M.T - self.wjc) @ self.H
+        b = lambda n: sk.side_bone(n, side)
+        self.bone = {f"{d}_{j}": b(f"{d}_0{j}") for d in DIGITS for j in (1, 2, 3)}
+        rigid = [b("hand")] + [b(f"metacarpal_{f}") for f in FINGERS if b(f"metacarpal_{f}") in pkg.bone_index]
+        gid = np.full(len(pkg.order) + 1, -1)
+        for n in rigid:
+            gid[pkg.bone_index[n]] = 0
+        self.names = [f"{d}_{j}" for d in DIGITS for j in (1, 2, 3)]
+        for k, n in enumerate(self.names):
+            gid[pkg.bone_index[self.bone[n]]] = k + 1
+        g = gid[me.w_bone]
+        own = np.where(g >= 0, me.w, 0).sum(1)
+        self.index = np.where(own > 0.5)[0]
+        P = self.to_hand(rest_co[self.index])
+        W = np.zeros((len(self.index), len(self.names) + 1))
+        for c in range(g.shape[1]):
+            k = g[self.index, c]
+            W[np.arange(len(W)), np.maximum(k, 0)] += me.w[self.index, c]        # forearm share counts as hand
+        self.P, self.W, self.dom = P, W, W.argmax(1)
+        self.used = [np.where(W[:, k + 1] > 0)[0] for k in range(len(self.names))]
+        back = np.full(len(rest_co), -1)
+        back[self.index] = np.arange(len(self.index))
+        t = back[tris]
+        self.tris = t[(t >= 0).all(1)]
+        from .meshops import vertex_normals
+        self.N = vertex_normals(self.P, self.tris if np.linalg.det(self.H.T @ self.M) > 0 else self.tris[:, ::-1])
+        self._joints()
+        self._pads()
+
+    def _joints(self):
+        R = self.sk.bones
+        th = lambda x: self.to_hand(np.asarray(x)[None])[0]
+        self.head = {n: th(R[b].rest[:3, 3]) for n, b in self.bone.items()}
+        self.dir, self.axis, self.length, self.pal = {}, {}, {}, {}
+        for d in DIGITS:
+            h = [self.head[f"{d}_{j}"] for j in (1, 2, 3)]
+            tail = th(R[self.bone[f"{d}_3"]].rest[:3, 3] + R[self.bone[f"{d}_3"]].rest[:3, 1] * R[self.bone[f"{d}_3"]].length)
+            m = self.dom == self.names.index(f"{d}_3") + 1
+            f3 = unit(tail - h[2])
+            tip = h[2] + f3 * float(((self.P[m] - h[2]) @ f3).max())             # the skin's own fingertip, not the bone tail
+            f = [unit(h[1] - h[0]), unit(h[2] - h[1]), f3]
+            if d != "thumb":
+                n0 = unit(np.array([0, 1.0, 0]) - f[0][1] * f[0])
+                c = np.cross(f[0], f[2])
+                n = unit(c) if np.linalg.norm(c) > math.sin(math.radians(8)) and unit(c) @ n0 > 0.9 else n0
+            else:                                                               # nail side to side: the wide direction of the thumb's end
+                q = self.P[m] - h[2]
+                q = q - np.outer(q @ f3, f3)
+                w, V = np.linalg.eigh(np.cov(q.T))
+                n = V[:, 2]
+                n = unit(n - (n @ f3) * f3)
+                if np.cross(n, f3) @ np.array([0, -1.0, -0.5]) < 0:             # the pad faces the fingers and the palm
+                    n = -n
+            for j in range(3):
+                k = f"{d}_{j + 1}"
+                nn = unit(n - (n @ f[j]) * f[j])
+                self.dir[k], self.axis[k], self.pal[k] = f[j], nn, np.cross(nn, f[j])
+                self.length[k] = float(np.linalg.norm((h + [tip])[j + 1] - h[j]))
+            self.head[f"{d}_tip"] = tip
+        ang = lambda u, v, n: math.degrees(math.atan2(np.cross(u, v) @ n, u @ v))
+        x = np.array([1.0, 0, 0])
+        self.rest_angle = {}
+        for d in DIGITS:
+            a, b2, c = (self.dir[f"{d}_{j}"] for j in (1, 2, 3))
+            n = self.axis[f"{d}_2"]
+            self.rest_angle[f"{d}_1"] = ang(unit(x - (x @ n) * n), unit(a - (a @ n) * n), n) if d != "thumb" else 0.0
+            self.rest_angle[f"{d}_2"], self.rest_angle[f"{d}_3"] = ang(a, b2, n), ang(b2, c, n)
+
+    def _pads(self):
+        """Palm-side skin of every segment, sizes of the segments, and the palm."""
+        self.pad, self.half_width, self.half_depth = {}, {}, {}
+        for k, n in enumerate(self.names):
+            i = np.where(self.dom == k + 1)[0]
+            t, o = _seg(self.P[i], self.head[n], self.head[n] + self.dir[n] * self.length[n])
+            r = np.linalg.norm(o, axis=1)
+            u, s = o @ self.pal[n], o @ self.axis[n]
+            mid = (t > 0.1) & (t < 0.95)
+            self.pad[n] = i[mid & (u > 0.75 * r)]
+            # sizes from the free half of the segment; near the hand the web between the digits would count as thickness
+            free = (t > (0.45 if n.endswith("_1") or n == "thumb_2" else 0.15)) & (t < 0.95)
+            self.half_width[n] = float(np.percentile(np.abs(s[free]), 80)) if free.sum() > 4 else 0.009
+            self.half_depth[n] = float(np.percentile(np.abs(u[free]), 80)) if free.sum() > 4 else 0.008
+        L = self.head["middle_1"][0]
+        i = np.where((self.dom == 0) & (self.N[:, 2] < -0.45) & (self.P[:, 0] > 0.35 * L) & (self.P[:, 0] < 1.02 * L))[0]
+        self.palm = i
+        self.palm_depth = float(-np.percentile(self.P[i, 2], 30))
+
+    # ------------------------------------------------------------------ posing
+    def motions(self, ang):
+        """(rotation, translation) of every digit bone from rest. ``ang`` {joint: degrees from rest; thumb_1: 3-vector}."""
+        out = {}
+        for d in DIGITS:
+            R, t = np.eye(3), np.zeros(3)
+            for j in (1, 2, 3):
+                k = f"{d}_{j}"
+                if j == 1:
+                    v = ang[k]
+                    Q = axis_angle(self.axis[k], v[0]) @ axis_angle(self.pal[k], v[1])
+                    if d == "thumb":
+                        Q = Q @ axis_angle(self.dir[k], v[2])
+                else:
+                    Q = axis_angle(self.axis[k], ang[k])
+                h = self.head[k]
+                t = R @ (h - Q @ h) + t
+                R = R @ Q
+                out[k] = (R, t)
+        return out
+
+    def positions(self, D):
+        X = self.W[:, :1] * self.P
+        for k, n in enumerate(self.names):
+            i = self.used[k]
+            R, t = D[n]
+            X[i] += self.W[i, k + 1, None] * (self.P[i] @ R.T + t)
+        return X
+
+    def basis(self, ang):
+        """Pose-bone rotations (3x3) for the motion file."""
+        out = {}
+        A = self.H.T @ self.M                                                   # armature -> hand frame directions
+        for d in DIGITS:
+            for j in (1, 2, 3):
+                k = f"{d}_{j}"
+                if j == 1:
+                    v = ang[k]
+                    Q = axis_angle(self.axis[k], v[0]) @ axis_angle(self.pal[k], v[1])
+                    if d == "thumb":
+                        Q = Q @ axis_angle(self.dir[k], v[2])
+                else:
+                    Q = axis_angle(self.axis[k], ang[k])
+                r = self.sk.bones[self.bone[k]].rest[:3, :3]
+                out[self.bone[k]] = r.T @ (A.T @ Q @ A) @ r
+        return out
+
+
+def _softmin(d, tau=0.0008):
+    m = d.min()
+    return m - tau * math.log(np.exp(-(d - m) / tau).mean())
+
+
+class GripSolver:
+    """Finds handle position and joint angles for a power grip."""
+
+    def __init__(self, hand: HandModel, solid, options=None):
+        self.h, self.solid = hand, solid
+        self.o = {"skin_give": 0.0008, "palm_give": 0.0015, "head_clearance": 0.004, "handle_place": 0.70, "tilt_prior": 8.0,
+                  "inflate": {}, "thumb_over": "index", **(options or {})}
+        f = hand
+        self.keys = ["c0", "c1", "c2", "e_x", "e_z"] + [f"{d}_{q}" for d in FINGERS for q in ("mcp", "spread", "pip", "dip")] + \
+                    ["thumb_flex", "thumb_out", "thumb_roll", "thumb_mcp", "thumb_ip"]
+        c = np.array([self.o["handle_place"] * f.head["middle_1"][0], f.P[:, 1][f.dom == 0].mean(), -(f.palm_depth + solid.r)])
+        q = dict.fromkeys(self.keys, 0.0)
+        q.update(c0=c[0] * 1000, c1=c[1] * 1000, c2=c[2] * 1000, e_x=self.o["tilt_prior"])
+        for d in FINGERS:
+            q.update({f"{d}_mcp": 62.0, f"{d}_pip": 72.0, f"{d}_dip": 42.0})
+        q.update(thumb_flex=10.0, thumb_out=20.0, thumb_mcp=20.0, thumb_ip=25.0)
+        self.q0 = np.array([q[k] for k in self.keys])
+        self.scale = np.array([1.0, 1.0, 1.0, 1.5, 1.5] + [3.0] * (len(self.keys) - 5))
+        self.at = {k: i for i, k in enumerate(self.keys)}
+
+    def decode(self, q):
+        h, at = self.h, self.at
+        ang = {}
+        for d in FINGERS:                                       # absolute flexion -> turn from the rest pose
+            ang[f"{d}_1"] = (q[at[f"{d}_mcp"]] - h.rest_angle[f"{d}_1"], q[at[f"{d}_spread"]])
+            ang[f"{d}_2"] = q[at[f"{d}_pip"]] - h.rest_angle[f"{d}_2"]
+            ang[f"{d}_3"] = q[at[f"{d}_dip"]] - h.rest_angle[f"{d}_3"]
+        ang["thumb_1"] = (q[at["thumb_flex"]], q[at["thumb_out"]], q[at["thumb_roll"]])
+        ang["thumb_2"], ang["thumb_3"] = q[at["thumb_mcp"]], q[at["thumb_ip"]]
+        c = q[:3] / 1000
+        e = unit(np.array([math.tan(math.radians(q[3])), 1.0, math.tan(math.radians(q[4]))]))
+        return c, e, ang
+
+    def bounds(self, q):
+        q = q.copy()
+        for d in FINGERS:
+            for k in ("mcp", "pip", "dip", "spread"):
+                i = self.at[f"{d}_{k}"]
+                q[i] = np.clip(q[i], *LIMITS[k])
+        for k in ("thumb_flex", "thumb_out", "thumb_roll", "thumb_mcp", "thumb_ip"):
+            q[self.at[k]] = np.clip(q[self.at[k]], *LIMITS[k])
+        return q
+
+    def _spheres(self, D, d, js=(1, 2, 3), step=4):
+        """Centres and radii along a digit's segments."""
+        h = self.h
+        C, r = [], []
+        for j in js:
+            k = f"{d}_{j}"
+            R, t = D[k]
+            n = max(2, int(round(h.length[k] / 0.007)))
+            for u in np.linspace(0.1 if j > 1 else 0.35, 0.93 if j < 3 else 1 - h.half_depth[k] / h.length[k], n):
+                C.append(R @ (h.head[k] + h.dir[k] * h.length[k] * u) + t)
+                r.append(0.5 * (h.half_width[k] + h.half_depth[k]))
+        return np.array(C), np.array(r)
+
+    def residual(self, q, stage):
+        h, S, o = self.h, self.solid, self.o
+        c, e, ang = self.decode(q)
+        D = h.motions(ang)
+        X = h.positions(D)
+        L = S.local(X, c, e, up=(0, 0, 1.0))
+        dh, dp = S.sdf_parts(L)
+        r = []
+        give = np.where(h.dom == 0, o["palm_give"], o["skin_give"])
+        r.append(np.minimum(dh + give, 0) * 1000 * 0.9)
+        r.append(np.minimum(dp - o["head_clearance"], 0) * 1000 * 0.7)
+        # the hand closes: every finger segment and the palm touch the handle
+        for d in FINGERS:
+            for j, w in ((1, 0.8), (2, 1.6), (3, 2.0)):
+                i = h.pad[f"{d}_{j}"]
+                if len(i):
+                    r.append([w * (_softmin(dh[i]) + 0.0003) * 1000])
+        r.append([3.0 * (_softmin(dh[h.palm]) + 0.0008) * 1000])
+        # neighbours do not overlap
+        sp = {d: self._spheres(D, d) for d in DIGITS}
+        rest = getattr(self, "_rest_gap", None)
+        if rest is None:
+            D0 = h.motions({k: ((0, 0, 0) if k == "thumb_1" else (0, 0)) if k.endswith("_1") else 0.0 for k in h.names})
+            s0 = {d: self._spheres(D0, d) for d in DIGITS}
+            rest = self._rest_gap = {(a, b): min(0.0, float((np.linalg.norm(s0[a][0][:, None] - s0[b][0][None], axis=2) - s0[a][1][:, None] - s0[b][1][None]).min()))
+                                     for a, b in zip(FINGERS[:-1], FINGERS[1:])}
+        for a, b in zip(FINGERS[:-1], FINGERS[1:]):
+            g = np.linalg.norm(sp[a][0][:, None] - sp[b][0][None], axis=2) - sp[a][1][:, None] - sp[b][1][None] - o["inflate"].get(f"{a}/{b}", 0.0)
+            r.append(np.minimum(g.min(1) - rest[(a, b)], 0) * 1000 * 1.0)
+        # finger ends stay out of the palm and the ball of the thumb
+        soft = X[h.dom <= 1]
+        for d in FINGERS:
+            C, rad = sp[d]
+            g = np.sqrt(((C[-3:, None] - soft[None]) ** 2).sum(2)).min(1) - rad[-3:] - o["inflate"].get(f"{d}/palm", 0.0)
+            r.append(np.minimum(g, 0) * 1000 * 0.8)
+        # thumb: pad lies on the handle or on the fingers, never in them
+        C, rad = sp["thumb"][0], sp["thumb"][1]
+        m = len(C) - 7
+        gaps = []
+        for d in ("index", "middle", "ring"):
+            g = (np.linalg.norm(C[:, None] - sp[d][0][None], axis=2) - rad[:, None] - sp[d][1][None]).min(1) - o["inflate"].get(f"thumb/{d}", 0.0)
+            r.append(np.minimum(g[max(m, 2):], 0) * 1000 * 1.4)
+            gaps.append(g[-4:])
+        i = np.concatenate([h.pad["thumb_3"], h.pad["thumb_2"]])
+        near = min(_softmin(dh[i]) + 0.0003, float(np.min(gaps)) + 0.0002)
+        r.append([1.5 * near * 1000])
+        goal, out = self._thumb_goal(D, c, e)
+        R, t = D["thumb_3"]
+        tip = R @ (h.head["thumb_3"] + h.dir["thumb_3"] * h.length["thumb_3"] * 0.6) + t
+        padn = R @ h.pal["thumb_3"]
+        r.append((tip - goal) * 1000 * (0.12 if stage == 0 else 0.03))
+        r.append([(1 + padn @ out) * (6 if stage == 0 else 3)])                   # the pad, not the nail, faces the handle
+        # habits of a relaxed fist; weak, they only decide what contact leaves open
+        for d in FINGERS:
+            a = {k: q[self.at[f"{d}_{k}"]] for k in ("mcp", "pip", "dip", "spread")}
+            r.append([0.05 * (a["dip"] - 0.6 * a["pip"]), 0.02 * (a["mcp"] - 62), 0.12 * a["spread"]])
+        for a, b in zip(FINGERS[:-1], FINGERS[1:]):
+            r.append([0.05 * (q[self.at[f"{a}_{k}"]] - q[self.at[f"{b}_{k}"]]) for k in ("mcp", "pip")])
+        r.append([0.03 * q[self.at["thumb_flex"]], 0.02 * (q[self.at["thumb_out"]] - 15), 0.05 * (q[self.at["thumb_roll"]] - 8),
+                  0.03 * (q[self.at["thumb_mcp"]] - 20), 0.03 * (q[self.at["thumb_ip"]] - 25)])
+        lo, hi = X[:, :] @ e - c @ e, None
+        r.append([0.25 * (lo.max() + lo.min()) / 2 * 1000, 0.10 * (q[0] - 1000 * o["handle_place"] * h.head["middle_1"][0]),
+                  0.15 * (q[3] - o["tilt_prior"]), 0.20 * q[4]])
+        return np.concatenate([np.atleast_1d(np.asarray(v, float)) for v in r])
+
+    THUMB = ("thumb_flex", "thumb_out", "thumb_roll", "thumb_mcp", "thumb_ip")
+
+    def search_thumb(self, q, levels=(5, 7, 3, 4, 4), keep=4):
+        """Coarse search over the thumb's whole range with the fingers fixed; returns the best few starting points.
+
+        A thumb has two very different ways to lie (beside the handle or round it); a local solver cannot cross over."""
+        grid = [np.linspace(*LIMITS[k], n) for k, n in zip(self.THUMB, levels)]
+        idx = [self.at[k] for k in self.THUMB]
+        best = []
+        for v in np.stack(np.meshgrid(*grid, indexing="ij"), -1).reshape(-1, 5):
+            p = q.copy()
+            p[idx] = v
+            c = self._thumb_cost(p)
+            best.append((c, tuple(v)))
+        best.sort()
+        out = []
+        for c, v in best:
+            if all(np.abs(np.array(v) - np.array(w)).max() > 16 for w in out):
+                out.append(v)
+            if len(out) == keep:
+                break
+        return [np.array(v) for v in out]
+
+    def _thumb_cost(self, q):
+        """Same terms as in the full residual, for the thumb alone and on a few of its vertices."""
+        h, S = self.h, self.solid
+        c, e, ang = self.decode(q)
+        D = h.motions(ang)
+        if not hasattr(self, "_tv"):
+            i = np.where(np.isin(h.dom, [1, 2, 3]))[0]
+            self._tv = i[:: max(1, len(i) // 160)]
+        i = self._tv
+        X = h.W[i, :1] * h.P[i]
+        for k in range(3):
+            R, t = D[h.names[k]]
+            X = X + h.W[i, k + 1, None] * (h.P[i] @ R.T + t)
+        dh, dp = S.sdf_parts(S.local(X, c, e))
+        cost = (np.minimum(dh + 0.0008, 0) ** 2).sum() * 1e6 * 4 + (np.minimum(dp - 0.004, 0) ** 2).sum() * 1e6 * 4
+        C, rad = self._spheres(D, "thumb")
+        near = 1.0
+        for d in ("index", "middle", "ring"):
+            F, fr = self._spheres(D, d)
+            g = (np.linalg.norm(C[:, None] - F[None], axis=2) - rad[:, None] - fr[None]).min(1)
+            cost += (np.minimum(g[2:], 0) ** 2).sum() * 1e6 * 2
+            near = min(near, float(g[-4:].min()))
+        cost += (1.5 * min(max(near, 0), max(float(dh[h.dom[i] == 3].min()), 0)) * 1000) ** 2
+        goal, out = self._thumb_goal(D, c, e)
+        R, t = D["thumb_3"]
+        tip = R @ (h.head["thumb_3"] + h.dir["thumb_3"] * h.length["thumb_3"] * 0.6) + t
+        cost += ((tip - goal) ** 2).sum() * 1e6 * 0.05 + (1 + R @ h.pal["thumb_3"] @ out) ** 2 * 60
+        v = q[[self.at[k] for k in self.THUMB]]
+        return float(cost + ((v - [0, 10, 8, 20, 25]) ** 2 * [0.004, 0.004, 0.01, 0.003, 0.003]).sum())
+
+    def _thumb_goal(self, D, c, e):
+        """Where the thumb's end should lie: across the front of the handle, over the chosen finger's middle segment."""
+        h = self.h
+        k = f"{self.o['thumb_over']}_2"
+        R, t = D[k]
+        over = R @ (h.head[k] + h.dir[k] * h.length[k] * 0.75) + t
+        out = unit(over - (c + e * ((over - c) @ e)))
+        return over + out * (h.half_depth[k] + h.half_depth["thumb_3"]), out
+
+    def solve(self, iterations=45):
+        q = self._descend(self.bounds(self.q0), (0,), iterations)
+        idx = [self.at[k] for k in self.THUMB]
+        best = None
+        for v in self.search_thumb(q):
+            p = q.copy()
+            p[idx] = v
+            p = self._descend(p, (0, 1), iterations)
+            if best is None or self.cost < best[0]:
+                best = (self.cost, p)
+        self.cost = best[0]
+        return best[1]
+
+    def _descend(self, q, stages, iterations):
+        lam = 1e-2
+        for stage in stages:
+            r = self.residual(q, stage)
+            f = r @ r
+            for _ in range(iterations):
+                J = np.empty((len(r), len(q)))
+                for i in range(len(q)):
+                    st = 0.02 * self.scale[i]
+                    p = q.copy()
+                    p[i] += st
+                    J[:, i] = (self.residual(p, stage) - r) / st
+                A, g = J.T @ J, J.T @ r
+                for _ in range(7):
+                    s = np.linalg.solve(A + lam * np.diag(np.diag(A) + 1e-3), -g)
+                    p = self.bounds(q + np.clip(s, -6 * self.scale, 6 * self.scale))
+                    rp = self.residual(p, stage)
+                    fp = rp @ rp
+                    if fp < f:
+                        break
+                    lam *= 4
+                else:
+                    break
+                gain, q, r, f = f - fp, p, rp, fp
+                lam = max(lam / 3, 1e-6)
+                if gain < 1e-4 * max(f, 1):
+                    break
+        self.cost = float(f)
+        return q
+
+    def result(self, q):
+        c, e, ang = self.decode(q)
+        h = self.h
+        X = h.positions(h.motions(ang))
+        L = self.solid.local(X, c, e, up=(0, 0, 1.0))
+        dh, dp = self.solid.sdf_parts(L)
+        rep = {"handle_centre_hand": c.tolist(), "handle_axis_hand": e.tolist(), "finger_basis": {n: B.tolist() for n, B in h.basis(ang).items()},
+               "joint_angles": {k: round(float(v), 2) for k, v in zip(self.keys, q)}, "cost": round(self.cost, 3)}
+        return rep, X, dh, dp
+
+
+def contact_report(hand, dh, dp):
+    """Plain numbers per part of the hand: how it touches the handle and whether anything is inside the equipment."""
+    k = classify(np.minimum(dh, dp))
+    out = {"touching_vertices": int((k == 1).sum()), "pressed_in_2_to_4_mm": int((k == 2).sum()), "too_deep": int((k == 3).sum()),
+           "deepest_mm": round(float(-min(dh.min(), 0) * 1000), 2), "deepest_in_heads_mm": round(float(-min(dp.min(), 0) * 1000), 2),
+           "nearest_head_mm": round(float(dp.min() * 1000), 1), "segments": {}}
+    for n in hand.names:
+        i = hand.pad[n]
+        if len(i):
+            out["segments"][n] = round(float(dh[i].min() * 1000), 2)
+    out["segments"]["palm"] = round(float(dh[hand.palm].min() * 1000), 2)
+    return out

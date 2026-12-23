@@ -9,6 +9,7 @@ import numpy as np
 
 from .adapter import load_config, thorax_of
 from .deform import ModelPackage, RigEvaluator, apply, blend_matrices, skin_matrices
+from .meshops import vertex_normals
 from .ownership import make_evaluator
 from .regions import RegionMap
 from .skeleton import Skeleton
@@ -23,14 +24,14 @@ class Stage:
     'model' = the model's own drivers move them (as the model was authored);
     'v02'   = as the v0.2 bake left them: moved by their drivers, but their rotation was lost;
     'rest'  = helpers simply follow their parent.
-    ``layer``: {mesh name: RuntimeLayer} replaces keys and flesh by the exported runtime shapes.
+    ``runtime``: the exported form (runtime.Runtime); meshes it holds are evaluated exactly as a player shows them.
     """
 
-    def __init__(self, package, motion=None, config=None, profile=None, tissue=None, keys="model", followers="engine", layer=None, recorded=None, hands=None, garments=None):
+    def __init__(self, package, motion=None, config=None, profile=None, tissue=None, keys="model", followers="engine", runtime=None, recorded=None, hands=None, garments=None):
         self.pkg = package if isinstance(package, ModelPackage) else ModelPackage(package)
         self.cfg = load_config(config) if isinstance(config, str) else config
         self.sk = Skeleton.from_profile(profile) if isinstance(profile, (str, bytes)) or hasattr(profile, "__fspath__") else profile
-        self.motion, self.tissue, self.keys, self.layer = motion, tissue, keys, layer
+        self.motion, self.tissue, self.keys, self.runtime = motion, tissue, keys, runtime
         self.bases = motion_bases(motion) if motion is not None else [{}]
         self.n = len(self.bases)
         self.followers = followers
@@ -93,10 +94,9 @@ class Stage:
             a = int(np.floor(t))
             u = t - a
             return R[a].astype(float) if u < 1e-9 else R[a] * (1 - u) + R[a + 1] * u
+        if self.runtime is not None and m.name in self.runtime.meshes:
+            return self.runtime.meshes[m.name].positions(t, skin_matrices(self.pkg, self.pose(t)))
         B = self.matrices(m, t)
-        if self.layer is not None:
-            L = self.layer.get(m.name)
-            return apply(B, m.with_keys(self.ev.static_values(m)) + (L.delta(t, m.n) if L is not None else 0))
         if self.garments is not None and m.name in self.garments.names:
             return self.garments.positions(m.name, t)
         X = apply(B, m.with_keys(self.ev.key_values(m, self.pose(t)) if self.keys == "model" else self.ev.static_values(m)))
@@ -110,6 +110,13 @@ class Stage:
         if self.hands is not None:
             X = self.hands.blend(m.name, self.body.name, X, self.pose(t))
         return X
+
+    def normals(self, t, mesh=None):
+        """Surface normals as they are shown: the exported ones when there is an exported form, else from the geometry."""
+        m = mesh or self.body
+        if self.runtime is not None and m.name in self.runtime.meshes and m.name not in self.recorded:
+            return self.runtime.meshes[m.name].normals(t, skin_matrices(self.pkg, self.pose(t)))
+        return vertex_normals(self.positions(t, m), m.tris)
 
     def regions(self):
         if not hasattr(self, "_regions"):

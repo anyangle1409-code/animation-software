@@ -82,6 +82,14 @@ class MeshData:
         self.unweighted = s <= 1e-4                      # Blender leaves these where they are
         self.w = self.w / np.where(self.unweighted, 1.0, s)[:, None]
 
+    def replace_weights(self, i, bone, w):
+        """Other bone weights for some vertices (a repair kept beside the package)."""
+        k = max(self.w.shape[1], w.shape[1])
+        pad = lambda a: np.pad(a, ((0, 0), (0, k - a.shape[1])))
+        self.w_bone, self.w = pad(self.w_bone), pad(self.w)
+        self.w_bone[i], self.w[i] = pad(np.asarray(bone, np.int32)), pad(np.asarray(w, float))
+        self.unweighted[i] = False
+
     def dominant_bone(self):
         """Index of the strongest deform bone per vertex (-1 where unweighted)."""
         j = self.w.argmax(axis=1)
@@ -144,6 +152,8 @@ class ModelPackage:
             self.repairs = json.loads(str(z["meta"]))
             self.mesh(self.repairs["mesh"]).keys.append({"name": self.repairs["name"], "value": 1.0, "mute": False, "min": 0.0, "max": 1.0,
                                                          "vertex_group": "", "index": z["index"], "delta": np.asarray(z["delta"], float)})
+            if "w_index" in z:
+                self.mesh(self.repairs["mesh"]).replace_weights(z["w_index"], z["w_bone"], z["w"])
 
     @property
     def body(self) -> MeshData:

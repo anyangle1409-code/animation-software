@@ -16,6 +16,7 @@ import numpy as np
 
 from .equipment_checks import equipment_pose
 from .layers import GarmentResult, HandShapes, TissueResult
+from .runtime import Runtime
 from .solids import DumbbellSolid
 from .stage import Stage
 
@@ -38,6 +39,8 @@ class Case:
             self.stage.hands = HandShapes(both("hands"), self.stage.sk)
         if spec.get("garments"):
             self.stage.garments = GarmentResult(at(spec["garments"]))
+        if spec.get("runtime"):
+            self.stage.runtime = Runtime.load(at(spec["runtime"]))
         self.solids = {s: DumbbellSolid(e["definition"]) for s, e in self.motion["equipment"].items()}
 
     @classmethod

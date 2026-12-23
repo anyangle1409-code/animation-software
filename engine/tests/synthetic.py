@@ -204,3 +204,48 @@ def write_package(path, driver=True, static=0.004, helper=True, sleeve=True):
     (path / "package.json").write_text(json.dumps(meta))
     np.savez(path / "package.npz", **arrays)
     return path
+
+
+def two_walls(n=21, gap=0.004, push=0.005):
+    """A RuntimeMesh folded like a skin crease: two facing walls ``gap`` apart, and one shape that drives them through each other."""
+    from hgpt_engine import meshops as mo
+    from hgpt_engine.runtime import RuntimeMesh
+    u, v = np.meshgrid(np.linspace(0, 1, 2 * n), np.linspace(-0.03, 0.03, n), indexing="ij")
+    s = (u - 0.5) * 0.08                                                      # along the fold: down one wall, round the bottom, up the other
+    x, z = np.sign(s) * np.minimum(np.abs(s), 0.5 * gap * np.pi / 2) / (np.pi / 2), np.maximum(np.abs(s) - 0.5 * gap * np.pi / 2, 0)
+    P = np.stack([x, v, z], -1).reshape(-1, 3)
+    i = np.arange(2 * n * n).reshape(2 * n, n)
+    a, b, c, d = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()
+    T = np.vstack([np.column_stack([a, b, c]), np.column_stack([a, c, d])])
+    one = np.zeros((len(P), 4))
+    one[:, 0] = 1
+    r = RuntimeMesh("fold", "body", P, T, np.zeros((len(P), 4), int), one, mo.vertex_normals(P, T))
+    hill = np.exp(-(P[:, 1] / 0.012) ** 2 - ((P[:, 2] - 0.022) / 0.008) ** 2) * (np.abs(x.ravel()) > 0.0005)
+    r.vertices, r.shapes = np.arange(len(P)), np.column_stack([-np.sign(P[:, 0]) * push * hill, 0 * hill, 0 * hill])[None]
+    r.curve = np.ones((1, 1))
+    return r
+
+
+def played_case(path, n=13, options=None):
+    """A complete small case in its played form: the synthetic arm bends and straightens, wears a sleeve and carries a dumbbell."""
+    from types import SimpleNamespace
+
+    from hgpt_engine.deform import ModelPackage
+    from hgpt_engine.rotations import to_quat_wxyz
+    from hgpt_engine.runtime import Runtime
+    from hgpt_engine.solids import DumbbellSolid
+    from hgpt_engine.stage import Stage
+    pkg = ModelPackage(write_package(path))
+    a = np.radians(70 * (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(n) / (n - 1))))
+    Z = lambda x: np.array([[np.cos(x), -np.sin(x), 0], [np.sin(x), np.cos(x), 0], [0, 0, 1.0]])
+    st = Stage(pkg, {"frames": [{"rot": {"arm": to_quat_wxyz(Z(x))}} for x in a]}, {"static_keys": ["shape"]}, None)
+    shape = {"shape": "hex", "handle_radius": 0.016, "clear_length": 0.135, "head_length": 0.083, "head_circumradius": 0.0694}
+    eq = []
+    for f in range(n):
+        M, R0 = st.pose(f)["arm"], pkg.bones["arm"].rest
+        T = M @ np.linalg.inv(R0)
+        eq.append({"centre": (T[:3, :3] @ [0.5, 0, 0.12] + T[:3, 3]).tolist(), "axis": T[:3, 1].tolist(), "rotation": list(to_quat_wxyz(T[:3, :3]))})
+    motion = {"fps": 20, "frames": st.motion["frames"], "equipment": {"R": {"definition": shape, "frames": eq}}}
+    st.runtime = Runtime.build(st, None, {"sigma": 0, "tolerance_mm": 0.02, "workers": 2, "rounds": 0, **(options or {})})
+    others = [m for m in pkg.meshes if m is not st.body]
+    return SimpleNamespace(stage=st, others=others, solids={"R": DumbbellSolid(shape)}, motion=motion, label="synthetic arm", version="test", spec={})

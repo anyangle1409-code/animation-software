@@ -34,8 +34,11 @@ def _measure(k):
     s = s[ok]
     own, own_at = mo.intersecting_triangles(Y, c["tris"])
     new = [i for i, z in enumerate(own.tolist()) if tuple(sorted(z)) not in c["base"]]
+    hem = c["defect"][c["tris"]].any(1)                                             # beside threads that already cross in the source, such as rolled hems
+    beside = [i for i in new if hem[own[i, 0]] and hem[own[i, 1]]]
+    new = [i for i in new if not (hem[own[i, 0]] and hem[own[i, 1]])]
     return {"through": len(p), "through_at": np.round(at[:40], 4).tolist(), "through_tris": [int(v[i]) for i in p[:40, 0]] if len(p) else [], "under": len(q), "stretch": float(np.percentile(s, 99.9)), "stretch_max": float(s.max()),
-            "squeeze": float(np.percentile(s, 0.1)), "self": len(new), "self_at": np.round(own_at[new][:40], 4).tolist() if new else []}
+            "squeeze": float(np.percentile(s, 0.1)), "self": len(new), "beside": len(beside), "self_at": np.round(own_at[new][:40], 4).tolist() if new else []}
 
 
 def check_clothes(stage, mode=FULL, step=4, subframes=1, version="", workers=None):
@@ -51,7 +54,8 @@ def check_clothes(stage, mode=FULL, step=4, subframes=1, version="", workers=Non
     cloth = []
     for m in meshes:
         R = stage.rest(m)
-        cloth.append({"tris": np.asarray(m.tris), "edges": m.edges, "rest": R, "base": {tuple(sorted(q)) for q in mo.intersecting_triangles(R, m.tris)[0].tolist()}})
+        base, defect = mo.source_crossings(R, m.tris, m.edges)
+        cloth.append({"tris": np.asarray(m.tris), "edges": m.edges, "rest": R, "base": base, "defect": defect})
     poses, seen, index = [], {}, []
     b0 = stage.rest()
     for i, m in enumerate(meshes):                                                  # the model's own standing pose first, for comparison
@@ -82,7 +86,7 @@ def check_clothes(stage, mode=FULL, step=4, subframes=1, version="", workers=Non
         r0, rr = res[i], [res[row[i]] for row in index]
         cov = Coverage(mode, {"frames": (whole, stage.n), "garment triangles": (len(m.tris), len(m.tris)), "body triangles": (len(body.tris), len(body.tris))}, subframes=len(times) - whole,
                        includes=[f"{len({row[i] for row in index})} distinct pairs of surfaces among {len(times)} evaluated moments"])
-        a = {k: np.array([r[k] for r in rr], float) for k in ("through", "under", "stretch", "stretch_max", "squeeze", "self")}
+        a = {k: np.array([r[k] for r in rr], float) for k in ("through", "under", "stretch", "stretch_max", "squeeze", "self", "beside")}
         name = {"garment": "clothing", "footwear": "shoes", "hair": "hair"}[m.role]
         j = int(a["through"].argmax())
         cl.add("clothes.skin_through", f"Skin showing through: {m.name}", "ok" if a["through"].max() == 0 else ("warn" if a["through"].max() <= r0["through"] else "fail"), cov, region=name,
@@ -90,7 +94,7 @@ def check_clothes(stage, mode=FULL, step=4, subframes=1, version="", workers=Non
                highlight={"points": rr[j]["through_at"]}, note=f"{r0['through']} already cross in the model's own standing pose; {int(a['under'].max())} more under the cloth, on skin that is left out")
         j = int(a["self"].argmax())
         cl.add("clothes.cuts_through_itself", f"Cloth cutting through itself: {m.name}", "fail" if a["self"].max() else "ok", cov, region=name, frame=times[j], value=a["self"][j],
-               unit="crossing triangle pairs", expected="none", problem="the cloth passes through itself", layer="garment", highlight={"points": rr[j]["self_at"]}, note=f"{len(cloth[i]['base'])} pairs already cross in the standing pose")
+               unit="crossing triangle pairs", expected="none", problem="the cloth passes through itself", layer="garment", highlight={"points": rr[j]["self_at"]}, note=f"beside threads that already cross in the source model (rolled hems): {len(cloth[i]['base'])} pairs standing, up to {int(a['beside'].max())} more in motion" if cloth[i]["base"] else "")
         cl.series("clothes.stretch", f"Cloth stretch: {m.name}", a["stretch"], *STRETCH, cov, frames=times, region=name, unit="x", problem="the cloth is stretched too far", layer="garment", provisional=True,
                   note=f"99.9th percentile; single worst edge {a['stretch_max'].max():.2f}x")
         cl.series("clothes.squeeze", f"Cloth squeezing: {m.name}", 1 / np.maximum(a["squeeze"], 1e-6), *SQUEEZE, cov, frames=times, region=name, unit="x", problem="the cloth is pushed together too much", layer="garment", provisional=True)

@@ -157,6 +157,18 @@ class SkinLayer:
         rec.update({"opened": round(float(u.max()), 3), "state": state})
         return y, rec
 
+    @classmethod
+    def part(cls, X, tris, idx, options=None, defect=None):
+        """Separate skin that crosses itself in the surface ``X``, moving it as little as possible: the surface is its own reference
+        shape, so nothing changes away from the contact. ``defect``: vertices beside crossings of the source mesh, left alone.
+
+        Returns (positions of ``idx``, crossings left)."""
+        n = len(idx)
+        L = cls(X, tris, idx, np.ones(n), options)
+        L.defect = np.zeros(n, bool) if defect is None else np.asarray(defect, bool)[idx]
+        y, rec, _ = L._solve(L.P.copy(), np.broadcast_to(np.eye(3), (n, 3, 3)), np.zeros(n), None, np.zeros(n, bool), np.ones(n))
+        return y, rec["crossings"]
+
     def crossings(self, y):
         return mo.intersecting_triangles(y, self.T)[0]
 
@@ -459,3 +471,42 @@ def _closest(p, a, b, c):
     v, w = np.where(m, 0, v), np.where(m, 1, w)
     u = 1 - v - w
     return u[:, None] * a + v[:, None] * b + w[:, None] * c, np.column_stack([u, v, w])
+
+
+def own_shape(P, X, tris, edges, idx, iterations=30):
+    """New positions of the small patch ``idx`` with the fine shape it has at rest (P), carried along by its surroundings.
+
+    The rim of the patch stays where X has it. Every point is turned as its neighbourhood is turned, nothing is stretched on purpose
+    (as-rigid-as-possible). Meant for single points of cloth or skin that ended up on the wrong side of their neighbours.
+    """
+    _, sp, _, spla = _scipy()
+    inside, loc = np.zeros(len(P), bool), np.full(len(P), -1)
+    inside[idx], loc[idx] = True, np.arange(len(idx))
+    rim = np.zeros(len(P), bool)
+    rim[edges[inside[edges].sum(1) == 1].ravel()] = True
+    f, p, x, m = rim[idx], P[idx], X[idx].copy(), len(idx)
+    free, held = np.where(~f)[0], np.where(f)[0]
+    if not len(free) or not len(held):
+        return x
+    T, I, J, K = tris[inside[tris].all(1)], [], [], []
+    for k in range(3):
+        i, j, o = T[:, k], T[:, (k + 1) % 3], T[:, (k + 2) % 3]
+        u, v = P[i] - P[o], P[j] - P[o]
+        c = np.clip(np.einsum("ij,ij->i", u, v) / np.maximum(np.linalg.norm(np.cross(u, v), axis=1), 1e-12), 0.05, 5.0) / 2
+        I, J, K = I + [loc[i], loc[j]], J + [loc[j], loc[i]], K + [c, c]
+    W = sp.coo_matrix((np.concatenate(K), (np.concatenate(I), np.concatenate(J))), shape=(m, m)).tocsr()
+    C = W.tocoo()
+    i, j, k = C.row, C.col, C.data
+    L = (sp.diags(np.asarray(W.sum(1)).ravel() + 1e-9) - W).tocsr()
+    solve, side = spla.splu(L[free][:, free].tocsc()), L[free][:, held]
+    for _ in range(iterations):
+        S = np.zeros((m, 3, 3))
+        np.add.at(S, i, k[:, None, None] * (p[i] - p[j])[:, :, None] * (x[i] - x[j])[:, None, :])
+        U, _, Vt = np.linalg.svd(S)
+        mirrored = np.linalg.det(U) * np.linalg.det(Vt) < 0
+        Vt[mirrored, 2] *= -1
+        R = np.swapaxes(Vt, 1, 2) @ np.swapaxes(U, 1, 2)
+        b = np.zeros((m, 3))
+        np.add.at(b, i, (k / 2)[:, None] * np.einsum("nij,nj->ni", R[i] + R[j], p[i] - p[j]))
+        x[free] = solve.solve(b[free] - side @ x[held])
+    return x

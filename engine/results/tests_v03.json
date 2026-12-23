@@ -1,0 +1,248 @@
+{
+ "format": "hgpt.test_results/1",
+ "summary": {
+  "passed": 128,
+  "failed": 0,
+  "skipped": 0
+ },
+ "files": [
+  {
+   "file": "test_adapter.py",
+   "seconds": 0.8,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_bone_owned_twice_is_rejected",
+    "test_landmark_check_flags_points_outside_or_too_deep",
+    "test_rib_surface_follows_the_thorax_bone_only",
+    "test_rib_surface_gap_is_a_distance_and_signed",
+    "test_section_loops_separate_the_arm_from_the_trunk",
+    "test_shipped_adapters_are_valid_and_carry_no_coordinates[female_r78w]",
+    "test_shipped_adapters_are_valid_and_carry_no_coordinates[male07c]",
+    "test_v02_landmark_errors_would_be_detected_by_size"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_cloth.py",
+   "seconds": 5.4,
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_growing_bulge_pushes_the_cloth_out_and_never_through",
+    "test_a_long_straight_edge_does_not_cut_through_a_round_body",
+    "test_a_stray_point_gets_its_place_back_and_the_rest_stays",
+    "test_cloth_does_not_follow_skin_that_only_slides_along",
+    "test_covered_skin_stays_away_from_the_hem",
+    "test_inside_out_finger_is_turned_right_side_out_and_nothing_else_moves",
+    "test_jumping_bone_weights_are_evened_and_true_borders_stay",
+    "test_layers_of_a_rolled_hem_keep_their_order_under_pressure",
+    "test_rolled_hem_is_not_pushed_the_wrong_way",
+    "test_skin_left_out_under_cloth_is_reported_but_does_not_count_as_showing",
+    "test_skin_through_cloth_in_one_unsampled_frame_is_found",
+    "test_with_the_body_at_rest_the_garment_does_not_move"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_deform.py",
+   "seconds": 1.5,
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_four_strongest_weights_and_unweighted_vertices",
+    "test_helper_bone_follows_its_driver_once",
+    "test_ownership_of_keys_reports_what_is_left_to_the_model",
+    "test_played_skin_that_crosses_itself_is_parted",
+    "test_repairs_load_as_one_more_static_shape_and_are_never_overwritten",
+    "test_rest_delta_brings_a_posed_target_back_exactly",
+    "test_runtime_shapes_reproduce_every_pose",
+    "test_skinning_matches_the_formula_written_out_by_hand",
+    "test_solved_layer_owns_exactly_its_vertices",
+    "test_static_keys_belong_to_the_standing_shape_and_driven_keys_do_not",
+    "test_winding_number_tells_an_inside_out_part",
+    "test_wrong_vertex_order_is_a_large_error_not_a_small_one"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_engine.py",
+   "seconds": 27.6,
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_REGRESSION_dumbbell_detached_detected",
+    "test_REGRESSION_dumbbell_into_head_detected",
+    "test_REGRESSION_elbow_hyperextension_detected",
+    "test_REGRESSION_frame_spike_detected",
+    "test_REGRESSION_side_label_audit",
+    "test_REGRESSION_stray_translation_detected",
+    "test_both_side_conventions_give_the_same_motion",
+    "test_broken_timeline_rejected",
+    "test_core_checks_pass_on_synthetic",
+    "test_elbow_flexion_value",
+    "test_euler_round_trips",
+    "test_identity_basis_is_rest",
+    "test_ik_reaches_targets_and_keeps_ac",
+    "test_key_poses_reproduced",
+    "test_muscle_trends",
+    "test_press_definition_valid",
+    "test_quaternion_round_trip",
+    "test_rules_are_rest_relative",
+    "test_rules_monotone_upward_rotation",
+    "test_status_never_approved",
+    "test_unreachable_is_reported",
+    "test_upward_rotation_sign",
+    "test_world_rotation_round_trip",
+    "test_wrap_segment"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_equipment.py",
+   "seconds": 0.7,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_closed_hand_on_the_handle_passes",
+    "test_a_finger_in_the_metal_is_found_in_one_unsampled_frame",
+    "test_contact_classes",
+    "test_equipment_that_runs_late_is_found",
+    "test_half_frames_interpolate_rotation_on_the_sphere",
+    "test_hand_in_the_head_and_body_in_the_head_are_told_apart",
+    "test_open_hand_slipping_handle_and_touching_dumbbells_are_found",
+    "test_solid_distance_is_exact_outside_and_negative_inside"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_export.py",
+   "seconds": 2.1,
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_shape_without_its_curve_is_found",
+    "test_a_wrong_rule_between_the_frames_is_found_by_the_half_frames_only",
+    "test_dumbbells_that_run_two_frames_late_are_found",
+    "test_missing_triangles_and_a_slower_exercise_are_found",
+    "test_sampled_mode_says_so_and_misses_what_it_did_not_look_at",
+    "test_the_untouched_file_passes_everywhere",
+    "test_vertices_in_another_order_are_found",
+    "test_wrong_source_numbers_are_found",
+    "test_wrong_surface_directions_are_found_although_the_shape_is_right[resting]",
+    "test_wrong_surface_directions_are_found_although_the_shape_is_right[turned]"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_mesh_checks.py",
+   "seconds": 1.8,
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_defect_between_two_frames",
+    "test_defect_in_a_frame_the_old_sampling_skipped",
+    "test_known_squeezing_is_measured_correctly",
+    "test_known_stretch_is_measured_correctly",
+    "test_new_self_crossing_is_found_and_old_ones_are_not_blamed",
+    "test_shuffled_vertices_do_not_pass_as_deformation",
+    "test_smoothness_finds_a_popping_frame",
+    "test_standing_pose_leak_is_found",
+    "test_unchanged_surface_passes_with_complete_coverage",
+    "test_volume_change_is_found"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_meshops.py",
+   "seconds": 0.7,
+   "passed": 20,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_between_two_meshes",
+    "test_corner_angle_weighting_is_tessellation_independent",
+    "test_curvature_of_sphere",
+    "test_degenerate_rest_edges_are_excluded_not_clamped",
+    "test_dihedral_sign",
+    "test_marked_patches_are_told_apart",
+    "test_mismatched_arrays_are_refused",
+    "test_neighbours_do_not_count",
+    "test_nonrigid_normal_change_ignores_rotation",
+    "test_reordered_vertices_do_not_pass_as_a_pose",
+    "test_rigid_motion_has_no_strain",
+    "test_sheet_folded_through_itself",
+    "test_signed_distance_to_sphere",
+    "test_simple_shear_principal_stretches",
+    "test_single_stretched_strip_is_localised",
+    "test_sphere_normals_are_radial",
+    "test_sphere_volume_and_patch_ratio",
+    "test_two_crossing_triangles",
+    "test_uniform_scale",
+    "test_voxel_inside_volume"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_shoulder.py",
+   "seconds": 24.0,
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_acromioclavicular_joint_stays_closed",
+    "test_both_sides_are_mirror_images",
+    "test_contact_keeps_the_whole_costal_surface_on_the_ribs",
+    "test_elbow_is_a_hinge_and_carrying_angle_falls_with_flexion",
+    "test_generator_and_validator_use_different_sources",
+    "test_girdle_is_exactly_zero_at_rest_and_smooth",
+    "test_invalid_scapular_contact_is_reported",
+    "test_lowering_mirrors_lifting_and_repetitions_match",
+    "test_press_passes_its_skeletal_checks_on_all_frames",
+    "test_reference_check_rejects_a_frozen_and_an_exaggerated_shoulder_blade",
+    "test_shoulder_blade_motion_applied_twice_or_not_at_all_is_detected",
+    "test_sideways_elbow_is_detected",
+    "test_unknown_evidence_is_never_silently_accepted"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_tissue.py",
+   "seconds": 3.2,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_bending_keeps_volume_and_does_not_fold",
+    "test_box_surface_is_closed_and_outward",
+    "test_embedding_is_exact_at_rest_and_for_affine_motion",
+    "test_muscle_stretch_shortens_along_the_fibre_and_thickens_across",
+    "test_parts_separated_by_a_thin_gap_do_not_share_nodes",
+    "test_zero_motion_gives_zero_displacement"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_viewer.py",
+   "seconds": 10.8,
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_camera_that_stands_too_close_is_caught",
+    "test_a_viewer_that_jumps_from_frame_to_frame_is_caught",
+    "test_nothing_is_cropped_and_nothing_leaves_the_device",
+    "test_the_committed_viewer_is_the_one_built_from_its_source",
+    "test_the_viewer_shows_what_the_engine_meant_between_frames_too"
+   ],
+   "not_passed": []
+  }
+ ]
+}

@@ -7,6 +7,10 @@ shapes, so nothing is lost at the authored frames and nothing at all in the stan
 """
 from __future__ import annotations
 
+import json
+import multiprocessing as mp
+from concurrent.futures import ProcessPoolExecutor
+
 import numpy as np
 
 from . import meshops as mo
@@ -32,8 +36,8 @@ class RuntimeMesh:
         self.name, self.role, self.base, self.tris, self.bones, self.weights, self.n0 = name, role, base, tris, bones, weights, normals
         self.vertices = self.normal_vertices = np.zeros(0, int)
         self.shapes = self.turns = np.zeros((0, 0, 3))
-        self.curve = None                                      # (frames, K)
-        self.report = {}
+        self.curve = np.zeros((1, 0))                          # (frames, K)
+        self.rest_pairs, self.defect, self.report = set(), None, {}
 
     def matrices(self, S):
         return np.einsum("vk,vkij->vij", self.weights.astype(float), S[self.bones])
@@ -60,71 +64,222 @@ class RuntimeMesh:
         return N / np.maximum(np.linalg.norm(N, axis=1), 1e-30)[:, None]
 
 
-def build_mesh(stage, mesh, reps, index, tolerance_mm=0.12, max_shapes=20, sigma=0.0, normal_tolerance_deg=0.5):
-    """Reduce every distinct pose of one mesh of a finished case to a :class:`RuntimeMesh`."""
-    base = stage.rest(mesh)
-    still = stage.pkg.order.index(next(n for n in stage.pkg.order if stage.pkg.bones[n].parent is None))
-    b, w = strongest_weights(mesh, 4, still)
-    r = RuntimeMesh(mesh.name, mesh.role, base, mesh.tris, b, w, mo.vertex_normals(base, mesh.tris))
-    n = len(reps)
-    D, M, TN = [], [], []
-    for f in reps:
-        B = r.matrices(skin_matrices(stage.pkg, stage.pose(f)))
-        X = stage.positions(f, mesh)
-        D.append(rest_delta(B, X, base)[0])
-        M.append(B[:, :, :3])
-        TN.append(mo.vertex_normals(X, mesh.tris))
-    D, TN = np.stack(D), np.stack(TN)
-    if sigma:
-        D = smooth_in_time(D, n, sigma)
+def _crossing(r, X, sub):
+    """Triangle pairs that cross in X, of which one belongs to ``sub``, without what already crosses in the model at rest."""
+    p, _ = mo.intersecting_triangles(X, r.tris, subset=sub)
+    D = r.defect[r.tris].any(1) if r.defect is not None else np.zeros(len(r.tris), bool)          # beside a source defect: no pose can cure it
+    return [q for q in p.tolist() if tuple(sorted(q)) not in r.rest_pairs and not (D[q[0]] and D[q[1]])]
+
+
+def _near(r, X, tris):
+    """All triangles in the box around the triangles ``tris`` (a mask)."""
+    lo, hi = X[r.tris].min(1), X[r.tris].max(1)
+    return np.where((hi >= lo[tris].min(0)).all(1) & (lo <= hi[tris].max(0)).all(1))[0] if tris.any() else np.zeros(0, int)
+
+
+def _moment(a):
+    """Crossing skin of one played moment: (time, triangle pairs that do not already cross at rest)."""
+    r, t, S = a
+    X = r.positions(t, S)
+    go = (np.linalg.norm(X - r.base, axis=1) > 1e-6)[r.tris].any(1)              # pairs that did not move are as they were at rest
+    sub = _near(r, X, go)
+    return t, _crossing(r, X, sub) if len(sub) else []
+
+
+def _ease(a):
+    """Mend one played moment where the surface crosses itself: displacement in the resting pose (vertices, values, pairs left).
+
+    Every crossing spot is a patch of its own, so one that cannot be cured does not keep the others from being cured. Skin is parted like
+    two surfaces that press on each other. A fabric's layers are first given back the arrangement they have at rest, in the smallest
+    patch that is enough. What gets no better, or only by moving far, stays as it was and is reported.
+    """
+    from .skin_layer import SkinLayer, own_shape
+    r, t, S, pairs = a
+    X, E, M, n = r.positions(t, S), mo.edges_of(r.tris), r.matrices(S), len(r.base)
+    pairs = np.array(pairs)
+    around = lambda tri, rings: mo.grow(np.isin(np.arange(n), r.tris[np.ravel(tri)]), E, rings)
+    spot = mo.pieces(around(pairs, EASE_RINGS), E)
+    inside = spot[r.tris[pairs[:, 0], 0]]
+    I, V, left = [], [], 0
+    for k in np.unique(inside):
+        mine, best = pairs[inside == k], None
+        whole = np.where(spot == k)[0]
+        ways = [("own", g) for g in OWN_SHAPE_RINGS] + [("part", None)]
+        for way, rings in ways if r.role == "garment" else ways[-1:] + ways[:-1]:
+            if way == "part":
+                idx = whole
+                y = SkinLayer.part(X, r.tris, idx, EASE, r.defect)[0]
+            else:
+                idx = np.where(around(mine, rings))[0]
+                y = own_shape(r.base, X, r.tris, E, idx)
+            far = np.linalg.norm(y - X[idx], axis=1).max()
+            Y = X.copy()
+            Y[idx] = y
+            now = len(_crossing(r, Y, _near(r, Y, np.isin(r.tris, idx).any(1))))
+            if far <= EASE_LIMIT_M and now < (len(mine) if best is None else best[0]):
+                best = now, idx, y
+            if best and best[0] == 0:
+                break
+        left += len(mine) if best is None else best[0]
+        if best:
+            idx, y = best[1:]
+            I.append(idx)
+            V.append(np.linalg.solve(M[idx][:, :, :3] + 1e-9 * np.eye(3), (y - X[idx])[:, :, None])[:, :, 0])
+    return (t, np.concatenate(I), np.concatenate(V), left) if I else (t, np.zeros(0, int), np.zeros((0, 3)), left)
+
+
+OWN_SHAPE_RINGS = (2, 3, 4, 6)
+EASE_RINGS, EASE_LIMIT_M = 7, 0.008
+EASE = {"bend_mm": 1.2, "bend_open_mm": 1.2, "membrane_mm": 0.8, "slide_mm": 4.0, "contact_gap_mm": 0.35, "crease_mm": 2.0, "iterations": 40}
+OPTIONS = {"tolerance_mm": 0.15, "max_shapes": 20, "sigma": 1.1, "normal_tolerance_deg": 0.5, "max_normal_shapes": 6, "rounds": 3, "workers": 4}
+
+
+def _compress(D, tolerance_mm, max_shapes):
+    """Few shapes with one weight per pose each that reproduce all rest-space displacements D (poses, vertices, 3)."""
+    n = len(D)
     moved = np.where(np.abs(D).max(axis=(0, 2)) > 2e-6)[0]
     if not len(moved):
-        r.curve = np.zeros((len(index), 0))
-        r.report = {"mesh": mesh.name, "shapes": 0, "max_error_mm": 0.0, "distinct_poses": n}
-        return r
+        return moved, np.zeros((0, 0, 3)), np.zeros((n, 0))
     A = D[:, moved].reshape(n, -1)
     U, s, Vt = np.linalg.svd(A, full_matrices=False)
     for k in range(1, min(max_shapes, len(s)) + 1):
-        E = (U[:, :k] * s[:k]) @ Vt[:k] - A
-        err = np.linalg.norm(E.reshape(n, -1, 3), axis=2).max() * 1000
-        if err < tolerance_mm:
+        if np.linalg.norm(((U[:, :k] * s[:k]) @ Vt[:k] - A).reshape(n, -1, 3), axis=2).max() * 1000 < tolerance_mm:
             break
     W, V = U[:, :k] * s[:k], Vt[:k].reshape(k, -1, 3)
     m = np.abs(W).max(0)
     W, V = W / m, V * m[:, None, None]
-    # leave out what no eye can see: vertices a shape moves by less than a hundredth of the tolerance
-    r.vertices, r.shapes, r.curve = moved, np.where(np.linalg.norm(V, axis=2, keepdims=True) * 1000 < tolerance_mm / 60, 0, V).astype(np.float32).astype(float), W[np.array(index)].astype(np.float32).astype(float)
-    # normals: the directions that end up right after skinning, as a second set of shapes on the same curves
-    pin = np.linalg.pinv(r.curve[np.array(reps)])
-    want = np.empty_like(TN)
-    for i in range(n):
-        q = np.linalg.solve(M[i] + 1e-9 * np.eye(3), TN[i][:, :, None])[:, :, 0]
-        want[i] = q / np.maximum(np.linalg.norm(q, axis=1), 1e-30)[:, None]
-    plain = np.stack([np.einsum("vij,vj->vi", M[i], r.n0) for i in range(n)])
-    off = mo.angle_deg(plain.reshape(-1, 3), TN.reshape(-1, 3)).reshape(n, -1).max(0)
-    nv = r.normal_vertices = np.where(off > normal_tolerance_deg)[0]
+    # what no eye can see is left out: a shape is zero where it moves a vertex by less than a sixtieth of the tolerance
+    V = np.where(np.linalg.norm(V, axis=2, keepdims=True) * 1000 < tolerance_mm / 60, 0, V)
+    return moved, V.astype(np.float32).astype(float), W.astype(np.float32).astype(float)
+
+
+def build_mesh(stage, mesh, reps, index, options=None):
+    """Reduce every distinct pose of one mesh of a finished case to a :class:`RuntimeMesh`.
+
+    The solved surfaces are made steady over time, written as shapes, and then examined as they will be played, between the frames as
+    well: wherever the played skin still crosses itself it is parted locally and the shapes are made again.
+    """
+    o = {**OPTIONS, **(options or {})}
+    base, n = stage.rest(mesh), len(reps)
+    still = stage.pkg.order.index(next(q for q in stage.pkg.order if stage.pkg.bones[q].parent is None))
+    b, w = strongest_weights(mesh, 4, still)
+    r = RuntimeMesh(mesh.name, mesh.role, base, mesh.tris, b, w, mo.vertex_normals(base, mesh.tris))
+    S = {t: skin_matrices(stage.pkg, stage.pose(t)) for f in reps for t in (f, f + 0.5) if t <= stage.n - 1}
+    D, want = [], []
+    for f in reps:
+        X = stage.positions(f, mesh)
+        want.append(X)
+        D.append(rest_delta(r.matrices(S[f]), X, base)[0])
+    raw = np.stack(D)
+    D = smooth_in_time(raw, n, o["sigma"])
+    r.report = {"mesh": mesh.name, "distinct_poses": n, "vertices_reduced_to_four_bones": int(((mesh.w > 0).sum(1) > 4).sum())}
+    idx = np.array(index)
+    r.vertices, r.shapes, W = _compress(D, o["tolerance_mm"], o["max_shapes"])
+    r.curve = W[idx]
+    solid = len(r.vertices) and mesh.role in ("body", "garment")                                     # surfaces that must not pass through themselves
+    if solid:
+        r.rest_pairs, r.defect = mo.source_crossings(base, mesh.tris, mesh.edges)
+    log = []
+    if solid and o["rounds"]:
+        order = {f: i for i, f in enumerate(reps)}
+        moments, best = sorted(S), None
+        for turn in range(o["rounds"] + 1):
+            with ProcessPoolExecutor(o["workers"], mp_context=mp.get_context("fork")) as ex:
+                bad = [q for q in ex.map(_moment, [(r, t, S[t]) for t in moments]) if q[1]]
+                log.append({"moments_with_crossings": len(bad), "most_pairs": max([len(p) for _, p in bad], default=0)})
+                total = sum(len(p) for _, p in bad)
+                if best is None or total < best[0]:
+                    best = total, D, (r.vertices, r.shapes, W)
+                if not bad or turn == o["rounds"]:
+                    break
+                fixes = list(ex.map(_ease, [(r, t, S[t], p) for t, p in bad]))
+            C, has = np.zeros_like(D), np.zeros((n, len(base)), bool)
+            for t, i, d, _ in fixes:                                            # a half moment is mended from both sides
+                for f in {int(np.floor(t)), int(np.ceil(t))}:
+                    k = order.get(f, idx[f])
+                    more = np.linalg.norm(d, axis=1) > np.linalg.norm(C[k, i], axis=1)
+                    C[k, i[more]] = d[more]
+                    has[k, i] = True
+            for k in range(n):                                                   # neighbours in time follow, softer with distance
+                for q, u in ((1, 0.6), (2, 0.25)):
+                    for j in (k - q, k + q):
+                        if 0 <= j < n:
+                            i = np.where(has[j] & ~has[k])[0]
+                            more = i[np.linalg.norm(C[j, i], axis=1) * u > np.linalg.norm(C[k, i], axis=1)]
+                            C[k, more] = C[j, more] * u
+            D = D + C
+            r.vertices, r.shapes, W = _compress(D, o["tolerance_mm"], o["max_shapes"])
+            r.curve = W[idx]
+        D, (r.vertices, r.shapes, W) = best[1:]
+        r.curve = W[idx]
+        r.report["crossings_while_played"], r.report["crossings_left"] = log, best[0]
+    # normals: the directions that end up right after skinning, as a second set of shapes on the same curves; where those curves are
+    # not enough (a surface that only bends with the bones, for example), a few curves of their own that move no vertex
+    N, M, played = [], [], [r.positions(f, S[f]) for f in reps]
+    for f, X in zip(reps, played):
+        N.append(mo.vertex_normals(X, mesh.tris))
+        M.append(r.matrices(S[f])[:, :, :3])
+    q = np.stack([np.linalg.solve(m + 1e-9 * np.eye(3), v[:, :, None])[:, :, 0] for m, v in zip(M, N)])
+    q /= np.maximum(np.linalg.norm(q, axis=2, keepdims=True), 1e-30)
+    off = np.stack([mo.angle_deg(np.einsum("vij,vj->vi", m, r.n0), v) for m, v in zip(M, N)])
+    nv = r.normal_vertices = np.where(off.max(0) > o["normal_tolerance_deg"])[0]
+    only = 0
     if len(nv):
-        r.turns = np.tensordot(pin, want[:, nv] - r.n0[nv], axes=(1, 0)).astype(np.float32).astype(float)
-    ne = [mo.angle_deg(r.normals(f, skin_matrices(stage.pkg, stage.pose(f))), TN[i]) for i, f in enumerate(reps)]
-    e = [np.linalg.norm(r.positions(f, skin_matrices(stage.pkg, stage.pose(f))) - stage.positions(f, mesh), axis=1).max() * 1000 for f in reps]
-    r.report = {"mesh": mesh.name, "shapes": int(k), "vertices_with_shapes": int(len(moved)), "distinct_poses": n, "max_error_mm": round(float(max(e)), 4),
-                "worst_frame": int(reps[int(np.argmax(e))]), "normal_error_deg_max": round(float(max(q.max() for q in ne)), 2),
-                "normal_error_deg_p99": round(float(max(np.percentile(q, 99) for q in ne)), 3), "normal_error_without_shapes_deg_p99": round(float(np.percentile(off, 99)), 2),
-                "vertices_reduced_to_four_bones": int((mesh.w > 0).sum(1).__gt__(4).sum())}
+        want_turn = q[:, nv] - r.n0[nv]
+        r.turns = np.tensordot(np.linalg.pinv(W), want_turn, axes=(1, 0)) if W.shape[1] else np.zeros((0, len(nv), 3))
+        U, s, Vt = np.linalg.svd((want_turn - np.tensordot(W, r.turns, axes=(1, 0))).reshape(n, -1), full_matrices=False)
+        K = W.shape[1]
+        for only in range(min(o["max_normal_shapes"], len(s)) + 1):
+            if only:
+                m = max(np.abs(U[:, only - 1]).max(), 1e-12)
+                W = np.column_stack([W, U[:, only - 1] / m])
+                r.turns = np.concatenate([r.turns, (Vt[only - 1] * s[only - 1] * m).reshape(1, -1, 3)])
+            r.turns = r.turns.astype(np.float32).astype(float)
+            r.curve = W[idx]
+            r.shapes = np.concatenate([r.shapes[:K], np.zeros((only, len(r.vertices), 3))])
+            ne = np.stack([mo.angle_deg(r.normals(f, S[f]), v) for f, v in zip(reps, N)])
+            if np.percentile(ne, 99, axis=1).max() < o["normal_tolerance_deg"]:
+                break
+    ne = np.stack([mo.angle_deg(r.normals(f, S[f]), v) for f, v in zip(reps, N)])
+    e = np.stack([np.linalg.norm(a - c, axis=1) for a, c in zip(played, want)]) * 1000
+    r.report.update({"shapes": len(r.shapes), "of_these_for_light_only": only, "vertices_with_shapes": int(len(r.vertices)), "from_solved_surface_mm_max": round(float(e.max()), 3), "from_solved_surface_mm_p99_9": round(float(np.percentile(e, 99.9)), 3),
+                     "worst_frame": int(reps[int(e.max(1).argmax())]), "normal_error_deg_max": round(float(ne.max()), 2), "normal_error_deg_p99": round(float(np.percentile(ne, 99)), 3),
+                     "normal_error_without_normal_shapes_deg_p99": round(float(np.percentile(off.max(0), 99)), 2)})
     return r
 
 
 class Runtime:
-    """All visible meshes of one case, ready to play."""
+    """The visible meshes of one case, ready to play."""
 
-    def __init__(self, stage, **options):
-        self.stage = stage
-        self.reps, self.index = distinct_frames([np.concatenate([np.asarray(b[k])[:3].ravel() for k in sorted(b)]) for b in stage.bases])
-        meshes = [stage.body] + [m for m in stage.pkg.meshes if m is not stage.body and m.role in ("garment", "footwear", "hair")]
-        self.meshes = {m.name: build_mesh(stage, m, self.reps, self.index, **options) for m in meshes}
+    def __init__(self, meshes, info=None):
+        self.meshes, self.info = {m.name: m for m in meshes}, info or {}
 
-    def positions(self, t, name=None):
-        return self.meshes[name or self.stage.body.name].positions(t, skin_matrices(self.stage.pkg, self.stage.pose(t)))
+    @classmethod
+    def build(cls, stage, names=None, options=None):
+        reps, index = distinct_frames([np.concatenate([np.asarray(b[k])[:3].ravel() for k in sorted(b)]) for b in stage.bases])
+        todo = [m for m in stage.pkg.meshes if (m is stage.body or m.role in ("garment", "footwear", "hair")) and (names is None or m.name in names)]
+        return cls([build_mesh(stage, m, reps, index, options) for m in todo], {"options": {**OPTIONS, **(options or {})}, "distinct_poses": len(reps)})
 
-    def normals(self, t, name=None):
-        return self.meshes[name or self.stage.body.name].normals(t, skin_matrices(self.stage.pkg, self.stage.pose(t)))
+    def save(self, path):
+        z = {"info": json.dumps({**self.info, "meshes": [{"name": m.name, "role": m.role, "report": m.report} for m in self.meshes.values()]})}
+        for k, m in enumerate(self.meshes.values()):
+            for q in FIELDS:
+                v = getattr(m, q)
+                z[f"m{k}_{q}"] = v.astype(np.float32) if v.dtype.kind == "f" and q != "base" else v
+        np.savez_compressed(path, **z)
+
+    @classmethod
+    def load(cls, path):
+        z = np.load(path, allow_pickle=False)
+        info = json.loads(str(z["info"]))
+        out = []
+        for k, q in enumerate(info.pop("meshes")):
+            g = {f: z[f"m{k}_{f}"] for f in FIELDS}
+            m = RuntimeMesh(q["name"], q["role"], g["base"].astype(float), g["tris"], g["bones"], g["weights"], g["n0"].astype(float))
+            m.vertices, m.normal_vertices, m.shapes, m.turns, m.curve = g["vertices"], g["normal_vertices"], g["shapes"].astype(float), g["turns"].astype(float), g["curve"].astype(float)
+            m.report = q["report"]
+            out.append(m)
+        return cls(out, info)
+
+
+FIELDS = ("base", "tris", "bones", "weights", "n0", "vertices", "normal_vertices", "shapes", "turns", "curve")

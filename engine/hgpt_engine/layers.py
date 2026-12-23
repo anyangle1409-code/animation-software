@@ -105,27 +105,6 @@ def smooth_in_time(D, period_frames, sigma=1.1):
     return np.stack([np.tensordot(k, E[i:i + 2 * r + 1], axes=(0, 0)) for i in range(n)])
 
 
-class RuntimeLayer:
-    """Corrective shapes (components, vertices, 3) with weights per frame for one mesh."""
-
-    def __init__(self, vertices, shapes, weights, error_mm):
-        self.vertices, self.shapes, self.weights, self.error_mm = vertices, shapes, weights, error_mm
-
-    def delta(self, f, n):
-        w = self.at(f)
-        out = np.zeros((n, 3))
-        out[self.vertices] = np.tensordot(w, self.shapes, axes=(0, 0))
-        return out
-
-    def at(self, f):
-        """Weights at a (fractional) frame, linear between frames, as a runtime plays them."""
-        a = int(np.floor(f))
-        u = f - a
-        if u < 1e-9:
-            return self.weights[a]
-        return self.weights[a] * (1 - u) + self.weights[a + 1] * u
-
-
 def distinct_frames(arrays, tol=1e-9):
     """(representative frame indices, index of the representative for every frame) for a list of flat arrays."""
     reps, idx, seen = [], [], {}
@@ -136,53 +115,6 @@ def distinct_frames(arrays, tol=1e-9):
             reps.append(f)
         idx.append(seen[k])
     return reps, idx
-
-
-def build_layer(mesh, evaluator, pkg, bases, tissue, body_name, tolerance_mm=0.15, max_shapes=24, sigma=1.1, hands=None, garments=None):
-    """Compress model keys + solved flesh of one mesh into a :class:`RuntimeLayer`.
-
-    Returns the layer and a report with the largest remaining error over every frame.
-    """
-    co = mesh.with_keys(evaluator.static_values(mesh))
-    flat = [np.concatenate([np.asarray(b[k])[:3].ravel() for k in sorted(b)]) for b in bases]
-    reps, index = distinct_frames(flat)
-    # poses in the order of the lift, so that smoothing in time means something
-    D, B = [], []
-    for f in reps:
-        P = evaluator.pose(bases[f])
-        S = blend_matrices(mesh, skin_matrices(pkg, P))
-        keyed = mesh.with_keys(evaluator.key_values(mesh, P))
-        X = apply(S, keyed)
-        if tissue is not None:
-            X = tissue.blend(mesh.name, body_name, X, f)
-        if hands is not None:
-            X = hands.blend(mesh.name, body_name, X, P)
-        if garments is not None and mesh.name in garments.names:
-            X = garments.at(mesh.name, f)
-        D.append(rest_delta(S, X, co)[0])
-        B.append(S)
-    D = np.stack(D)
-    raw = D
-    D = smooth_in_time(D, len(reps), sigma)
-    moved = np.where(np.abs(D).max(axis=(0, 2)) > 2e-6)[0]
-    if not len(moved):
-        return RuntimeLayer(moved, np.zeros((0, 0, 3)), np.zeros((len(bases), 0)), 0.0), {"shapes": 0, "max_error_mm": 0.0}
-    M = D[:, moved].reshape(len(reps), -1)
-    U, s, Vt = np.linalg.svd(M, full_matrices=False)
-    for k in range(1, min(max_shapes, len(s)) + 1):
-        R = (U[:, :k] * s[:k]) @ Vt[:k] - M
-        err = np.linalg.norm(R.reshape(len(reps), -1, 3), axis=2).max() * 1000
-        if err < tolerance_mm:
-            break
-    W, V = U[:, :k] * s[:k], Vt[:k].reshape(k, -1, 3)
-    # sensible units: every shape's largest displacement-carrying weight is 1
-    m = np.abs(W).max(0)
-    W, V = W / m, V * m[:, None, None]
-    layer = RuntimeLayer(moved, V, W[np.array(index)], float(err))
-    rep = {"shapes": int(k), "vertices": int(len(moved)), "max_error_mm": round(float(err), 4), "distinct_poses": len(reps),
-           "smoothing_moved_mm_max": round(float(np.linalg.norm(D - raw, axis=2).max() * 1000), 3),
-           "smoothing_moved_mm_p99_9": round(float(np.percentile(np.linalg.norm(D - raw, axis=2)[:, moved] * 1000, 99.9)), 3)}
-    return layer, rep
 
 
 def ownership_of_keys(mesh, tissue, body_name):

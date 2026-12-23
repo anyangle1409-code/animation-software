@@ -235,3 +235,12 @@ class Distance(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_marked_patches_are_told_apart():
+    E = np.array([(i, i + 1) for i in range(99)])
+    m = np.ones(100, bool)
+    m[[30, 31, 70]] = False
+    lab = mo.pieces(m, E)
+    assert (lab[:30] == 0).all() and (lab[32:70] == 32).all() and (lab[71:] == 71).all() and (lab[[30, 31, 70]] == -1).all()
+    assert (mo.pieces(np.zeros(100, bool), E) == -1).all()

@@ -30,8 +30,7 @@ class SurfaceContext:
     def __init__(self, rest, tris, edges, regions, name="body"):
         self.rest, self.tris, self.edges, self.regions, self.name = np.asarray(rest, float), np.asarray(tris), np.asarray(edges), regions, name
         self.volume = mo.signed_volume(self.rest, self.tris)
-        p, _ = mo.intersecting_triangles(self.rest, self.tris)
-        self.base = {tuple(sorted(q)) for q in p.tolist()}
+        self.base, self.defect = mo.source_crossings(self.rest, self.tris, self.edges)
         self.n0 = mo.vertex_normals(self.rest, self.tris)
         R = regions
         self.groups = {}
@@ -99,6 +98,8 @@ def measure(ctx, X, rotation=None, crossings=True) -> dict:
         by = {}
         for i, j, q in new:
             c, ks = crossing_class(ctx, i, j)
+            if ctx.defect[ctx.tris[i]].any() and ctx.defect[ctx.tris[j]].any():
+                c = "source"
             r = by.setdefault(c, {"count": 0, "pairs": {}, "at": [], "tris": []})
             r["count"] += 1
             r["pairs"]["/".join(ks)] = r["pairs"].get("/".join(ks), 0) + 1
@@ -184,6 +185,14 @@ def check_surface(ctx, positions, frame_count, timeline, mode=FULL, step=4, subf
         cl.add(f"skin.cuts_through_itself.{c}", f"Skin cutting through itself: {name}", "fail" if cnt[q] else "ok", full, region=name, frame=times[q],
                value=int(cnt[q]), unit="crossing triangle pairs", expected="none", problem="two parts of the skin pass through each other", layer=layer_hint,
                highlight={"points": d["at"][:40], "triangles": d["tris"][:40]}, note="; ".join(f"{a}: {b}" for a, b in sorted(d["pairs"].items(), key=lambda z: -z[1])[:4]))
+    cnt = np.array([r["crossings"].get("source", {"count": 0})["count"] for r in rec])
+    q = int(cnt.argmax())
+    d = rec[q]["crossings"].get("source", {"pairs": {}, "at": [], "tris": []})
+    at = sorted({NAMES[ctx.regions.keys[k]] for k in np.unique(ctx.regions.label[ctx.defect])}) if ctx.regions is not None and ctx.defect.any() else []
+    cl.add("skin.cuts_through_itself.source", "Skin that already crosses in the source model", "fail" if ctx.base else "ok", full, region=", ".join(at) or None, frame=times[q],
+           value=len(ctx.base) + int(cnt[q]), unit="crossing triangle pairs", expected="none", problem="the source mesh is wired so that skin runs through skin before anything moves", layer="source mesh",
+           highlight={"points": d["at"][:40], "triangles": d["tris"][:40]},
+           note=f"{len(ctx.base)} pairs cross in the standing model, {int(cnt[q])} more beside them in this frame; only new mesh connectivity can cure it" if ctx.base else "")
     if ctx.volume > 1e-4:
         cl.series("skin.volume", "Body volume stays the same", [abs(r["volume_ratio"] - 1) * 100 for r in rec], VOLUME[0] * 100, VOLUME[1] * 100, full, frames=times,
                   unit="% change", region="whole body", problem="the body grows or shrinks", layer=layer_hint, provisional=True)
@@ -196,7 +205,7 @@ def check_surface(ctx, positions, frame_count, timeline, mode=FULL, step=4, subf
               "stretch_p99_9": [q["p99_9"] for q in v], "stretch_max": [q["max"] for q in v], "squeeze_p0_1": [q["p0_1"] for q in v],
               "stretch_min": [q["min"] for q in v], "over_1_6": [q["over_1_6"] for q in v], "over_2_5": [q["over_2_5"] for q in v], "under_0_5": [q["under_0_5"] for q in v],
               "volume_ratio": [r["volume_ratio"] for r in rec], "area_max": [r["area"]["max"] for r in rec], "area_min": [r["area"]["min"] for r in rec],
-              "crossings": {c: [r["crossings"].get(c, {"count": 0})["count"] for r in rec] for c in ("shoulder", "elbow", "hand", "other")},
+              "crossings": {c: [r["crossings"].get(c, {"count": 0})["count"] for r in rec] for c in ("shoulder", "elbow", "hand", "other", "source")},
               "normal_change_p99": [r.get("normal_change_deg", {}).get("p99") for r in rec]}
     return cl, series
 

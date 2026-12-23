@@ -88,6 +88,9 @@ def test_new_self_crossing_is_found_and_old_ones_are_not_blamed(ctx):
     c2 = mc.SurfaceContext(X, tris, edges_of(tris), None)      # already crossing in the resting model
     r = rows(run(c2, still(X), FULL), "skin.cuts_through_itself.other")[0]
     assert r["level"] == "ok" and r["value"] == 0
+    r = rows(run(c2, still(X), FULL), "skin.cuts_through_itself.source")[0]      # but it is not kept quiet either
+    assert r["level"] == "fail" and r["value"] == len(c2.base) > 0 and r["layer"] == "source mesh"
+    assert rows(run(c, still(co), FULL), "skin.cuts_through_itself.source")[0]["level"] == "ok"
 
 
 def test_standing_pose_leak_is_found(ctx):

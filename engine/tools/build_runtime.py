@@ -1,0 +1,42 @@
+"""Turn a finished case into the form a phone plays: four bone weights per vertex and a few shapes with one curve each.
+
+    python3 tools/build_runtime.py CASE.json OUT.npz [--only BODY|OTHERS|NAME,NAME] [--shapes 20] [--sigma 1.1]
+
+``--only BODY`` writes the skin alone, so that clothes can be fitted to the skin that is really played; ``--only OTHERS`` (or the
+names of single meshes) adds those meshes to an existing OUT.npz. A mesh is always built from its solved surface: an older played
+form of the same mesh that the case may name is set aside first. Private data: never committed.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from hgpt_engine.case import Case                # noqa: E402
+from hgpt_engine.runtime import Runtime          # noqa: E402
+
+
+def main(a):
+    opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
+    t, case = time.time(), Case.load(a[0])
+    st, body = case.stage, case.stage.body.name
+    only, all_names = opt.get("only"), [body] + [m.name for m in case.others]
+    names = {None: all_names, "BODY": [body], "OTHERS": all_names[1:]}.get(only) or only.split(",")
+    o = {"max_shapes": int(opt.get("shapes", 20)), "sigma": float(opt.get("sigma", 1.1))}
+    old = Runtime.load(a[1]) if only not in (None, "BODY") else None
+    if st.runtime is not None:
+        for n in names:
+            st.runtime.meshes.pop(n, None)
+    R = Runtime.build(st, names, o)
+    if old:
+        R.meshes = {**old.meshes, **R.meshes}
+    R.save(a[1])
+    for n in names:
+        print(json.dumps(R.meshes[n].report))
+    print("saved", a[1], round(Path(a[1]).stat().st_size / 1e6, 1), "MB, %.0f s" % (time.time() - t))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

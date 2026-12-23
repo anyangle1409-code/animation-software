@@ -9,7 +9,8 @@ from hgpt_engine import meshops as mo  # noqa: E402
 from hgpt_engine.cloth_checks import check_clothes  # noqa: E402
 from hgpt_engine.coverage import FAST, FULL  # noqa: E402
 from hgpt_engine.garment import ClothSheet, GarmentFit, wear  # noqa: E402
-from hgpt_engine.repair import turn_out, winding  # noqa: E402
+from hgpt_engine.repair import even_weights, turn_out, winding  # noqa: E402
+from hgpt_engine.skin_layer import own_shape  # noqa: E402
 from synthetic import edges_of, tube  # noqa: E402
 
 
@@ -77,6 +78,66 @@ def test_rolled_hem_is_not_pushed_the_wrong_way():
     X, _ = wear(ClothSheet(G, T, fit), [body(bulge=0.004 * u, at=0.30)[0] for u in (.5, 1)])
     r0, r1 = np.linalg.norm(G[:, :2], axis=1), np.linalg.norm(X[-1][:, :2], axis=1)
     assert (r1 - r0).min() > -0.001 and (r1 - r0).max() < 0.007
+
+
+def test_layers_of_a_rolled_hem_keep_their_order_under_pressure():
+    """Both layers lie 0.8 mm apart. Pressed on by a bulge they must stay apart, the inner one below the outer one."""
+    B, BT = body()
+    G, T = sleeve(roll=True)
+    sh = ClothSheet(G, T, GarmentFit(G, T, B, BT))
+    rows = G.shape[0] // 36
+    r0 = np.linalg.norm(G[:, :2], axis=1)
+    inner = r0 < 0.0525
+    over = np.zeros(len(G), bool)                                                    # the outer rows right above the turned ones
+    over[~inner] = (G[~inner, 2] >= G[inner, 2].min() - 1e-6) & (G[~inner, 2] <= G[inner, 2].max() + 1e-6)
+    assert rows == 25 and inner.any() and over.any()
+    lift = sh.gap[over].mean() - sh.gap[inner].mean()
+    assert 0.0005 < lift < 0.0011, lift
+    X, _ = wear(sh, [body(bulge=0.006 * u, at=0.32)[0] for u in (.5, 1)])
+    p, _ = mo.intersecting_triangles(X[-1], T)
+    assert len(p) == 0
+
+
+def test_a_long_straight_edge_does_not_cut_through_a_round_body():
+    B, BT = body()
+    for seg in (36, 10):                                                             # sides of 9 mm and of 33 mm
+        G, T = sleeve(seg=seg)
+        longest = np.linalg.norm(G[T] - G[np.roll(T, 1, 1)], axis=2).max() * 1000
+        dip = min(longest ** 2 / (8 * 50), 2.0)                                      # how far a straight side dips below a body of 50 mm radius
+        gap = ClothSheet(G, T, GarmentFit(G, T, B, BT)).gap * 1000
+        assert gap.min() == pytest.approx(1.2 + dip, abs=0.05) and gap.max() == pytest.approx(1.2 + dip, abs=0.05)
+
+
+def test_a_stray_point_gets_its_place_back_and_the_rest_stays():
+    G, T = sleeve()
+    E = edges_of(T)
+    X = G @ np.array([[0.8, -0.6, 0], [0.6, 0.8, 0], [0, 0, 1.0]]).T + [0.1, 0, 0]
+    k = 12 * 36 + 5
+    Y = X.copy()
+    Y[k] += (Y[k + 1] - Y[k]) * 1.6 + [0, 0, 0.004]                                  # over its neighbour: the cloth now crosses itself
+    assert len(mo.intersecting_triangles(Y, T)[0])
+    m = np.zeros(len(G), bool)
+    m[k] = True
+    idx = np.where(mo.grow(m, E, 3))[0]
+    Z = Y.copy()
+    Z[idx] = own_shape(G, Y, T, E, idx)
+    assert len(mo.intersecting_triangles(Z, T)[0]) == 0
+    assert np.linalg.norm(Z - X, axis=1).max() < 2e-4                                # exactly where it belongs, turned with its surroundings
+
+
+def test_jumping_bone_weights_are_evened_and_true_borders_stay():
+    G, T = sleeve(rings=41)
+    E = edges_of(T)
+    n = len(G)
+    t = np.clip((G[:, 2] - 0.24) / 0.02, 0, 1)
+    w = np.column_stack([1 - t, t])
+    b = np.tile([0, 1], (n, 1))
+    rng = np.random.default_rng(3)
+    bad = np.where((G[:, 2] > 0.19) & (G[:, 2] < 0.21) & (rng.random(n) < 0.5))[0]
+    w[bad] = [0.0, 1.0]                                                              # single vertices tied to the wrong bone
+    i, bone, v, rec = even_weights(b, w, E, G[:, 2] < 0.215, 2)
+    assert set(bad) <= set(i) and rec["largest_jump_after"] < 0.3 < 1.0 < rec["largest_jump_before"]
+    assert np.allclose(v.sum(1), 1) and G[i, 2].max() < 0.235                        # the knuckle's own gradient (0.24 to 0.26) is left alone
 
 
 def test_covered_skin_stays_away_from_the_hem():

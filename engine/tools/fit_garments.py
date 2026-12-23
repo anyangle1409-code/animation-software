@@ -1,9 +1,9 @@
 """Keep the clothes on the outside of the solved skin, and find the skin that may be left out of an export.
 
-    python3 tools/fit_garments.py PACKAGE PROFILE ADAPTER MOTION OUT.npz --tissue R.npz L.npz [--hands R.npz L.npz]
+    python3 tools/fit_garments.py CASE.json OUT.npz
 
 Needs scipy (offline authoring). Every garment the arms move is worn as elastic fabric (hgpt_engine/garment.py) from the standing pose
-through the whole exercise. OUT holds its positions in every distinct pose, and one mask over the body: skin that is safely covered in
+through the whole exercise, over the skin of the case: the skin that is really played when the case names a ``runtime`` file. OUT holds its positions in every distinct pose, and one mask over the body: skin that is safely covered in
 every pose and may therefore be left out of an export.
 """
 from __future__ import annotations
@@ -19,11 +19,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine import meshops as mo                                     # noqa: E402
+from hgpt_engine.case import Case                                         # noqa: E402
 from hgpt_engine.deform import apply, blend_matrices, rest_delta, skin_matrices   # noqa: E402
 from hgpt_engine.garment import ClothSheet, GarmentFit, erode, wear         # noqa: E402
-from hgpt_engine.layers import HandShapes, TissueResult, distinct_frames, smooth_in_time   # noqa: E402
+from hgpt_engine.layers import distinct_frames, smooth_in_time              # noqa: E402
 from hgpt_engine.skeleton_checks import interpolate_basis                   # noqa: E402
-from hgpt_engine.stage import Stage                                         # noqa: E402
 
 _G = {}
 ENTER = 10                                       # steps from standing to the first pose of the exercise
@@ -71,11 +71,8 @@ def _measure(k):
 
 
 def main(a):
-    i = a.index("--tissue")
-    st = Stage(a[0], json.loads(Path(a[3]).read_text()), a[2], a[1], tissue=TissueResult({"R": a[i + 1], "L": a[i + 2]}))
-    if "--hands" in a:
-        j = a.index("--hands")
-        st.hands = HandShapes({"R": a[j + 1], "L": a[j + 2]}, st.sk)
+    st = Case.load(a[0]).stage
+    st.garments = None
     t0 = time.time()
     reps, index = distinct_frames([np.concatenate([np.asarray(b[k])[:3].ravel() for k in sorted(b)]) for b in st.bases])
     _G.update(stage=st, reps=reps)
@@ -114,8 +111,8 @@ def main(a):
     if not moving:
         sys.exit("no garment moves with this exercise")
     hide = erode(hide, st.body.edges, 2)
-    np.savez_compressed(a[4], **out, hide=np.where(hide)[0], reps=np.array(reps), rep_of_frame=np.array([reps[i] for i in index]))
-    print("saved", a[4], "skin that is covered in every pose:", int(hide.sum()), "vertices")
+    np.savez_compressed(a[1], **out, hide=np.where(hide)[0], reps=np.array(reps), rep_of_frame=np.array([reps[i] for i in index]))
+    print("saved", a[1], "skin that is covered in every pose:", int(hide.sum()), "vertices")
 
 
 if __name__ == "__main__":

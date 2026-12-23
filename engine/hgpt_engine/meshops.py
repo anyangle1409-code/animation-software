@@ -21,6 +21,51 @@ DEGENERATE_EDGE_M = 1e-5            # 0.01 mm
 DEGENERATE_AREA_M2 = 1e-10          # 0.0001 mm^2
 
 
+def edges_of(tris):
+    """Unique undirected triangle edges (k, 2)."""
+    T = np.asarray(tris)
+    return np.unique(np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1), axis=0)
+
+
+def grow(mask, edges, rings=1):
+    """Vertices within ``rings`` edges of the marked ones."""
+    m = np.asarray(mask, bool).copy()
+    for _ in range(rings):
+        g = m.copy()
+        np.logical_or.at(g, edges[:, 0], m[edges[:, 1]])
+        np.logical_or.at(g, edges[:, 1], m[edges[:, 0]])
+        m = g
+    return m
+
+
+def pieces(mask, edges):
+    """Number of the connected patch every marked vertex belongs to (the smallest vertex number in it), -1 for the others."""
+    m = np.asarray(mask, bool)
+    lab = np.where(m, np.arange(len(m)), len(m))
+    e = edges[m[edges].all(1)]
+    while len(e):
+        low = np.minimum(lab[e[:, 0]], lab[e[:, 1]])
+        new = lab.copy()
+        np.minimum.at(new, e[:, 0], low)
+        np.minimum.at(new, e[:, 1], low)
+        ok = m.copy()
+        new[ok] = np.minimum(new[ok], new[new[ok]])                                  # jump to the patch's own lowest number
+        if (new == lab).all():
+            break
+        lab = new
+    return np.where(m, lab, -1)
+
+
+def source_crossings(P, tris, edges, rings=4):
+    """(pairs that already cross in the resting model as a set, vertices within a few edges of them).
+
+    Movement can neither cause nor cure what crosses there; checks report it on a line of its own."""
+    p, _ = intersecting_triangles(P, tris)
+    m = np.zeros(len(P), bool)
+    m[np.asarray(tris)[p.ravel()].ravel()] = True
+    return {tuple(sorted(q)) for q in p.tolist()}, grow(m, edges, rings) if len(p) else m
+
+
 def _same(rest, posed):
     rest, posed = np.asarray(rest, float), np.asarray(posed, float)
     if rest.shape != posed.shape or rest.ndim != 2 or rest.shape[1] != 3:

@@ -117,11 +117,41 @@ def turn_out(P, tris, edges, base, tip, axis, reach, band=3, rounds=3, core=0.2)
             break
         free |= rings(c, edges, 2 + k) & ~keep                                  # wider each time a crossing survives
     Y, pairs, free = best
+    rec["_refitted"] = np.where(free)[0]
     moved = np.linalg.norm(Y - P, axis=1)
     rec.update(turned_vertices=int(ever.sum()), refitted_vertices=int(free.sum()), crossing_pairs_before=int(pairs0), crossing_pairs_after=int(pairs),
                winding_in_part_after=round(float(winding(Y, tris, mid[None])[0]), 2), moved_skin_outside_part_max_mm=round(float(moved[~ever].max() * 1000), 2),
                rounds=log)
     return Y, rec
+
+
+def even_weights(w_bone, w, edges, where, bones, limit=0.25, spread=2, passes=14, keep=8):
+    """Even out bone weights that jump from one vertex to the next inside ``where`` (a part that was stored inside out gets its
+    weights from the wrong side). Only the rough spots and a few edges around them change; a knuckle keeps its own gradient.
+
+    Returns (vertices changed, (k, keep) bones, (k, keep) weights, record)."""
+    import scipy.sparse as sp
+    n = len(w)
+    W = np.zeros((n, bones))
+    np.add.at(W, (np.arange(n)[:, None], w_bone), w)
+    M = sp.coo_matrix((np.ones(2 * len(edges)), (np.r_[edges[:, 0], edges[:, 1]], np.r_[edges[:, 1], edges[:, 0]])), shape=(n, n)).tocsr()
+    M = sp.diags(1 / np.maximum(np.asarray(M.sum(1)).ravel(), 1)) @ M
+    rough = lambda W: np.abs(W - M @ W).sum(1)
+    r0 = rough(W)
+    zone = mo.grow((r0 > limit) & where, edges, spread) & mo.grow(where, edges, spread)
+    i = np.where(zone)[0]
+    if not len(i):
+        return i, np.zeros((0, keep), int), np.zeros((0, keep)), {"evened_vertices": 0}
+    Mi = M[i]
+    for _ in range(passes):
+        W[i] = 0.5 * W[i] + 0.5 * (Mi @ W)
+    o = np.argsort(-W[i], axis=1, kind="stable")[:, :keep]
+    v = np.take_along_axis(W[i], o, 1)
+    v = np.where(v < 0.004, 0, v)
+    v /= v.sum(1, keepdims=True)
+    W[i] = 0
+    np.add.at(W, (i[:, None], o), v)
+    return i, o, v, {"evened_vertices": len(i), "largest_jump_before": round(float(r0[i].max()), 2), "largest_jump_after": round(float(rough(W)[i].max()), 2)}
 
 
 def _crossing(Y, tris, n):
@@ -132,11 +162,14 @@ def _crossing(Y, tris, n):
     return m, len(pr)
 
 
-def write_repairs(package_dir, mesh_name, name, delta, record, tol=1e-6):
-    """Store a static repair beside a model package (read by ModelPackage). Never overwrites an existing repair."""
+def write_repairs(package_dir, mesh_name, name, delta, record, tol=1e-6, weights=None):
+    """Store a static repair beside a model package (read by ModelPackage). Never overwrites an existing repair.
+
+    ``weights``: (vertices, bones, weights) that replace the source's own at these vertices."""
     f = Path(package_dir) / "repairs.npz"
     if f.exists():
         raise FileExistsError(f)
     i = np.where(np.abs(delta).max(1) > tol)[0]
-    np.savez_compressed(f, index=i, delta=delta[i], meta=json.dumps({"mesh": mesh_name, "name": name, "record": record}))
+    more = {} if weights is None else {"w_index": weights[0], "w_bone": weights[1], "w": weights[2]}
+    np.savez_compressed(f, index=i, delta=delta[i], **more, meta=json.dumps({"mesh": mesh_name, "name": name, "record": record}))
     return f

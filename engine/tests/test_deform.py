@@ -6,10 +6,12 @@ import pytest
 
 from hgpt_engine import deform as df
 from hgpt_engine import layers as ly
+from hgpt_engine import runtime as rt
+from hgpt_engine.meshops import angle_deg, vertex_normals
 from hgpt_engine.repair import winding, write_repairs
 from hgpt_engine.rotations import axis_angle
 from hgpt_engine.stage import Stage
-from synthetic import write_package
+from synthetic import two_walls, write_package
 
 CFG = {"ownership": {"engine_follower": {"follows": {}}}, "key_overrides": {}}
 
@@ -113,17 +115,31 @@ def test_solved_layer_owns_exactly_its_vertices(moving):
     assert D[out].max() == 0 and D[near[w > .99]].max() == pytest.approx(.004, abs=1e-6)
 
 
-def test_runtime_shapes_reproduce_every_pose(moving):
+def played(st, **o):
+    return rt.Runtime.build(st, [st.body.name], {"sigma": 0, "tolerance_mm": 0.05, "workers": 2, "rounds": 0, **o})
+
+
+def test_runtime_shapes_reproduce_every_pose(moving, tmp_path):
     st, motion, t, near, w = moving
     st.tissue = t
-    layer, rep = ly.build_layer(st.body, st.ev, st.pkg, st.bases, t, st.body.name, tolerance_mm=0.05, sigma=0)
-    assert rep["shapes"] <= 6 and rep["max_error_mm"] < 0.05
+    R = played(st)
+    rep = R.meshes[st.body.name].report
+    assert rep["shapes"] <= 6 and rep["from_solved_surface_mm_max"] < 0.06
     want = [st.positions(f) for f in range(st.n)]
-    play = Stage(st.pkg, motion, CFG, None, layer={st.body.name: layer})
+    R.save(tmp_path / "r.npz")
+    play = Stage(st.pkg, motion, CFG, None, runtime=rt.Runtime.load(tmp_path / "r.npz"))
     e = max(np.linalg.norm(play.positions(f) - want[f], axis=1).max() for f in range(st.n))
     assert e * 1000 < 0.08
+    # the exported normals must be those of the moved surface, not the resting ones turned by the bones
+    N = vertex_normals(want[12], st.body.tris)
+    good = np.percentile(angle_deg(play.normals(12), N), 99)
+    m = play.runtime.meshes[st.body.name]
+    bones_only = np.einsum("vij,vj->vi", m.matrices(df.skin_matrices(st.pkg, st.pose(12)))[:, :, :3], m.n0)
+    bad = np.percentile(angle_deg(bones_only, N), 99)
+    print("normals off by", good, "deg; turned by the bones alone", bad)
+    assert good < 1.5 and bad > 5 * good
     # a shape whose weight curve got lost must show up as a large error, not pass unnoticed
-    layer.weights[:, 0] = 0
+    play.runtime.meshes[st.body.name].curve[:, 0] = 0
     e = max(np.linalg.norm(play.positions(f) - want[f], axis=1).max() for f in range(st.n))
     assert e * 1000 > 1.0
 
@@ -131,10 +147,37 @@ def test_runtime_shapes_reproduce_every_pose(moving):
 def test_wrong_vertex_order_is_a_large_error_not_a_small_one(moving):
     st, motion, t, near, w = moving
     st.tissue = t
-    layer, _ = ly.build_layer(st.body, st.ev, st.pkg, st.bases, t, st.body.name, sigma=0)
-    layer.vertices = np.roll(layer.vertices, 7)
-    play = Stage(st.pkg, motion, CFG, None, layer={st.body.name: layer})
+    R = played(st)
+    m = R.meshes[st.body.name]
+    m.vertices = np.roll(m.vertices, 7)
+    play = Stage(st.pkg, motion, CFG, None, runtime=R)
     assert np.linalg.norm(play.positions(12) - st.positions(12), axis=1).max() * 1000 > 1.0
+
+
+def test_four_strongest_weights_and_unweighted_vertices():
+    class M:
+        w = np.array([[.4, .3, .1, .1, .06, .04], [0, 0, 0, 0, 0, 0], [.2, 0, .8, 0, 0, 0]])
+        w_bone = np.array([[5, 4, 3, 2, 1, 6], [0] * 6, [7, 0, 9, 0, 0, 0]])
+        unweighted = np.array([False, True, False])
+    b, w = rt.strongest_weights(M, 4, still_bone=11)
+    assert np.allclose(w.sum(1), 1) and list(b[0]) == [5, 4, 3, 2] and w[0, 0] == pytest.approx(.4 / .9)
+    assert b[1, 0] == 11 and w[1, 0] == 1 and b[2, 0] == 9 and w[2, 0] == pytest.approx(.8)
+
+
+def test_played_skin_that_crosses_itself_is_parted():
+    """Two facing walls of a crease are pushed through each other by a shape: the clean-up must part them, no further than needed."""
+    pytest.importorskip("scipy")
+    r = two_walls()
+    S = np.eye(4)[None, :3]
+    bad = rt._moment((r, 0, S))[1]
+    assert len(bad) > 0
+    _, idx, d, left = rt._ease((r, 0, S, bad))
+    full = np.zeros((len(r.base), 3))
+    full[idx] = d
+    r.shapes = np.concatenate([r.shapes, full[None]])
+    r.curve = np.ones((1, 2))
+    assert left == 0 and len(rt._moment((r, 0, S))[1]) == 0
+    assert np.linalg.norm(d, axis=1).max() < 0.0036                                 # each wall was 3 mm too far
 
 
 def test_ownership_of_keys_reports_what_is_left_to_the_model(moving):

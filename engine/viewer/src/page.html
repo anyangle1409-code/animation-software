@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home Gym PT: exercise viewer</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <div id="top"><span id="title">No exercise open</span><span id="badge">DRAFT</span></div>
+    <div id="view"><canvas id="gl" aria-label="3D view of the exercise"></canvas><div id="split"></div>
+      <div id="ref"><img id="refImage" alt="Reference picture"><video id="refVideo" playsinline muted loop></video></div>
+      <div id="tagA" class="tag"></div><div id="tagB" class="tag"></div><div id="legend"></div>
+      <div id="drop"><b>Open an exercise</b><p>Choose a .glb file and, if you have it, its inspection .json file. Files stay on this device.</p><button id="openBig" class="main">Choose files</button></div></div>
+    <div id="transport">
+      <button id="play" aria-label="Play">Play</button><button id="prev" aria-label="Previous frame">&#8249;</button><button id="next" aria-label="Next frame">&#8250;</button>
+      <div id="track"><div id="phases"></div><div id="marks"></div><input id="scrub" type="range" min="0" max="0" step="0.05" value="0" aria-label="Position in the exercise"></div>
+      <span id="when">0</span><button id="speed" aria-label="Playback speed">1&times;</button>
+    </div>
+  </main>
+  <aside id="panel">
+    <nav id="tabs"><button data-tab="look" class="on">View</button><button data-tab="layers">Layers</button><button data-tab="compare">Compare</button><button data-tab="checks">Checks</button><button data-tab="files">Files</button></nav>
+    <section data-page="look" class="on">
+      <h2>Angle</h2><div class="grid" id="angles"></div>
+      <h2>Close-up</h2><div class="grid" id="areas"></div>
+      <h2>Surface</h2><div class="grid" id="skinModes"><button data-skin="solid" class="on">Solid</button><button data-skin="glass">See-through</button><button data-skin="none">Hidden</button></div>
+      <div class="grid" id="shading"><button data-shade="smooth" class="on">Smooth</button><button data-shade="flat">Flat facets</button></div>
+      <p class="hint">Drag to turn, pinch or scroll to zoom, two fingers to move. Double-tap to fit again.</p>
+    </section>
+    <section data-page="layers"><h2>Show on the body</h2><div id="toggles"></div><h2>Colour the skin</h2><div id="heats"></div><div id="heatInfo" class="card"></div></section>
+    <section data-page="compare">
+      <h2>Second exercise</h2><button id="openB" class="wide">Choose a second .glb</button><div class="grid" id="modes"><button data-mode="a" class="on">First</button><button data-mode="b">Second</button><button data-mode="side">Side by side</button><button data-mode="wipe">Wipe</button><button data-mode="ghost">Ghost</button></div>
+      <label class="slide">Wipe position<input id="wipe" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+      <h2>Source against shown</h2><div id="sourceInfo" class="card">Open the inspection file to compare the shown surface with the source.</div>
+      <h2>Reference picture or video</h2><button id="openRef" class="wide">Choose a picture or video</button>
+      <div class="grid" id="refModes"><button data-ref="side" class="on">Beside</button><button data-ref="over">On top</button><button data-ref="off">Hide</button></div>
+      <label class="slide">Strength<input id="refAlpha" type="range" min="0.05" max="1" step="0.05" value="0.5"></label><label class="slide">Video starts at (seconds)<input id="refStart" type="number" min="0" step="0.05" value="0"></label>
+      <label class="slide">Video speed against the exercise<input id="refRate" type="number" min="0.1" max="4" step="0.05" value="1"></label>
+    </section>
+    <section data-page="checks"><div id="status" class="card"></div><div id="detail" class="card"></div><div class="grid" id="filters"></div><div id="rows"></div></section>
+    <section data-page="files"><h2>Files</h2><button id="open" class="wide">Choose files</button><div id="info" class="card"></div>
+      <p class="hint">Opens .glb exercises, inspection .json files, pictures and videos. Everything stays on this device; nothing is sent anywhere.</p></section>
+  </aside>
+</div>
+<input id="pick" type="file" multiple hidden><input id="pickB" type="file" hidden><input id="pickRef" type="file" hidden>
+<!--EMBED-->
+<script>/*CODE*/</script>
+</body>
+</html>

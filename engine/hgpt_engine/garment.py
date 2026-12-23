@@ -135,7 +135,7 @@ CLOTH = {
     "beyond": 12.0, "soft": 1.0,     # stiffness outside / inside that range
     "bend_mm": 7.0, "sliver_mm": 1.5,  # features smaller than this keep the shape they have at rest; triangles thinner than this count less
     "contact_mm": 5.0,               # contact stiffness as a length: smaller = harder
-    "gap_mm": 1.2, "hug_mm": 7.0, "hug_pull": 0.35, "hug_reach_mm": 25.0,
+    "gap_mm": 1.2, "fold_mm": 6.0, "round_mm": 50.0, "hug_mm": 7.0, "hug_pull": 0.35, "hug_reach_mm": 25.0,
     "iterations": 60, "contact_every": 3, "tolerance_mm": 0.02,
 }
 
@@ -197,8 +197,25 @@ class ClothSheet:
         self.h = np.where(~self.free & (np.bincount(T.ravel(), minlength=n) > 0))[0]
         self.lu = sl.splu(H[f][:, f].tocsc())
         self.Hfh = H[f][:, self.h]
-        self.rest_gap = np.maximum(fit.gap0, o["gap_mm"] / 1000)
+        E0 = fit.edges
+        far = np.zeros(n)
+        np.maximum.at(far, E0.ravel(), np.repeat(np.linalg.norm(P[E0[:, 0]] - P[E0[:, 1]], axis=1), 2))
+        chord = np.minimum(far ** 2 / (8 * o["round_mm"] / 1000), 0.002)                # a long straight edge would cut through a rounded body between its two ends
+        self.gap = o["gap_mm"] / 1000 + self._under(o["fold_mm"] / 1000) + chord
+        self.rest_gap = np.maximum(fit.gap0, self.gap)
         self.hug = (np.abs(fit.gap0) < o["hug_mm"] / 1000)[f]
+
+    def _under(self, reach, slope=0.2):
+        """How much cloth lies between each vertex and the body at rest. A hem is folded over itself, and pressing all its layers to
+        the same distance from the skin would push one through the other; so every layer keeps its height above the one beneath."""
+        from scipy.spatial import cKDTree
+        P, out, g0 = self.G0, self.fit.out0, self.fit.gap0
+        d, c = cKDTree(P).query(P, k=min(24, len(P)))
+        v = P[:, None] - P[c]
+        h = np.einsum("ikj,ij->ik", v, out)
+        across = np.sqrt(np.maximum(np.sum(v * v, 2) - h * h, 0))
+        up = g0[:, None] - g0[c] - slope * across                                       # a gentle slope is no layer
+        return np.clip(np.where(across < reach, up, 0).max(1), 0, reach)
 
     def _shape(self, X):
         """Per triangle the nearest allowed shape: rotation kept, stretch brought back towards the range the fabric gives."""
@@ -220,7 +237,7 @@ class ClothSheet:
 
     def step(self, X, B, near):
         """Solve one pose. ``near``: the body's prepared nearest-point query. Returns (positions, record)."""
-        o, g, f = self.o, self.o["gap_mm"] / 1000, self.f
+        o, g, f = self.o, self.gap[self.f], self.f
         lam, reach, rest = np.zeros(len(f)), o["hug_reach_mm"] / 1000, self.rest_gap[self.f]
         X = X.copy()
         for it in range(o["iterations"]):

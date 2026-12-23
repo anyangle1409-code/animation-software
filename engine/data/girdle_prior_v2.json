@@ -1,0 +1,70 @@
+{
+ "id": "hgpt_girdle_prior_v2",
+ "format": "hgpt.girdle_prior/2",
+ "status": "PRIOR_FROM_LITERATURE_EXCERPTS",
+ "role": "generator only. The reference validator must not read this file.",
+ "sources": [
+  "braman_2009_rhythm",
+  "ludewig_reynolds_2009_clavicle"
+ ],
+ "independent_variable": "humerothoracic elevation, deg",
+ "max_elevation_deg": 170,
+ "upward_rotation": {
+  "setting_phase_to_deg": 30,
+  "setting_rate": 0.1,
+  "gh_per_st": 2.3,
+  "sigma_deg": 3
+ },
+ "clavicle": {
+  "retraction_at_max": 15,
+  "elevation_at_max": 8,
+  "posterior_rotation_at_max": 30,
+  "shape_power": {
+   "retraction": 1.0,
+   "elevation": 0.8,
+   "posterior_rotation": 1.5
+  },
+  "sigma_deg": {
+   "retraction": 5,
+   "elevation": 3,
+   "posterior_rotation": 6
+  }
+ },
+ "no_prior": [
+  "ST_posterior_tilt",
+  "ST_internal_rotation"
+ ],
+ "no_prior_note": "posterior tilt and internal rotation are not looked up anywhere: they follow from keeping the whole costal surface at its resting distance from the ribs and the AC joint inside its range",
+ "contact": {
+  "sigma_mm": {
+   "TS": 4,
+   "MB1": 4,
+   "MB2": 4,
+   "AI": 4,
+   "SB": 5,
+   "LB2": 7,
+   "SA": 7
+  },
+  "minimum_fraction_of_rest_gap": 0.45,
+  "minimum_sigma_mm": 1.5
+ },
+ "ac_joint": {
+  "soft_limit_deg": [
+   20,
+   28,
+   28
+  ],
+  "sigma_deg": 2.0,
+  "axes": [
+   "protraction",
+   "upward rotation",
+   "posterior tilt"
+  ]
+ },
+ "weak_regularisation_deg": {
+  "posterior_tilt": 25,
+  "internal_rotation": 20
+ },
+ "smoothness_deg_per_step2": 0.35,
+ "grid_step_deg": 4
+}

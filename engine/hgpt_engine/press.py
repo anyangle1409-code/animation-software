@@ -1,0 +1,163 @@
+"""Exercise generation, schema 2: forearm-led movements solved through the calibrated arm chain.
+
+``ExerciseGenerator2`` turns a definition into the same motion format as v0.2 (``hgpt.motion/1``), so every
+later stage (evaluation, verification, export) reads v0.2 and v0.3 motions alike.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from . import __version__
+from .exercise import EASINGS, ExerciseError
+from .ik import solve_pose
+from .rotations import to_quat_wxyz
+
+SCHEMA = "hgpt.exercise/2"
+FIELDS = ("elbow_flexion", "forearm_lean_in", "forearm_lean_forward", "elbow_flare", "palm_yaw", "wrist_extension")
+
+
+def validate_definition(d):
+    errs = []
+    if d.get("schema") != SCHEMA:
+        return [f"schema must be {SCHEMA!r}"]
+    for k in ("id", "fps", "frame_count", "keyposes", "timeline", "drive"):
+        if k not in d:
+            errs.append(f"missing {k}")
+    if errs:
+        return errs
+    if d["drive"] != "forearm_led":
+        errs.append(f"drive {d['drive']!r} is not implemented")
+    for n, k in d["keyposes"].items():
+        for s in ("R", "L"):
+            q = k.get(s, k.get("both"))
+            miss = [f for f in FIELDS if q is None or f not in q]
+            if miss:
+                errs.append(f"keypose {n}.{s} missing {miss}")
+    frame = 0
+    for i, ph in enumerate(d["timeline"]):
+        if ph["from"] != frame:
+            errs.append(f"timeline[{i}] starts at {ph['from']}, expected {frame}")
+        for key in ("start", "end"):
+            if ph[key] not in d["keyposes"]:
+                errs.append(f"timeline[{i}].{key} names unknown keypose {ph[key]!r}")
+        frame = ph["to"] + 1
+    if frame != d["frame_count"]:
+        errs.append(f"timeline covers {frame} frames, frame_count is {d['frame_count']}")
+    return errs
+
+
+def load_definition(path):
+    d = json.loads(Path(path).read_text())
+    errs = validate_definition(d)
+    if errs:
+        raise ExerciseError("; ".join(errs))
+    return d
+
+
+class ExerciseGenerator2:
+    def __init__(self, sk, definition, chain, followers=None):
+        """``followers``: {helper bone: engine bone} from the adapter; each helper gets the engine bone's rigid motion once."""
+        self.sk, self.d, self.chain = sk, definition, chain
+        self.followers = followers or {}
+        self.paths = {}
+
+    def _spec(self, name, s):
+        k = self.d["keyposes"][name]
+        return np.array([float(k.get(s, k.get("both"))[f]) for f in FIELDS])
+
+    def _pose(self, s, q):
+        kw = dict(zip(("flexion", "lean_in", "lean_forward", "flare", "palm_yaw", "wrist_extension"), q))
+        return self.chain.pose(s, **kw)
+
+    def _height(self, info):
+        return (info.get("handle") or info["wjc"])[int(np.argmax(np.abs(self.sk.up)))]
+
+    def _path(self, a, b, s, n=81):
+        """Monotone map from progress to key-pose fraction for one side.
+
+        Progress is half dumbbell height, half joint angle: near a straight elbow the height hardly changes with
+        the joint, so timing by height alone makes the elbow snap; timing by joint alone makes the weight stall.
+        """
+        key = (a, b, s)
+        if key not in self.paths:
+            u = np.linspace(0, 1, n)
+            q0, q1 = self._spec(a, s), self._spec(b, s)
+            h = np.array([self._height(self._pose(s, q0 + (q1 - q0) * v)[2]) for v in u])
+            t = (h - h[0]) / (h[-1] - h[0])
+            if np.any(np.diff(t) <= 0):
+                raise ExerciseError(f"the hand does not travel monotonically from {a} to {b} ({s})")
+            t = 0.5 * t + 0.5 * u
+            self.paths[key] = (t, u)
+        return self.paths[key]
+
+    def phase_at(self, frame):
+        for ph in self.d["timeline"]:
+            if ph["from"] - 1e-9 <= frame <= ph["to"] + 1e-9:
+                n = ph["to"] - ph["from"]
+                t = 0.0 if n == 0 or ph["start"] == ph["end"] else (frame - ph["from"]) / n
+                return ph, EASINGS[ph.get("easing", "minimum_jerk")](t)
+        # between two phases (sub-frame sampling): the hold value of the nearer end
+        for a, b in zip(self.d["timeline"][:-1], self.d["timeline"][1:]):
+            if a["to"] < frame < b["from"]:
+                return (a, 1.0 if a["start"] != a["end"] else 0.0)
+        raise ExerciseError(f"frame {frame} outside the timeline")
+
+    def solve_frame(self, frame):
+        ph, tau = self.phase_at(frame)
+        world, heads, info = {}, {}, {"frame": frame, "phase": ph.get("name", "")}
+        for s in ("R", "L"):
+            a, b = ph["start"], ph["end"]
+            if a == b:
+                q = self._spec(a, s)
+            else:
+                key = (a, b) if (b, a, s) not in self.paths else None
+                if key:
+                    t, u = self._path(a, b, s)
+                    v = float(np.interp(tau, t, u))
+                else:                                            # the way back is the same path
+                    t, u = self.paths[(b, a, s)]
+                    v = 1 - float(np.interp(1 - tau, t, u))
+                q = self._spec(a, s) + (self._spec(b, s) - self._spec(a, s)) * v
+            w, h, i = self._pose(s, q)
+            world.update(w)
+            heads.update(h)
+            i["spec"] = dict(zip(FIELDS, q.tolist()))
+            info[s] = i
+        basis, pose = solve_pose(self.sk, world, heads)
+        rest = self.chain.rest
+        for s in ("R", "L"):
+            for n, B in self.chain.grip.get(s, {}).get("finger_basis", {}).items():
+                basis[n] = np.asarray(B, float)
+        if self.followers:
+            from numpy.linalg import inv
+            pose = self.sk.fk(basis)
+            for h, e in self.followers.items():
+                D = pose[e] @ inv(rest[e])                       # rigid motion of the engine bone from rest
+                bone = self.sk.bones[h]
+                A = pose[bone.parent] @ inv(self.sk.bones[bone.parent].rest) @ bone.rest
+                basis[h] = inv(A) @ (D @ rest[h])
+        return basis, info
+
+    def generate(self):
+        frames, infos, eq = [], [], {e["hand"]: [] for e in self.d.get("equipment", [])}
+        cache = {}
+        for f in range(self.d["frame_count"]):
+            basis, info = self.solve_frame(f)
+            frames.append({"rot": {n: to_quat_wxyz(B[:3, :3]) for n, B in basis.items()},
+                           "loc": {n: B[:3, 3].tolist() for n, B in basis.items()
+                                   if B.shape == (4, 4) and np.linalg.norm(B[:3, 3]) > 1e-9}})
+            for s in eq:
+                i = info[s]
+                eq[s].append({"centre": i.get("handle", i["wjc"]), "axis": i.get("handle_axis", [1.0, 0, 0])})
+            infos.append(info)
+        del cache
+        return {"format": "hgpt.motion/1", "engine_version": __version__, "exercise": self.d["id"],
+                "exercise_version": self.d.get("version"), "skeleton": self.sk.name, "fps": self.d["fps"],
+                "frame_count": self.d["frame_count"],
+                "basis_convention": "Blender pose-bone matrix_basis: rot = rotation_quaternion (w,x,y,z), loc = location (bone-local, metres); bones not listed are at rest",
+                "frames": frames,
+                "equipment": {e["hand"]: {"definition": e, "frames": eq[e["hand"]]} for e in self.d.get("equipment", [])},
+                "solver": infos}

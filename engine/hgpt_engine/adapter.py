@@ -268,6 +268,7 @@ def calibrate_model(pkg, config, rest_keys=None) -> tuple[Skeleton, dict]:
         ejc = el + hinge * (hw[0] + hw[1]) / 2
         half = (hw[1] - hw[0]) / 2
         half_bone = min(half - r["epicondyle_depth_mm"] / 1000, r["epicondyle_half_width_mm"] / 1000 * s77)
+        hinge, elbow = oblique_hinge(unit(ejc - gh), unit(wr - ejc), hinge)
         add(f"EL_{s}", ua, ejc + hinge * half_bone, "lateral epicondyle: hinge axis, inside the elbow section")
         add(f"EM_{s}", ua, ejc - hinge * half_bone, "medial epicondyle: hinge axis, inside the elbow section")
         add(f"EJC_{s}", ua, ejc, "elbow joint centre: middle of the arm section on the hinge axis")
@@ -295,9 +296,9 @@ def calibrate_model(pkg, config, rest_keys=None) -> tuple[Skeleton, dict]:
             "wrist_centre_offset_from_bone_mm": round(float(np.linalg.norm(cen - wr)) * 1000, 1),
             "clavicle_tail_to_AC_mm": round(float(np.linalg.norm(B[clav].tail - ac)) * 1000, 1),
             "clavicle_head_to_SC_mm": round(float(np.linalg.norm(B[clav].head - sc)) * 1000, 1),
-            "hinge_axis_rest": hinge.tolist(),
+            "hinge_axis_rest": hinge.tolist(), "elbow_rest": elbow,
         }
-    sk.meta.update({"mesh_height_m": H, "adapter": config["model"], "thorax": thorax,
+    sk.meta.update({"mesh_height_m": H, "adapter": config["model"], "sex": config["sex"], "thorax": thorax,
                     "right_side_label_note": config["side_mapping"].get("note", "")})
     hp = srf.P[srf.P[:, 2] > B["head"].head[2]]
     hc = (hp.max(0) + hp.min(0)) / 2
@@ -307,6 +308,42 @@ def calibrate_model(pkg, config, rest_keys=None) -> tuple[Skeleton, dict]:
              "stature_m": H, "landmark_rules": notes, "joint_centres": joints, "scapula_fit": fits,
              "thorax": thorax, "landmark_validation": val}
     return sk, calib
+
+
+# share of the resting carrying angle that belongs to the humerus (tilt of the hinge) and to the ulna.
+# With 6.7 + 4.9 deg a plain hinge reproduces the published fall from 11.6 deg valgus in extension to
+# about 2 deg varus in full flexion (vanroy_2005_carrying), so no extra sideways joint is needed.
+HINGE_SHARE = 6.7 / 11.6
+
+
+def oblique_hinge(u, f, h_guess):
+    """Tilt the flexion axis in the plane of the arm so that carrying is shared between humerus and ulna.
+
+    ``u``/``f``: rest directions shoulder->elbow and elbow->wrist; ``h_guess``: medial-to-lateral axis.
+    Returns the axis and the resting elbow angles (deg).
+    """
+    h0 = unit(h_guess - (h_guess @ u) * u)
+    k = (1 - HINGE_SHARE) / HINGE_SHARE
+
+    def axis(b):                                                 # b: tilt towards u, rad (negative = lateral side up)
+        return math.cos(b) * h0 + math.sin(b) * u
+
+    lo, hi = math.radians(-25), math.radians(25)
+    g = lambda b: math.asin(float(np.clip(f @ axis(b), -1, 1))) + k * b
+    for _ in range(60):
+        m = (lo + hi) / 2
+        if (g(lo) > 0) == (g(m) > 0):
+            lo = m
+        else:
+            hi = m
+    b = (lo + hi) / 2
+    h = axis(b)
+    psi = math.asin(float(np.clip(f @ h, -1, 1)))
+    d = unit(u - (u @ h) * h)
+    fp = unit(f - (f @ h) * h)
+    flex = math.degrees(math.acos(float(np.clip(d @ fp, -1, 1))))
+    return h, {"carrying_deg": round(math.degrees(psi - b), 2), "humeral_share_deg": round(-math.degrees(b), 2),
+               "ulnar_share_deg": round(math.degrees(psi), 2), "flexion_deg": round(flex, 2)}
 
 
 def _skeleton_from_package(pkg, config):

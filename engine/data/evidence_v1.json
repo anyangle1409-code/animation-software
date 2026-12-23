@@ -1,0 +1,402 @@
+{
+ "id": "hgpt_evidence_v1",
+ "format": "hgpt.evidence/1",
+ "status": "UNVERIFIED_AGAINST_FULL_TEXT",
+ "rules": [
+  "A record with role generator_prior may shape the motion. A record with role validator may only judge it. No record has both roles.",
+  "Values are quoted from abstracts or reviews. Nothing here is validated against the primary tables.",
+  "angle_type says whether a number is absolute, a change from rest, a change from another position, or a rate."
+ ],
+ "not_obtained": [
+  "primary tables of Ludewig 2009 (JBJS Am 91:378-389)",
+  "any measured kinematics of a loaded standing dumbbell press",
+  "percentage skin strain in the armpit during arm elevation",
+  "a41 investigation files"
+ ],
+ "records": [
+  {
+   "id": "braman_2009_rhythm",
+   "role": "generator_prior",
+   "title": "In vivo assessment of scapulohumeral rhythm during unconstrained overhead reaching in asymptomatic subjects",
+   "authors": "Braman JP, Engel SC, LaPrade RF, Ludewig PM",
+   "year": 2009,
+   "location": "J Shoulder Elbow Surg 18(6):960-967; PMC2841046",
+   "method": "transcortical bone pins, electromagnetic tracking",
+   "population": "asymptomatic adults (count not in the excerpt)",
+   "movement": "unconstrained overhead reach, raising and lowering",
+   "plane": "self-selected",
+   "loading": "none",
+   "reference_posture": "arm at the side",
+   "convention": "ISB",
+   "angle_type": "rate of change (ratio), independent of zero position",
+   "values": {
+    "GH_per_ST_raising": 2.3,
+    "GH_per_ST_lowering": 2.7,
+    "ST_upward_per_GH_deg_raising": 0.43,
+    "ST_upward_per_GH_deg_lowering": 0.37
+   },
+   "variability": "not in the excerpt",
+   "applicability": "overhead reach, unloaded; the closest free movement to an overhead press found",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "ludewig_reynolds_2009_clavicle",
+   "role": "generator_prior",
+   "title": "The association of scapular kinematics and glenohumeral joint pathologies",
+   "authors": "Ludewig PM, Reynolds JF",
+   "year": 2009,
+   "location": "J Orthop Sports Phys Ther 39(2):90-104; PMC2730194",
+   "method": "review of bone-pin and surface studies",
+   "population": "healthy adults (review)",
+   "movement": "humerothoracic elevation",
+   "plane": "several",
+   "loading": "none",
+   "reference_posture": "arm at the side",
+   "convention": "ISB",
+   "angle_type": "change from rest to full elevation",
+   "values": {
+    "SC_posterior_rotation": 30,
+    "SC_retraction": 15,
+    "SC_elevation_below": 10
+   },
+   "variability": "stated as typical values",
+   "applicability": "clavicle motion pattern",
+   "confidence": "medium (second-hand quotation)",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "mcclure_2001_scapula",
+   "role": "validator",
+   "title": "Direct 3-dimensional measurement of scapular kinematics during dynamic movements in vivo",
+   "authors": "McClure PW, Michener LA, Sennett BJ, Karduna AR",
+   "year": 2001,
+   "location": "J Shoulder Elbow Surg 10(3):269-277",
+   "method": "two 1.6 mm bone pins in the scapular spine, electromagnetic tracking",
+   "population": "8 healthy volunteers (5 men, 3 women)",
+   "movement": "active scapular-plane elevation to maximum",
+   "plane": "scapular plane",
+   "loading": "none",
+   "reference_posture": "arm at the side",
+   "convention": "Euler sequence external rotation, upward rotation, posterior tilt",
+   "angle_type": "change from rest to maximum elevation",
+   "values": {
+    "ST_upward_rotation": [
+     50,
+     4.8
+    ],
+    "ST_posterior_tilt": [
+     30,
+     13.0
+    ],
+    "ST_external_rotation": [
+     24,
+     12.8
+    ],
+    "GH_per_ST": 1.7
+   },
+   "variability": "standard deviations as given",
+   "applicability": "scapular plane is close to the press; unloaded, taken to maximum elevation",
+   "confidence": "medium-high (numbers from the abstract)",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "sahara_2007_clavicle_ac",
+   "role": "validator",
+   "title": "Three-dimensional clavicular and acromioclavicular rotations during arm abduction using vertically open MRI",
+   "authors": "Sahara W, Sugamoto K, Murai M, Yoshikawa H",
+   "year": 2007,
+   "location": "J Orthop Res 25(9):1243-1249; doi 10.1002/jor.20407",
+   "method": "vertically open MRI, 3D bone models",
+   "population": "healthy volunteers (count not in the excerpt)",
+   "movement": "arm abduction to maximum, static positions",
+   "plane": "coronal (abduction)",
+   "loading": "none",
+   "reference_posture": "arm at the side",
+   "convention": "Euler, clavicle to thorax and scapula to clavicle",
+   "angle_type": "change from rest to maximum abduction",
+   "values": {
+    "SC_retraction": 30.6,
+    "SC_elevation": 7.3,
+    "SC_posterior_rotation": 33.2,
+    "AC_protraction": 15.6,
+    "AC_upward_rotation": 21.5,
+    "AC_posterior_tilt": 22.2
+   },
+   "variability": "not in the excerpt; a provisional +/-15 deg band is used",
+   "applicability": "abduction plane lies behind the press plane, so more retraction is expected there than in a press",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "inclinometer_rhythm_2012",
+   "role": "validator",
+   "title": "Scapulohumeral rhythm measured with two digital inclinometers",
+   "authors": "not recorded in the excerpt",
+   "year": 2012,
+   "location": "PMC3377910",
+   "method": "surface digital inclinometers",
+   "population": "13 healthy subjects",
+   "movement": "shoulder elevation",
+   "plane": "abduction / scapular",
+   "loading": "none",
+   "reference_posture": "arm at the side",
+   "convention": "projected angles",
+   "angle_type": "ratio over the whole range",
+   "values": {
+    "GH_per_ST": 2.34
+   },
+   "variability": "review range quoted elsewhere 1.7 to 2.4",
+   "applicability": "overall rhythm only",
+   "confidence": "low-medium",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "ichihashi_2014_press",
+   "role": "validator_direction_only",
+   "title": "Kinematic characteristics of the scapula and clavicle during military press exercise and shoulder flexion",
+   "authors": "Ichihashi N, Ibuki S, Otsuka N, Takashima S, Matsumura A",
+   "year": 2014,
+   "location": "J Shoulder Elbow Surg 23(5):649-657",
+   "method": "electromagnetic motion capture",
+   "population": "healthy men",
+   "movement": "military press versus shoulder flexion, 30-120 deg in 10 deg steps",
+   "plane": "sagittal comparison",
+   "loading": "2 kg",
+   "reference_posture": "movement start",
+   "convention": "ISB",
+   "angle_type": "difference between two exercises",
+   "values": {
+    "press_vs_flexion": {
+     "ST_internal_rotation": "less",
+     "ST_upward_rotation": "more",
+     "ST_posterior_tilt": "more",
+     "SC_retraction": "more",
+     "SC_elevation": "more"
+    }
+   },
+   "variability": "no numbers in the excerpt",
+   "applicability": "the only record found of the press itself: directions, no magnitudes",
+   "confidence": "medium (direction)",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "mckean_2015_overhead_press",
+   "role": "context",
+   "title": "Overhead shoulder press - In-front of the head or behind the head?",
+   "authors": "McKean MR, Burkett BJ",
+   "year": 2015,
+   "location": "J Sport Health Sci 4(3):250-257; doi 10.1016/j.jshs.2013.11.007",
+   "method": "3D motion capture",
+   "population": "33 participants",
+   "movement": "seated barbell overhead press",
+   "plane": "front and behind",
+   "loading": "barbell",
+   "reference_posture": "seated",
+   "convention": "segment angles",
+   "angle_type": "range",
+   "values": {
+    "thoracic_extension_range": [
+     12,
+     15
+    ]
+   },
+   "variability": "reported per group in the paper",
+   "applicability": "shows that the trunk extends in real presses; this engine still holds the trunk still",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "vanroy_2005_carrying",
+   "role": "validator",
+   "title": "Arthro-kinematics of the elbow: study of the carrying angle",
+   "authors": "Van Roy P, Baeyens JP, Fauvart D, Lanssiers R, Clarijs JP",
+   "year": 2005,
+   "location": "Ergonomics 48(11-14):1645-1656; doi 10.1080/00140130500101361",
+   "method": "3D electrogoniometry",
+   "population": "men and women",
+   "movement": "elbow flexion",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "full extension",
+   "convention": "varus/valgus of the forearm on the arm",
+   "angle_type": "absolute, as a function of flexion",
+   "values": {
+    "carrying_extension": {
+     "male": 11.6,
+     "female": 16.7
+    },
+    "carrying_full_flexion": {
+     "male": -1.8,
+     "female": -1.6
+    }
+   },
+   "variability": "male/female difference significant only from 0 to 30 deg flexion",
+   "applicability": "elbow carrying-angle curve used to check that the elbow does not bend sideways",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "paraskevas_2004_carrying",
+   "role": "validator",
+   "title": "Study of the carrying angle of the human elbow joint in full extension",
+   "authors": "Paraskevas G, Papadopoulos A, Papaziogas B, Spanidou S, Argiriadou H, Gigis J",
+   "year": 2004,
+   "location": "Surg Radiol Anat 26:19-23; doi 10.1007/s00276-003-0185-z",
+   "method": "goniometer",
+   "population": "600 students",
+   "movement": "static extension",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "full extension",
+   "convention": "clinical carrying angle",
+   "angle_type": "absolute",
+   "values": {
+    "carrying_extension": {
+     "male": [
+      10.97,
+      4.27
+     ],
+     "female": [
+      15.07,
+      4.95
+     ]
+    }
+   },
+   "variability": "the standard deviations are recalled, not confirmed by the excerpt",
+   "applicability": "rest anatomy of the elbow",
+   "confidence": "medium for the means, low for the deviations",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "cage_dimensions",
+   "role": "calibration",
+   "title": "Rib cage dimensions from CT",
+   "authors": "Robinson et al.",
+   "year": 2024,
+   "location": "Front Bioeng Biotechnol; doi 10.3389/fbioe.2024.1432911; PMC11445027, table 3",
+   "method": "CT",
+   "population": "1,719 adults aged 25-45",
+   "movement": "supine, static",
+   "plane": "-",
+   "loading": "-",
+   "reference_posture": "supine",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "male_mm": {
+     "height": 365.9,
+     "width": 302.8,
+     "depth": 195.3
+    },
+    "female_mm": {
+     "height": 334.3,
+     "width": 275.4,
+     "depth": 177.7
+    }
+   },
+   "variability": "in the paper's table",
+   "applicability": "size of the rib-cage model; its shape profile is generic",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "scapula_size",
+   "role": "calibration",
+   "title": "Osseous anatomy of the scapula",
+   "authors": "von Schroeder HP, Kuiper SD, Botte MJ",
+   "year": 2001,
+   "location": "Clin Orthop Relat Res 383:131-139; PMID 11210947",
+   "method": "cadaver measurement",
+   "population": "cadaver scapulae",
+   "movement": "-",
+   "plane": "-",
+   "loading": "-",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "length_mm": [
+     155,
+     16
+    ],
+    "spine_length_mm": [
+     134,
+     12
+    ],
+    "glenoid_mm": [
+     29,
+     36
+    ]
+   },
+   "variability": "standard deviations as given",
+   "applicability": "size of the scapula template",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "scapula_rest_posture",
+   "role": "calibration",
+   "title": "Resting scapular orientation (several studies)",
+   "authors": "various",
+   "year": 2009,
+   "location": "quoted in reviews including PMC2730194",
+   "method": "bone pins, electromagnetic sensors",
+   "population": "healthy adults",
+   "movement": "standing at rest",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "arm at the side",
+   "convention": "ISB",
+   "angle_type": "absolute",
+   "values": {
+    "upward_rotation_range": [
+     2,
+     18
+    ],
+    "internal_rotation_range": [
+     26.5,
+     41.1
+    ],
+    "anterior_tilt_range": [
+     2,
+     13.5
+    ]
+   },
+   "variability": "ranges across studies",
+   "applicability": "prior for the resting shoulder blade",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "humeral_elevation_max",
+   "role": "context",
+   "title": "Maximum humerothoracic elevation in a reference group",
+   "authors": "not recorded in the excerpt",
+   "year": "not recorded in the excerpt",
+   "location": "search excerpt",
+   "method": "goniometry",
+   "population": "healthy reference group",
+   "movement": "active elevation",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "absolute",
+   "values": {
+    "max_elevation": [
+     174,
+     7.7
+    ],
+    "range": [
+     154,
+     191
+    ]
+   },
+   "variability": "as given",
+   "applicability": "upper bound for the top position",
+   "confidence": "low",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  }
+ ]
+}

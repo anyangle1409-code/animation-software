@@ -1,23 +1,21 @@
 """Matched review pictures: the same cameras, light, frames and scale for every version.
 
-    python3 tools/render_review.py OUT.png CASE.json [CASE2.json ...] --frames 0,20,45 --views front,front34R,side,back34R,back [--region body]
+    python3 tools/render_review.py OUT.png CASE.json [CASE2.json ...] --frames standing,0,20,45 --views front,front34R,side,back34R,back [--region body]
         [--heat stretch|squeeze|move] [--size W,H] [--no-equipment]
 
 One row per case and frame, one column per view. Regions: body, shoulderR, shoulderL, armpitR, armpitL, back, elbowR, elbowL, handR, handL.
 """
 from __future__ import annotations
 
-import json
-import multiprocessing as mp
 import sys
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine import meshops as mo, raster as ra            # noqa: E402
-from hgpt_engine.case import COLOUR, Case                       # noqa: E402
+from hgpt_engine.case import Case                               # noqa: E402
+from hgpt_engine.parallel import Workers                        # noqa: E402
 
 # azimuth, elevation; anatomical right is the viewer's left from the front
 VIEWS = {"front": (0, 3), "front34R": (-40, 5), "front34L": (40, 5), "sideR": (-90, 3), "sideL": (90, 3), "back34R": (-140, 5), "back34L": (140, 5),
@@ -41,7 +39,8 @@ def label(img, text, size=17):
 def heat_colours(case, t, kind):
     """Per-vertex colours: blue = squeezed or pushed together, white = as at rest, red = stretched too far."""
     st, b = case.stage, case.stage.body
-    X, R = st.positions(t), st.rest()
+    R = st.rest()
+    X = R if t is None else st.positions(t)
     if kind == "move":
         return mo.ramp(np.linalg.norm(X - R, axis=1), 0, 0.05)
     s, ok = mo.edge_stretch(R, X, b.edges)
@@ -58,7 +57,8 @@ def heat_colours(case, t, kind):
 def region_target(case, region, t, height):
     if region == "body":
         return None
-    sk, P = case.stage.sk, case.stage.pose(t)
+    sk = case.stage.sk
+    P = sk.rest_pose() if t is None else case.stage.pose(t)
     s = region[-1] if region[-1] in "RL" else "R"
     j = lambda b: P[sk.side_bone(b, s)][:3, 3]
     sx = -1 if s == "R" else 1
@@ -88,7 +88,7 @@ def tile(a):
         c, h = region_target(case, region, t, cam[2])
         cm = ra.Camera(tuple(c), h / (2 * np.tan(np.radians(6))), az, el, 12)
     col = heat_colours(case, t, heat) if heat else None
-    return label(ra.render(case.objects(t, col, equipment), cm, size, 2), f"{case.version or case.label}  frame {t:g}  {NAMES[view]}")
+    return label(ra.render(case.objects(t, col, equipment), cm, size, 2), f"{case.version or case.label}  {'standing' if t is None else f'frame {t:g}'}  {NAMES[view]}")
 
 
 def framing(cases):
@@ -107,15 +107,15 @@ def main(a):
     opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--") and not a[i + 1].startswith("--")}
     stop = next((i for i, x in enumerate(a) if x.startswith("--")), len(a))
     out, cases = a[0], [Case.load(p) for p in a[1:stop]]
-    frames = [float(x) for x in opt.get("frames", "0,20,45").split(",")]
+    frames = [None if x == "standing" else float(x) for x in opt.get("frames", "0,20,45").split(",")]
     views = opt.get("views", "front,front34R,sideR,back34R,back").split(",")
     region = opt.get("region", "body")
     size = tuple(int(x) for x in opt.get("size", "420,620" if region == "body" else "430,430").split(","))
     cam = framing(cases)
     _C.update(enumerate(cases))
     jobs = [(k, t, v, region, opt.get("heat"), size, "--no-equipment" not in a, cam) for t in frames for k in range(len(cases)) for v in views]
-    with ProcessPoolExecutor(4, mp_context=mp.get_context("fork")) as ex:
-        im = list(ex.map(tile, jobs, chunksize=1))
+    with Workers(4) as ex:
+        im = list(ex.map(tile, jobs))
     n = len(views)
     ra.write_png(out, ra.vstack([ra.hstack(im[i:i + n]) for i in range(0, len(im), n)]))
     print("saved", out)

@@ -59,11 +59,12 @@ class Case:
         return P @ R.T + c, T
 
     def objects(self, t, colours=None, equipment=True):
-        """Everything visible at frame t for the picture renderer. ``colours``: per-vertex colours of the body."""
+        """Everything visible at frame t (None: the standing model, empty hands) for the picture renderer. ``colours``: per-vertex colours of the body."""
         st, b = self.stage, self.stage.body
-        out = [{"P": st.positions(t), "tris": b.tris[st.visible_tris()], "colour": COLOUR["body"] if colours is None else colours, "name": b.name}]
-        out += [{"P": st.positions(t, m), "tris": m.tris, "colour": COLOUR[m.role], "name": m.name} for m in self.others]
-        if equipment:
+        at = (lambda m: st.rest(m)) if t is None else (lambda m: st.positions(t, m))
+        out = [{"P": at(b), "tris": b.tris[st.visible_tris()], "colour": COLOUR["body"] if colours is None else colours, "name": b.name}]
+        out += [{"P": at(m), "tris": m.tris, "colour": COLOUR[m.role], "name": m.name} for m in self.others]
+        if equipment and t is not None:
             for s in self.solids:
                 P, T = self.dumbbell(s, t)
                 out.append({"P": P, "tris": T, "colour": COLOUR["equipment"], "flat": True, "name": f"dumbbell_{s}"})

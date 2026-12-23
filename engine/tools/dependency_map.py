@@ -1,0 +1,104 @@
+"""Which part of the engine needs what: reads the source code and writes the table in docs/PORTABILITY.md.
+
+    python3 tools/dependency_map.py            rewrites the table between the markers
+    python3 tools/dependency_map.py --check    fails if the table is out of date (used by tests/test_portability.py)
+
+Modules are read with ``ast``, never executed. "At import" is what a computer needs to load the part at all; "when used" is imported inside a
+function, so everything else in the part works without it.
+"""
+from __future__ import annotations
+
+import ast
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUTSIDE = ("numpy", "scipy", "bpy", "bmesh", "mathutils", "PIL")
+REPLACEABLE = {"meshops"}                                          # uses scipy's faster search when it is there and its own exact one when not
+
+# stage -> (what it does, modules of hgpt_engine, tools)
+STAGES = {
+    "Exercise generation": ("exercise file to joint targets, timing, equipment path", ["press", "exercise", "equipment", "a41"], ["generate_motion", "import_a41"]),
+    "Anatomical solving": ("skeleton, landmarks, rib cage, shoulder girdle, arm", ["skeleton", "rotations", "isb", "adapt", "adapter", "thorax", "girdle", "arm", "biomech", "contact", "ik", "muscle_layer", "ownership"], ["build_adapter"]),
+    "Deformation solving": ("flesh, skin, fabric, hand flesh; authoring only", ["lattice", "tissue", "skin_layer", "hand_tissue", "grip", "garment", "repair", "layers", "runtime"], ["solve_tissue", "fit_garments", "build_runtime", "repair_model"]),
+    "Deformation evaluation": ("posing the model's own rig, measuring surfaces, finding causes", ["deform", "stage", "case", "meshops", "regions", "diagnosis", "axilla", "correctives", "smoothing", "solids"], ["diagnose_layers", "audit_correctives", "attribute_girdle"]),
+    "Verification": ("checks, coverage, independent references", ["coverage", "checks", "parallel", "skeleton_checks", "reference", "mesh_checks", "cloth_checks", "equipment_checks", "export_checks"], ["verify", "check_export", "run_tests"]),
+    "Export": ("glTF file, inspection file, viewer page", ["gltf", "export", "inspection"], ["export_glb", "export_inspection", "build_viewer"]),
+    "Runtime playback": ("what a phone or the app has to do", ["player"], []),
+    "Pictures for reviews": ("software renderer and sheets", ["raster"], ["render_review", "heat_sheet", "compare_shading"]),
+    "Blender only": ("reading .blend files, the independent Blender witness, studies of Blender modifiers", [], ["extract_model_blender", "extract_profile_blender", "extract_assets_blender", "blender_reference", "bake_blender", "bake_motion_blender", "study_smoothing"]),
+    "Kept from v0.2": ("unchanged, so that v0.2 can be run again", ["muscles", "verify"], ["run_exercise"]),
+}
+
+
+def imports(path):
+    """({outside packages at import}, {outside packages when used}, {own modules})."""
+    tree, top, late, own = ast.parse(path.read_text()), set(), set(), set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            names = [a.name for a in n.names]
+        elif isinstance(n, ast.ImportFrom):
+            if n.level or (n.module or "").split(".")[0] == "hgpt_engine":
+                base = (n.module or "").split(".")[-1]
+                own |= {a.name for a in n.names} if base in ("", "hgpt_engine") else {base}
+                continue
+            names = [n.module or ""]
+        else:
+            continue
+        (top if n in tree.body else late).update(x.split(".")[0] for x in names if x.split(".")[0] in OUTSIDE)
+    if path.stem in REPLACEABLE:
+        late.discard("scipy")
+    return top, late - top, own
+
+
+def modules():
+    return {p.stem: p for p in sorted((ROOT / "hgpt_engine").glob("*.py")) if p.stem != "__init__"}
+
+
+def tools():
+    return {p.stem: p for p in sorted((ROOT / "tools").glob("*.py")) if p.stem != "__init__"}
+
+
+def needs(names, found, done=None):
+    """Outside packages of the given modules and of everything they load: (at import, when used)."""
+    done = set() if done is None else done
+    top, late = set(), set()
+    for n in names:
+        if n in done or n not in found:
+            continue
+        done.add(n)
+        a, b, own = found[n]
+        c, d = needs([q for q in own if q in found], found, done)
+        top |= a | c
+        late |= b | d
+    return top, late - top
+
+
+def table():
+    M, T = {n: imports(p) for n, p in modules().items()}, {n: imports(p) for n, p in tools().items()}
+    rows = ["| Part | What it does | Needs at import | Needs when used | Modules | Tools |", "|---|---|---|---|---|---|"]
+    show = lambda s: ", ".join(sorted(s - {"bmesh", "mathutils"})) or "–"
+    for stage, (what, mods, tls) in STAGES.items():
+        a, b = needs(mods, M)
+        for t in tls:
+            x, y, own = T[t]
+            c, d = needs([q for q in own if q in M], M)
+            a, b = a | x | c, b | y | d
+        rows.append(f"| {stage} | {what} | {show(a)} | {show(b - a)} | {', '.join(mods) or '–'} | {', '.join(tls) or '–'} |")
+    return "\n".join(rows)
+
+
+def main(a):
+    doc = ROOT / "docs" / "PORTABILITY.md"
+    text, (start, end) = doc.read_text(), ("<!-- table: tools/dependency_map.py -->", "<!-- end of table -->")
+    i, j = text.index(start) + len(start), text.index(end)
+    new = text[:i] + "\n" + table() + "\n" + text[j:]
+    if "--check" in a:
+        return 0 if new == text else 1
+    doc.write_text(new)
+    print(table())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

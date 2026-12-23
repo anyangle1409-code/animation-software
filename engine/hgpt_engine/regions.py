@@ -9,7 +9,6 @@ from __future__ import annotations
 import numpy as np
 
 from .muscle_layer import MuscleLayer, _resample
-from .rotations import unit
 
 NAMES = {
     "chest": "chest (pectoralis)", "front_shoulder": "front of the shoulder (front deltoid)",

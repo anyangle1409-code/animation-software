@@ -82,7 +82,7 @@ def test_the_untouched_file_passes_everywhere(good):
     lv, cl = levels(case, d / "good.glb")
     assert set(lv.values()) == {"ok"}, lv
     s = cl.summary()
-    assert s["coverage"] == "COMPLETE" and s["checks"] == 2 * 3 + 5
+    assert s["coverage"] == "COMPLETE" and s["checks"] == 2 * 4 + 5
     worst = {r["id"]: r["value"] for r in cl.rows}
     assert worst["export.positions"] < 0.01 and worst["export.equipment"] < 0.01
     assert rec["status"] == "DRAFT" and any(q["shape_curves"] for q in rec["meshes"])
@@ -167,8 +167,45 @@ def test_a_wrong_rule_between_the_frames_is_found_by_the_half_frames_only(good):
     def change(j, get, put):
         for s in j["animations"][0]["samplers"]:
             s["interpolation"] = "STEP"
-    with pytest.raises(ValueError):                            # the engine writes straight lines between frames, nothing else
-        GlbPlayer(edit(d / "good.glb", d / "step.glb", change))
+    lv, _ = levels(case, edit(d / "good.glb", d / "step.glb", change))
+    assert lv[("export.positions", "skin")] == "fail", "a file whose curves jump instead of running straight is found as well"
+
+
+def test_shape_strengths_that_some_programs_cut_off_are_found(good):
+    case, d, _ = good
+    p = GlbPlayer(d / "good.glb")
+    W = np.concatenate([v for _, path, _, v, _ in p.curves if path == "weights"])
+    assert W.min() >= 0 and W.max() <= 1
+
+    def change(j, get, put):                                   # the same movement written with strengths up to 2
+        for c in j["animations"][0]["channels"]:
+            if c["target"]["path"] == "weights":
+                i = j["animations"][0]["samplers"][c["sampler"]]["output"]
+                put(i, get(i) * 2)
+        for q in [q for m in j["meshes"] for p in m["primitives"] for q in p.get("targets", [])]:
+            for i in q.values():                               # shapes are stored sparsely: only the vertices that move
+                a, k = j["accessors"][i], i
+                if "sparse" in a:
+                    k = len(j["accessors"])
+                    j["accessors"].append({"bufferView": a["sparse"]["values"]["bufferView"], "byteOffset": a["sparse"]["values"].get("byteOffset", 0), "componentType": 5126, "count": a["sparse"]["count"], "type": "VEC3"})
+                if "sparse" in a or "bufferView" in a:         # neither: a shape that only turns the light
+                    put(k, get(k) / 2)
+    lv, _ = levels(case, edit(d / "good.glb", d / "range.glb", change))
+    bad_only(lv, "export.shape_range")
+
+
+def test_an_exercise_split_over_several_clips_is_played_as_one(good):
+    case, d, _ = good
+
+    def change(j, get, put):                                   # one clip per moving object, as Blender's exporter writes them
+        a = j["animations"][0]
+        by = {}
+        for c in a["channels"]:
+            by.setdefault(c["target"]["path"] == "weights", []).append(c)
+        j["animations"] = [{"name": str(k), "channels": c, "samplers": a["samplers"]} for k, c in by.items()]
+        assert len(j["animations"]) == 2
+    lv, _ = levels(case, edit(d / "good.glb", d / "split.glb", change))
+    assert all(v == "ok" for v in lv.values())
 
 
 def test_missing_triangles_and_a_slower_exercise_are_found(good):

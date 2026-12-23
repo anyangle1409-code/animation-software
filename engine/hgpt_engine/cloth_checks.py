@@ -6,9 +6,7 @@ What already crosses in the model's own standing pose is counted separately, nev
 from __future__ import annotations
 
 import hashlib
-import multiprocessing as mp
 import os
-from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
@@ -16,6 +14,7 @@ from . import meshops as mo
 from .checks import CheckList
 from .coverage import FULL, Coverage, frame_list
 from .mesh_checks import SQUEEZE, STRETCH
+from .parallel import Workers
 
 _J = {}
 
@@ -75,8 +74,8 @@ def check_clothes(stage, mode=FULL, step=4, subframes=1, version="", workers=Non
     _J.update(poses=poses, cloth=cloth, visible=vis, hidden=hid, tris=np.asarray(body.tris))
     w = workers if workers is not None else min(4, os.cpu_count() or 1)
     if w > 1 and len(poses) > 3:
-        with ProcessPoolExecutor(w, mp_context=mp.get_context("fork")) as ex:
-            res = list(ex.map(_measure, range(len(poses)), chunksize=1))
+        with Workers(w) as ex:
+            res = list(ex.map(_measure, range(len(poses))))
     else:
         res = [_measure(k) for k in range(len(poses))]
     _J.clear()

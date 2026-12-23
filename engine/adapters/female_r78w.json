@@ -136,7 +136,78 @@
     "intended_for": "one hand-tuned press in Blender",
     "driver": "modifiers and keyed node inputs",
     "engine_policy": "off: cannot run in the viewer and is tuned to another motion; measured in the smoothing study"
+   },
+   "shoulder_shape": {
+    "side_split": true,
+    "intended_for": "the source file's own press",
+    "driver": "height of the elbow relative to the shoulder (one number)",
+    "engine_policy": "model",
+    "keys": [
+     "ARMS_OUT",
+     "SHOULDER_BULGE_FIX_R29",
+     "CREST_R44",
+     "BUMP_R46",
+     "LIFT_R49"
+    ],
+    "depends_on": [
+     "direction",
+     "twist",
+     "blade",
+     "collarbone"
+    ]
+   },
+   "armpit": {
+    "side_split": true,
+    "intended_for": "the source file's own press",
+    "driver": "height of the elbow relative to the shoulder (one number)",
+    "engine_policy": "model",
+    "keys": [
+     "PIT_HOLLOW"
+    ],
+    "depends_on": [
+     "direction",
+     "twist",
+     "blade",
+     "collarbone"
+    ]
+   },
+   "upper_arm": {
+    "side_split": true,
+    "intended_for": "the source file's own press",
+    "driver": "height of the elbow relative to the shoulder (one number)",
+    "engine_policy": "model",
+    "keys": [
+     "ARM_SLIM_UP",
+     "BICEPS_R51"
+    ],
+    "depends_on": [
+     "direction",
+     "twist",
+     "blade",
+     "collarbone"
+    ]
+   },
+   "elbow": {
+    "side_split": true,
+    "intended_for": "the source file's own press",
+    "driver": "distance from shoulder to wrist (one number)",
+    "engine_policy": "model",
+    "keys": [
+     "ELBOW_POINT",
+     "HGPT_R68_ElbowFlex"
+    ],
+    "depends_on": [
+     "elbow",
+     "forearm"
+    ]
    }
+  },
+  "authored_poses": {
+   "meaning": "no build recipe is available; the poses of the source file's own press in which a shape has at least 80 % of its largest value count as the poses it was made in",
+   "source": [
+    "action of the source file"
+   ],
+   "side_rule": "key suffix _L/_R is the bone suffix _l/_r"
   }
  },
  "landmark_rules": {

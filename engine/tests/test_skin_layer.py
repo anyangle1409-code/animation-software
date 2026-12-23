@@ -1,0 +1,251 @@
+"""The skin that slides over the solved flesh: exact at rest, evens out stretch, parts crossing skin, never makes things worse."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+pytest.importorskip("scipy")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import synthetic  # noqa: E402
+from hgpt_engine import meshops as mo  # noqa: E402
+from hgpt_engine.rotations import axis_angle  # noqa: E402
+from hgpt_engine.skin_layer import SkinLayer  # noqa: E402
+
+I3 = np.eye(3)
+
+
+def tube_layer(options=None, rings=61, seg=28):
+    P, T = synthetic.tube(rings=rings, seg=seg, radius=0.045, length=0.36)
+    P = P * [1 + 0, 1, 1]
+    P[:, :2] *= (1 + 0.04 * np.sin(P[:, 2] * 90))[:, None]                    # some relief to keep
+    return P, T, SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), options)
+
+
+def strip_stretch(P, factor=3.0, lo=0.16, hi=0.20):
+    """Flesh that gets ``factor`` times longer in one short strip only, as bone skinning does it. Returns positions and gradients."""
+    z = P[:, 2]
+    X = P.copy()
+    X[:, 2] = z + (factor - 1) * np.clip(z - lo, 0, hi - lo)
+    F = np.broadcast_to(I3, (len(P), 3, 3)).copy()
+    F[(z > lo) & (z < hi), 2, 2] = factor
+    return X, F
+
+
+def ratios(L, y):
+    return np.linalg.norm(y[L.edges[:, 0]] - y[L.edges[:, 1]], axis=1) / L.edge_rest
+
+
+def test_rest_is_exact():
+    P, T, L = tube_layer()
+    y, rec = L.relax(P.copy(), np.broadcast_to(I3, (len(P), 3, 3)))
+    assert np.array_equal(y, P) and rec["crossings"] == 0
+
+
+def test_turned_flesh_gives_the_same_skin_turned():
+    P, T, L = tube_layer()
+    R, t = axis_angle([1, 2, 3], 75), np.array([0.2, -0.1, 0.4])
+    y, rec = L.relax(P @ R.T + t, np.broadcast_to(R, (len(P), 3, 3)))
+    assert np.abs(y - (P @ R.T + t)).max() < 5e-5, "relief and size stay as they are"
+
+
+def test_skin_slides_so_that_stretch_spreads_out():
+    P, T, L = tube_layer()
+    X, F = strip_stretch(P)
+    y, rec = L.relax(X, F)
+    glued, slid = ratios(L, X), ratios(L, y)
+    assert glued.max() > 2.9 and slid.max() < 0.75 * glued.max()
+    assert rec["crossings"] == 0 and rec["off_flesh_mm"] < 3.0, "it slides on the flesh, it does not leave it"
+
+
+def test_far_out_edges_pull_harder():
+    """Between two held ends the skin is 1.8 times too short: it cannot be cured, but it is shared out more evenly."""
+    P, T, _ = tube_layer()
+    X, F = strip_stretch(P, 6.0)
+    w = ((P[:, 2] > 0.05) & (P[:, 2] < 0.31)).astype(float)
+    r = {}
+    for g in (0.0, 40.0):
+        L = SkinLayer(P, T, np.arange(len(P)), w, {"limit_gain": g})
+        y, rec = L.relax(X, F)
+        assert rec["crossings"] == 0 and not rec["limit_pull_undone"]
+        r[g] = ratios(L, y)
+    assert r[40.0].max() < r[0.0].max() - 0.02 < 1.85
+    assert r[40.0].min() >= r[0.0].min() - 1e-6
+
+
+def test_harder_pull_is_undone_when_it_brings_crossings(monkeypatch):
+    """The pull is an improvement only as long as the skin stays clean; otherwise the last clean skin is returned."""
+    P, T, L = tube_layer()
+    X, F = strip_stretch(P, 4.0)
+    plain = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"limit_gain": 0.0}).relax(X, F)[0]
+    calls = []
+
+    def crossings(y):
+        calls.append(1)
+        return np.zeros((0, 2), int) if len(calls) == 1 else np.array([[40, 900]])
+    monkeypatch.setattr(L, "crossings", crossings)
+    y, rec = L.relax(X, F)
+    assert rec["limit_pull_undone"] and rec["crossings"] == 0
+    assert np.abs(y - plain).max() < 1e-9
+    assert len(calls) > 2, "it did try to part them first"
+
+
+def bend(L, y):
+    """Largest angle (degrees) between neighbouring triangles."""
+    return np.abs(L.faces.signed_dihedral(y, L.T))
+
+
+def test_a_pinched_triangle_is_rounded_off_and_nothing_else_moves():
+    """The flesh has one point pushed in: solved plainly the skin follows it into a sharp dent; with the rule it keeps a radius."""
+    P, T, _ = tube_layer()
+    i = 30 * 28 + 7                                                            # a point half way along the tube
+    X = P.copy()
+    X[i] -= 0.016 * mo.vertex_normals(P, T)[i]
+    F = np.broadcast_to(I3, (len(P), 3, 3))
+    got = {}
+    for rounds in (0, 12):
+        L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"fold_rounds": rounds, "bend_mm": 1.5, "membrane_mm": 1.0})
+        got[rounds], rec = L.relax(X, F)
+        assert rec["crossings"] == 0
+    dent, soft = (bend(L, got[k])[L.flat].max() for k in (0, 12))              # the rims of the tube's flat ends are sharp at rest
+    assert dent > 55 > 50 >= soft, (dent, soft)
+    far = np.linalg.norm(P - P[i], axis=1) > 0.06
+    assert np.linalg.norm(got[12] - got[0], axis=1)[far].max() < 2e-4, "only the spot itself is smoothed"
+
+
+def test_an_edge_that_is_sharp_in_the_standing_model_is_not_called_pinched():
+    P, T = synthetic.tube(rings=61, seg=28, radius=0.045, length=0.36)
+    ring = np.isclose(P[:, 2], P[30 * 28, 2])
+    P[ring, :2] *= 1.12                                                        # a sharp rim that belongs to the model
+    L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)))
+    side = (P[L.faces.edge][:, :, 2] > 0.05).all(1) & (P[L.faces.edge][:, :, 2] < 0.31).all(1)
+    assert bend(L, P)[side].max() > 50 and not len(L.pinched(P))
+    R = axis_angle([1, 0, 0], 40)
+    y, rec = L.relax(P @ R.T, np.broadcast_to(R, (len(P), 3, 3)))
+    assert np.abs(y - P @ R.T).max() < 5e-5 and rec["pinched_vertices"] == 0
+
+
+def test_a_very_short_edge_is_held_as_well_as_the_others():
+    """An edge of half a millimetre is stretched many times by a shift nobody sees, so it has to pull harder."""
+    P, T, _ = tube_layer()
+    i = 30 * 28 + 7
+    j = i + 28                                                                 # its neighbour along the tube comes very close
+    P[j] = P[i] + 0.08 * (P[j] - P[i])
+    X, F = strip_stretch(P, 4.0)
+    short = {}
+    for k in (1.0, 25.0):
+        L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"limit_short": k})
+        y, rec = L.relax(X, F)
+        e = np.where((np.sort(L.edges, 1) == sorted((i, j))).all(1))[0][0]
+        assert L.edge_rest[e] < 0.0008 and rec["crossings"] == 0
+        short[k] = ratios(L, y)[e], np.delete(ratios(L, y), e).max()
+    assert short[1.0][0] > 2.2 and short[25.0][0] < 1.9, short
+    assert short[25.0][1] < short[1.0][1] + 0.05, "the others do not pay for it"
+
+
+def crossed_walls():
+    r = synthetic.two_walls()
+    return r.base, r.tris, r.base + r.shapes[0]
+
+
+def test_crossed_skin_is_parted_with_little_movement():
+    P, T, X = crossed_walls()
+    assert len(mo.intersecting_triangles(P, T)[0]) == 0 and len(mo.intersecting_triangles(X, T)[0]) > 0
+    y, left = SkinLayer.part(X, T, np.arange(len(P)))
+    assert left == 0 and len(mo.intersecting_triangles(y, T)[0]) == 0
+    d = np.linalg.norm(y - X, axis=1)
+    push = np.linalg.norm(X - P, axis=1)
+    assert d.max() < 1.6 * push.max()
+    far = P[:, 1] < -0.027
+    assert d[far].max() < 2e-4, "nothing happens away from the contact"
+
+
+def test_skin_that_crosses_in_the_source_is_left_alone_and_reported():
+    P, T, X = crossed_walls()
+    L = SkinLayer(X, T, np.arange(len(P)), np.ones(len(P)))                    # the standing model itself has the defect
+    assert L.defect.any()
+    R = axis_angle([0, 0, 1], 30)
+    y, rec = L.relax(X @ R.T, np.broadcast_to(R, (len(P), 3, 3)))
+    assert rec["crossings"] == 0 and rec["crossings_at_source_defect"] > 0
+    assert np.abs(y - X @ R.T).max() < 5e-4
+
+
+def test_skin_stays_out_of_equipment():
+    P, T, L = tube_layer()
+    top = np.array([0.039, 0.0, 0.18])                                         # a ball pressed a few millimetres into the side of the tube
+
+    def ball(y):
+        v = y - (top + [0.02, 0, 0])
+        n = np.maximum(np.linalg.norm(v, axis=1), 1e-9)
+        return n - 0.02, v / n[:, None], np.zeros(len(y))
+    X = P.copy()
+    X[:, 2] += 1e-6 * np.arange(len(P)) / len(P)                               # not exactly the resting shape
+    y, rec = L.relax(X, np.broadcast_to(I3, (len(P), 3, 3)), obstacle=ball)
+    before, after = ball(X)[0].min(), ball(y)[0].min()
+    assert before < -0.005 and after > -0.001, "from 5 mm inside to resting on it"
+    assert np.abs(y - X)[P[:, 0] < -0.03].max() < 2e-4
+
+
+def test_a_run_of_poses_is_steady(monkeypatch):
+    """When one pose settles on another slide than its neighbours, the passes over time bring it back into line."""
+    P, T, L = tube_layer(rings=41, seg=18)
+    runs = [strip_stretch(P, f) for f in (1.6, 1.8, 2.0, 2.2, 2.4)]
+    Xs, Fs = [X for X, _ in runs], [F for _, F in runs]
+    real, calls = L.relax, []
+
+    def relax(X, F, state=None, target=None, obstacle=None):
+        y, rec = real(X, F, state, target, obstacle)
+        calls.append(target is not None)
+        if len(calls) == 3:                                                    # the third pose slips 5 mm along the tube, all by itself
+            y = y + np.column_stack([0 * P[:, 0], 0 * P[:, 0], 0.005 * np.sin(np.pi * P[:, 2] / 0.36) ** 2])
+        return y, rec
+    monkeypatch.setattr(L, "relax", relax)
+    jump = lambda Y: np.linalg.norm(Y[1] - 2 * Y[2] + Y[3], axis=1).max()
+    L.o["time_passes"] = 0
+    restless = L.relax_sequence(Xs, Fs)[0]
+    assert L.o["fold_rounds"] == 12
+    calls.clear()
+    L.o["time_passes"] = 2
+    steady = L.relax_sequence(Xs, Fs)[0]
+    assert jump(restless) > 0.008 and jump(steady) < 0.4 * jump(restless)
+    assert calls == [False] * 5 + [True] * 10
+    assert L.o["fold_rounds"] == 12, "the short cut of the first pass is taken back"
+
+
+def test_points_on_top_of_each_other_move_as_one():
+    """Two points half a millimetre apart are one spot of skin: however the skin around them is stretched, they stay together."""
+    P, T, _ = tube_layer()
+    i, j = 30 * 28 + 7, 31 * 28 + 7
+    P[i] = P[j] + 0.0005 * (P[i] - P[j]) / np.linalg.norm(P[i] - P[j])
+    L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"time_passes": 0})
+    assert [sorted(k) for k, _ in L.spots] == [[i, j]]
+    assert np.abs(L.carry(P) - P).max() < 1e-12, "nothing happens in the standing pose"
+    X, F = strip_stretch(P)
+    y = L.relax(X, F)[0]
+    new, rec = L.relax_sequence([X], [F])
+    e = (np.sort(L.edges, 1) == sorted((i, j))).all(1)
+    assert abs(ratios(L, y)[e][0] - 1) > 0.1 and abs(ratios(L, new[0])[e][0] - 1) < 1e-9
+    others = np.setdiff1d(np.arange(len(P)), (i, j))
+    assert np.array_equal(new[0][others], y[others]) and 0 < rec[0]["spots_moved_mm"] < 2
+
+
+def test_a_finely_built_area_is_not_taken_for_one_spot():
+    x = np.r_[np.arange(0, 11, 5), np.arange(11, 16), np.arange(20, 41, 5)] / 1000.0
+    n = len(x)
+    P = np.array([[a, b, 0] for b in np.arange(9) * 0.005 for a in x])
+    q = np.array([[r * n + c, r * n + c + 1, (r + 1) * n + c + 1, (r + 1) * n + c] for r in range(8) for c in range(n - 1)])
+    L = SkinLayer(P, np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]), np.arange(len(P)), np.ones(len(P)))
+    assert (L.edge_rest < L.o["close"] * np.median(L.edge_rest)).sum() > 20 and L.spots == []
+
+
+def test_spots_are_left_alone_where_that_would_make_the_skin_cross(monkeypatch):
+    P, T, _ = tube_layer()
+    i, j = 30 * 28 + 7, 31 * 28 + 7
+    P[i] = P[j] + 0.0005 * (P[i] - P[j]) / np.linalg.norm(P[i] - P[j])
+    L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)))
+    X, _ = strip_stretch(P)
+    calls = []
+    monkeypatch.setattr(mo, "intersecting_triangles", lambda *a, **k: (np.zeros((len(calls), 2), int), calls.append(1)))
+    Y, rec = L._carried([X], [{}])
+    assert len(calls) == 2 and np.array_equal(Y[0], X) and rec[0]["spots_moved_mm"] == 0.0

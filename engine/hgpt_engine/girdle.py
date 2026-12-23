@@ -101,7 +101,24 @@ class GirdleSolver:
 
     # ------------------------------------------------------------ prior
     def prior_at(self, s, e):
+        """Where the guide curves would like the six girdle angles to be at elevation ``e`` (change from rest, deg)."""
         p, e0 = self.prior, self.side[s]["elev_rest"]
+        x = self._own_curves(e0, e)
+        for i, q in enumerate(PARAMS[:4]):                       # an imported table (see a41.py) replaces the curve of that angle
+            t = p.get("table", {}).get(q)
+            if t is None:
+                continue
+            lo, hi = t["at"][0], t["at"][-1]
+
+            def curve(v):                                        # beyond its ends the engine's own curve goes on from the last value
+                c = min(max(v, lo), hi)
+                return float(np.interp(c, t["at"], t["value"])) + self._own_curves(e0, v)[i] - self._own_curves(e0, c)[i]
+            x[i] = curve(e) - curve(e0)
+        return np.array(x + [0.0, 0.0])
+
+    def _own_curves(self, e0, e):
+        """(retraction, elevation, posterior rotation of the clavicle, upward rotation of the scapula), change from rest."""
+        p = self.prior
         em = p["max_elevation_deg"]
 
         def ur(v):
@@ -118,7 +135,7 @@ class GirdleSolver:
         u = float(np.clip((e - e0) / (em - e0), 0, 1.1))
         c = p["clavicle"]
         f = lambda k: c[f"{k}_at_max"] * u ** c["shape_power"][k]
-        return np.array([f("retraction"), f("elevation"), f("posterior_rotation"), ur(e) - ur(e0), 0.0, 0.0])
+        return [f("retraction"), f("elevation"), f("posterior_rotation"), float(ur(e) - ur(e0))]
 
     # ------------------------------------------------------------ residuals, one row per elevation
     def residual(self, s, X, x0):

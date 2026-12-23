@@ -9,10 +9,8 @@ every pose and may therefore be left out of an export.
 from __future__ import annotations
 
 import json
-import multiprocessing as mp
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +21,7 @@ from hgpt_engine.case import Case                                         # noqa
 from hgpt_engine.deform import apply, blend_matrices, rest_delta, skin_matrices   # noqa: E402
 from hgpt_engine.garment import ClothSheet, GarmentFit, erode, wear         # noqa: E402
 from hgpt_engine.layers import distinct_frames, smooth_in_time              # noqa: E402
+from hgpt_engine.parallel import Workers                                    # noqa: E402
 from hgpt_engine.skeleton_checks import interpolate_basis                   # noqa: E402
 
 _G = {}
@@ -76,8 +75,7 @@ def main(a):
     t0 = time.time()
     reps, index = distinct_frames([np.concatenate([np.asarray(b[k])[:3].ravel() for k in sorted(b)]) for b in st.bases])
     _G.update(stage=st, reps=reps)
-    fork = mp.get_context("fork")
-    with ProcessPoolExecutor(4, mp_context=fork) as ex:
+    with Workers(4) as ex:
         _G["bodies"] = list(ex.map(_body, range(ENTER - 1 + len(reps))))
     print("body surfaces ready, %.0f s" % (time.time() - t0), flush=True)
     owned = {str(s[k]) for s in st.tissue.side.values() for k in s if k.endswith("_name")}
@@ -91,7 +89,7 @@ def main(a):
         fit = _G["fit"] = GarmentFit(st.rest(g), g.tris, B0, st.body.tris)
         mid = np.abs(fit.G0 @ st.sk.anatomical_right) < 0.012
         sides = (1, -1) if np.linalg.norm(far[mid], axis=1).max() < 0.004 else (0,)
-        with ProcessPoolExecutor(2, mp_context=fork) as ex:
+        with Workers(2) as ex:
             res = list(ex.map(_half, [(name, s) for s in sides]))
         X = res[0][0].copy()
         for (Y, _), s in zip(res[1:], sides[1:]):
@@ -99,7 +97,7 @@ def main(a):
             X[:, m] = Y[:, m]
         rec = [r for _, q in res for r in q]
         _G.update(name=name, result=X)
-        with ProcessPoolExecutor(4, mp_context=fork) as ex:
+        with Workers(4) as ex:
             ms = list(ex.map(_measure, range(len(reps))))
         hide &= np.all([q[0] for q in ms] + [fit.covered(fit.G0, B0, st.body.n)], axis=0)
         acc = np.linalg.norm(X[2:] - 2 * X[1:-1] + X[:-2], axis=2).max() * 1000

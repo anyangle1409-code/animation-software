@@ -112,3 +112,46 @@ def test_muscle_stretch_shortens_along_the_fibre_and_thickens_across():
     assert np.ptp(P[:, 2]) == pytest.approx(.12 * lam, rel=.02)
     assert np.ptp(P[:, 0]) == pytest.approx(.06 * lam ** -.5, rel=.02)
     assert mo.signed_volume(P, T) == pytest.approx(mo.signed_volume(V, T), rel=.02)
+
+
+def test_a_cord_pulls_but_never_pushes():
+    """The armpit ligament is a sheet: it holds when it would have to get longer than it is, and hangs loose otherwise."""
+    V, T = box((0, 0, 0), (.06, .06, .12))
+    L = lt.Lattice(V, T, (-.02, -.02, -.02), (.08, .08, .14))
+    fixed = L.q[:, 2] < .02
+    tip = np.array([[.03, .03, .115]])
+    W = L.embed_point(tip, L.locate(tip))
+    top = np.array([.03, .03, .30])
+    S = lt.ElasticSolver(L, np.ones(len(L)), np.ones(len(L)), fixed, [(W, 50.0)])
+
+    def cord(reach):
+        def f(Y):
+            v = Y - top
+            n = np.linalg.norm(v, axis=1)
+            return top + v * np.minimum(1, reach / n)[:, None]
+        return f
+    slack, _ = S.solve(L.q, L.q[S.fixed], [cord(.30)], iterations=80, tol=1e-7)
+    assert np.abs(slack - L.q).max() < 1e-6, "a cord that is long enough does nothing"
+    tight, _ = S.solve(L.q, L.q[S.fixed], [cord(.165)], iterations=300, tol=1e-7)
+    d = np.linalg.norm((W @ tight)[0] - top)
+    assert .165 - 1e-6 <= d < .175, "a short one pulls the tissue towards its anchor"
+
+
+def test_the_armpit_ligament_is_slack_in_the_standing_pose():
+    """No leakage: with the arm down the lift is exactly zero, so the standing model cannot be changed by it."""
+    from types import SimpleNamespace
+
+    from hgpt_engine.tissue import DEFAULTS, ShoulderTissue
+    seen = {}
+    P = np.array([[0.0, 0.0, -0.05], [0.01, 0.0, -0.06]])
+    top = np.array([0.0, -0.02, 0.0])
+    me = SimpleNamespace(sk=SimpleNamespace(bones={"b": SimpleNamespace(rest=np.eye(4))}), lattice=SimpleNamespace(q=np.zeros((1, 3))), fixed=np.zeros(1, bool), fixed_bone=np.zeros(0, int),
+                         thorax=SimpleNamespace(bone="b"), bone={"forearm": "b"}, hum=0.295, opt=DEFAULTS,
+                         att=[{"name": "armpit ligament", "bone": "b", "anchor": top, "P": P, "rest": np.linalg.norm(P - top, axis=1)}])
+    me.att[0]["cord"] = lambda *q: ShoulderTissue._ligament_cord(me, *q)
+    for a in (0.0, 24.0, 50.0, 95.0, 170.0):
+        me.raised_deg = lambda pose, a=a: a
+        f = ShoulderTissue.targets(me, {"b": np.eye(4)})[1][0]
+        seen[a] = np.linalg.norm(f(P) - P, axis=1)
+    assert (seen[0.0] == 0).all() and (seen[24.0] == 0).all() and (seen[50.0] == 0).all()
+    assert seen[95.0] == pytest.approx(DEFAULTS["ligament_mm"] / 1000, rel=1e-6) and (seen[170.0] == seen[95.0]).all()

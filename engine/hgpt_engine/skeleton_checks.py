@@ -15,7 +15,7 @@ from .coverage import FULL, Coverage, frame_list
 from .exercise import poses_from_motion
 from .isb import Frames
 from .reference import girdle_series, validate_carrying, validate_girdle
-from .rotations import rotation_angle, slerp, from_quat_wxyz, unit
+from .rotations import rotation_angle, slerp, unit
 
 CONTACT = ("TS", "MB1", "MB2", "AI", "SB", "LB2", "SA")
 CONTACT_NAME = {"TS": "inner end of the spine of the shoulder blade", "MB1": "inner border, upper part", "MB2": "inner border, lower part",

@@ -76,11 +76,14 @@ globalThis.HGPT = globalThis.HGPT || {};
       for (let i = 0; i < N; i++) visit(i);
       this.rest = j.nodes.map(n => { if (n.matrix) throw new Error("nodes with a fixed matrix are not supported"); return { t: n.translation || [0, 0, 0], r: n.rotation || [0, 0, 0, 1], s: n.scale || [1, 1, 1] }; });
       this.world = new Float64Array(16 * N); this.local = new Float64Array(16 * N);
-      const an = (j.animations || [])[0]; this.curves = []; this.duration = 0; let keys = 1;
-      if (an) for (const c of an.channels) {
+      const all = j.animations || [], end = a => Math.max(0, ...a.samplers.map(s => (j.accessors[s.input].max || [0])[0])), used = new Set(), key = c => c.target.node + c.target.path;
+      // some exporters write one clip per object: clips of the same length that move different things are one exercise and are played together
+      const parts = all.filter((a, i) => { const ok = !i || (Math.abs(end(a) - end(all[0])) < 1e-3 && !a.channels.some(c => used.has(key(c)))); if (ok) a.channels.forEach(c => used.add(key(c))); return ok; });
+      this.curves = []; this.duration = 0; let keys = 1;
+      for (const an of parts) for (const c of an.channels) {
         const s = an.samplers[c.sampler], times = read(j, bin, s.input), values = read(j, bin, s.output);
-        if (s.interpolation && s.interpolation !== "LINEAR") throw new Error("only straight-line curves are supported");
-        this.curves.push({ node: c.target.node, path: c.target.path, times, values, w: values.length / times.length });
+        if (s.interpolation && s.interpolation !== "LINEAR" && s.interpolation !== "STEP") throw new Error(s.interpolation + " curves are not supported");
+        this.curves.push({ node: c.target.node, path: c.target.path, times, values, w: values.length / times.length, step: s.interpolation === "STEP" });
         this.duration = Math.max(this.duration, times[times.length - 1]); keys = Math.max(keys, times.length);
       }
       this.frames = this.extras.frames || keys;
@@ -121,7 +124,7 @@ globalThis.HGPT = globalThis.HGPT || {};
         const ts = c.times, n = ts.length; let lo = 0, hi = n - 1;
         while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ts[m] <= t) lo = m; else hi = m; }
         if (n === 1) hi = 0;
-        const u = n === 1 ? 0 : Math.min(Math.max((t - ts[lo]) / (ts[hi] - ts[lo]), 0), 1), a = lo * c.w, b = hi * c.w, v = c.values;
+        let u = n === 1 ? 0 : Math.min(Math.max((t - ts[lo]) / (ts[hi] - ts[lo]), 0), 1); if (c.step) u = u < 1 ? 0 : 1; const a = lo * c.w, b = hi * c.w, v = c.values;
         if (c.path === "rotation") T[c.node].r = between(v, a, b, u, q.slice());
         else { const o = new Float64Array(c.w); for (let k = 0; k < c.w; k++) o[k] = v[a + k] + u * (v[b + k] - v[a + k]); if (c.path === "weights") this.weights[c.node] = o; else T[c.node][c.path === "translation" ? "t" : "s"] = o; }
       }

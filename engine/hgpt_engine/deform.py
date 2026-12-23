@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .rotations import axis_angle, from_quat_wxyz, slerp, to_quat_wxyz
+from .rotations import axis_angle, slerp, to_quat_wxyz
 from .skeleton import Bone, Skeleton, _topo_order
 
 FORMAT = "hgpt.model_package/1"
@@ -288,13 +288,14 @@ def evaluate_driver(drv: dict, pose: dict[str, np.ndarray]) -> float:
 class RigEvaluator:
     """Assembles complete bone poses: engine bones, then the model's own helpers."""
 
-    HELPER_POLICIES = ("model", "rest", "quaternion_bug_v0_2")
+    HELPER_POLICIES = ("model", "rest", "constraints", "quaternion_bug_v0_2")
 
     def __init__(self, pkg: ModelPackage, helper_policy: str = "model", overrides=None):
         """``helper_policy``:
 
         * ``model``  rig drivers and constraints run exactly as authored;
         * ``rest``   helpers follow their parent rigidly (stage 4, "armature only");
+        * ``constraints``  only the rig's constraints act, its drivers do not (stage 5);
         * ``quaternion_bug_v0_2``  reproduces the v0.2 bake, which put every bone into
           quaternion mode and so silently disabled Euler-rotation drivers (location
           drivers still ran). Kept only to re-measure the v0.2 baseline fairly.
@@ -353,7 +354,7 @@ class RigEvaluator:
             who = "engine" if n in basis else "rest"
             if n in self.overrides:
                 B, who = _as4(self.overrides[n](P)), "engine_helper"
-            elif n in self.driven and self.policy != "rest":
+            elif n in self.driven and self.policy not in ("rest", "constraints"):
                 B, who = self._driven_basis(n, B, P), "model_driver"
             M = A @ B
             if n in self.constrained and self.policy != "rest" and n not in self.overrides:

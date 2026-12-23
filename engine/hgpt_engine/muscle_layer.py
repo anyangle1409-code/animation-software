@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .meshops import nearest_index
 from .rotations import unit
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -189,7 +190,6 @@ class MuscleLayer:
     # ------------------------------------------------------------ cells of the lattice
     def bind(self, lattice, soft=None):
         """Give each cell a muscle, a fibre, a fibre direction and a belly share, from the resting shape."""
-        from scipy.spatial import cKDTree
         C = lattice.centre
         best = np.full(len(C), 9.0)
         mus = np.full(len(C), -1)
@@ -216,7 +216,7 @@ class MuscleLayer:
             out = unit_rows(near * unit_rows(rad) + (1 - near) * out).reshape(nrm.shape)
             sg = np.sign((nrm * out).sum(2, keepdims=True))
             nrm = np.where(nl > 1e-9, nrm * np.where(sg == 0, 1, sg), out)
-            d, i = cKDTree(mid).query(C)
+            d, i = (np.reshape(q, -1) for q in nearest_index(mid).query(C, 1))
             v = C - mid[i]
             nn = nrm.reshape(-1, 3)[i]
             dn = (v * nn).sum(1)

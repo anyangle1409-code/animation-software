@@ -35,14 +35,21 @@ class GlbPlayer:
         self.nodes = j["nodes"]
         self.parent = {c: i for i, n in enumerate(self.nodes) for c in n.get("children", [])}
         self.curves, self.times = [], np.zeros(1)
-        if j.get("animations"):
-            a = j["animations"][animation]
+        clips = j.get("animations", [])
+        end = lambda a: max([j["accessors"][s["input"]].get("max", [0.0])[0] for s in a["samplers"]], default=0.0)
+        used = set()
+        for a in clips[animation:]:
+            moves = {(c["target"]["node"], c["target"]["path"]) for c in a["channels"]}
+            if used and (abs(end(a) - end(clips[animation])) > 1e-3 or used & moves):
+                continue                                         # another exercise; clips of one length that move different things are one exercise
+            used |= moves
             for ch in a["channels"]:
                 s = a["samplers"][ch["sampler"]]
-                if s.get("interpolation", "LINEAR") != "LINEAR":
-                    raise ValueError("only linear curves are written by the engine")
+                kind = s.get("interpolation", "LINEAR")
+                if kind not in ("LINEAR", "STEP"):
+                    raise ValueError(f"{kind} curves are not supported")
                 t, v = acc(s["input"]).astype(float), acc(s["output"]).astype(float)
-                self.curves.append((ch["target"]["node"], ch["target"]["path"], t, v.reshape(len(t), -1)))
+                self.curves.append((ch["target"]["node"], ch["target"]["path"], t, v.reshape(len(t), -1), kind == "STEP"))
                 if len(t) > len(self.times):
                     self.times = t
         self.duration = float(max([c[2][-1] for c in self.curves], default=0.0))
@@ -67,9 +74,10 @@ class GlbPlayer:
         loc, w = {}, {}
         for i, n in enumerate(self.nodes):
             loc[i] = [np.array(n.get("translation", (0, 0, 0)), float), np.array(n.get("rotation", (0, 0, 0, 1)), float), np.array(n.get("scale", (1, 1, 1)), float)]
-        for node, path, ts, v in self.curves:
+        for node, path, ts, v, step in self.curves:
             k = int(np.clip(np.searchsorted(ts, t, side="right") - 1, 0, max(len(ts) - 2, 0)))
             u = 0.0 if len(ts) == 1 else float(np.clip((t - ts[k]) / (ts[k + 1] - ts[k]), 0, 1))
+            u = float(u >= 1) if step else u
             a, b = v[k], v[min(k + 1, len(ts) - 1)]
             if path == "rotation":
                 loc[node][1] = _between(a, b, u)

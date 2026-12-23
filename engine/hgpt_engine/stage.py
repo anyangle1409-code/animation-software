@@ -23,7 +23,7 @@ class Stage:
     ``followers``: 'engine' = helpers that repeat an engine bone are driven once, by the engine (v0.3);
     'model' = the model's own drivers move them (as the model was authored);
     'v02'   = as the v0.2 bake left them: moved by their drivers, but their rotation was lost;
-    'rest'  = helpers simply follow their parent.
+    'constraints' = only the rig's constraints move helpers; 'rest' = helpers simply follow their parent.
     ``runtime``: the exported form (runtime.Runtime); meshes it holds are evaluated exactly as a player shows them.
     """
 
@@ -35,10 +35,10 @@ class Stage:
         self.bases = motion_bases(motion) if motion is not None else [{}]
         self.n = len(self.bases)
         self.followers = followers
-        if followers not in ("engine", "model", "v02", "rest"):
+        if followers not in ("engine", "model", "v02", "constraints", "rest"):
             raise ValueError(followers)
         self.ev = make_evaluator(self.pkg, self.cfg) if followers == "engine" and self.cfg else \
-            RigEvaluator(self.pkg, {"v02": "quaternion_bug_v0_2", "rest": "rest"}.get(followers, "model"))
+            RigEvaluator(self.pkg, {"v02": "quaternion_bug_v0_2", "rest": "rest", "constraints": "constraints"}.get(followers, "model"))
         self.ev.key_overrides = dict((self.cfg or {}).get("key_overrides", {}))
         self.hands = hands                      # HandShapes: the closed hands
         self.garments = garments                # GarmentResult: clothes kept outside the moving skin

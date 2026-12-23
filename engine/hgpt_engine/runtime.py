@@ -8,14 +8,13 @@ shapes, so nothing is lost at the authored frames and nothing at all in the stan
 from __future__ import annotations
 
 import json
-import multiprocessing as mp
-from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
 from . import meshops as mo
 from .deform import apply, rest_delta, skin_matrices
 from .layers import distinct_frames, smooth_in_time
+from .parallel import Workers
 
 
 def strongest_weights(mesh, limit=4, still_bone=0):
@@ -153,6 +152,22 @@ def _compress(D, tolerance_mm, max_shapes):
     return moved, V.astype(np.float32).astype(float), W.astype(np.float32).astype(float)
 
 
+def within_unit_range(curve, shapes, turns):
+    """The same movement with every shape weight between 0 and 1: (curve, shapes, turns), exactly the same surface at every moment.
+
+    The file format allows any weight, but some programs cut off what lies outside 0..1 (Blender's importer does, from the second key on), and the
+    surface is then torn. A weight that would become negative is raised by a constant; what that adds is taken away by one extra shape that is always on.
+    """
+    lo = np.minimum(curve.min(0), 0) if curve.size else np.zeros(0)
+    if (lo < -1e-9).any():
+        one = lambda V: np.tensordot(lo, V, axes=(0, 0))[None]
+        curve, shapes = np.column_stack([curve - lo, np.ones(len(curve))]), np.concatenate([shapes, one(shapes)])
+        turns = np.concatenate([turns, one(turns)]) if len(turns) else turns
+    m = np.maximum(curve.max(0), 0) if curve.size else np.zeros(0)
+    m = np.where(m > 0, m, 1.0)
+    return np.clip(curve / m, 0, 1), shapes * m[:, None, None], turns * m[:, None, None] if len(turns) else turns
+
+
 def build_mesh(stage, mesh, reps, index, options=None):
     """Reduce every distinct pose of one mesh of a finished case to a :class:`RuntimeMesh`.
 
@@ -184,7 +199,7 @@ def build_mesh(stage, mesh, reps, index, options=None):
         order = {f: i for i, f in enumerate(reps)}
         moments, best = sorted(S), None
         for turn in range(o["rounds"] + 1):
-            with ProcessPoolExecutor(o["workers"], mp_context=mp.get_context("fork")) as ex:
+            with Workers(o["workers"]) as ex:
                 bad = [q for q in ex.map(_moment, [(r, t, S[t]) for t in moments]) if q[1]]
                 log.append({"moments_with_crossings": len(bad), "most_pairs": max([len(p) for _, p in bad], default=0)})
                 total = sum(len(p) for _, p in bad)
@@ -240,8 +255,9 @@ def build_mesh(stage, mesh, reps, index, options=None):
             ne = np.stack([mo.angle_deg(r.normals(f, S[f]), v) for f, v in zip(reps, N)])
             if np.percentile(ne, 99, axis=1).max() < o["normal_tolerance_deg"]:
                 break
+    r.curve, r.shapes, r.turns = within_unit_range(r.curve, r.shapes, r.turns)
     ne = np.stack([mo.angle_deg(r.normals(f, S[f]), v) for f, v in zip(reps, N)])
-    e = np.stack([np.linalg.norm(a - c, axis=1) for a, c in zip(played, want)]) * 1000
+    e = np.stack([np.linalg.norm(r.positions(f, S[f]) - c, axis=1) for f, c in zip(reps, want)]) * 1000
     r.report.update({"shapes": len(r.shapes), "of_these_for_light_only": only, "vertices_with_shapes": int(len(r.vertices)), "from_solved_surface_mm_max": round(float(e.max()), 3), "from_solved_surface_mm_p99_9": round(float(np.percentile(e, 99.9)), 3),
                      "worst_frame": int(reps[int(e.max(1).argmax())]), "normal_error_deg_max": round(float(ne.max()), 2), "normal_error_deg_p99": round(float(np.percentile(ne, 99)), 3),
                      "normal_error_without_normal_shapes_deg_p99": round(float(np.percentile(off.max(0), 99)), 2)})

@@ -62,8 +62,8 @@ def broken(d, name, old, new):
 
 def test_a_viewer_that_jumps_from_frame_to_frame_is_caught(setup):
     case, d = setup
-    old = "const u = n === 1 ? 0 : Math.min(Math.max((t - ts[lo]) / (ts[hi] - ts[lo]), 0), 1)"
-    lv, _ = levels(case, d, broken(d, "steps.html", old, "const u = 0"), "steps")
+    old = "let u = n === 1 ? 0 : Math.min(Math.max((t - ts[lo]) / (ts[hi] - ts[lo]), 0), 1)"
+    lv, _ = levels(case, d, broken(d, "steps.html", old, "let u = 0"), "steps")
     assert lv[("export.positions", "skin")] == "fail"
 
 

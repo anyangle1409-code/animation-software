@@ -30,6 +30,9 @@ DEFAULTS = {
     "glide_ribs": 0.06, "glide_scapula": 0.02, "bursa": 0.10, "axilla": 0.12, "joint": 0.03,
     "attach": 40.0, "attach_soft": 1.5,
     "deltoid_insertion": 0.42,             # share of the humerus above which flesh glides on the bone
+    "ligament_mm": 20.0, "ligament": 3.0,  # how far the ligament from the coracoid lifts the armpit floor, and how firmly it holds
+    "ligament_width_mm": 22.0,             # half its width from front to back
+    "ligament_deg": (50.0, 95.0),          # it tightens while the arm rises from the first to the second angle from the trunk
     "fade": (0.20, 0.36),                  # share of the forearm over which the result hands over to the rig's skinning
     "forearm_cut": 0.50,                   # the lattice ends here and follows the forearm
     "below_px_m": 0.20, "above_gh_m": 0.15, "trunk_fade_m": 0.06,
@@ -214,15 +217,57 @@ class ShoulderTissue:
         attach(b["scapula"], rod(L["TS"], L["AA"], 0.004, st), o["attach"], "spine of the blade")
         attach(b["scapula"], np.vstack([rod(L["AA"], L["ACL"], 0.004, st), rod(L["ACL"], L["AC"], 0.004, st)]), o["attach"], "acromion")
         attach(b["scapula"], rod(L["GC"], L["CP"], 0.005, st), o["attach"], "coracoid")
+        self._ligament(lat)
         # tissue squeezed between two bones that move against each other is joint space, not flesh
         node_bone = np.zeros((len(q), 4), bool)
         for a in self.att:
+            if "cord" in a:
+                continue
             node_bone[np.unique(a["W"].indices), {b["upperarm"]: 0, b["scapula"]: 1, b["clavicle"]: 2, b["forearm"]: 3}[a["bone"]]] = True
         nb = node_bone[lat.cells].any(1)
         joint = (nb.sum(1) > 1) | (nb.any(1) & self.fixed[lat.cells].any(1) & (self.t < 0.9))
         joint |= (np.linalg.norm(lat.centre - L["GH"], axis=1) < 0.030) & ~nb[:, 0]
         self.joint = joint
         self.k = np.where(joint, np.minimum(self.k, o["joint"]), self.k)
+
+    def _ligament(self, lat):
+        """The suspensory ligament of the armpit: a sheet from the coracoid to the armpit's floor.
+
+        It tightens when the arm is raised and lifts the floor between the two folds; that is what opens the hollow in life. A standing model
+        whose armpit is closed shows the skin over the closed fold, not the floor above it, so how far the floor is lifted cannot be read off
+        the model. ``ligament_mm`` states it and is experimental.
+        """
+        L, o = self.L, self.opt
+        if o["ligament_mm"] <= 0:
+            return
+        sc = self.hum / 0.295
+        c = lat.centre
+        y = (c - L["GH"]) @ self.sk.forward
+        x = (c - L["GH"]) @ self.lat
+        down = L["GH"][2] - c[:, 2]
+        # soft tissue under the joint, between chest wall and arm, in the middle between the front and the back fold
+        m = (self.rib > 0.010 * sc) & (self.dh > 0.034 * sc) & (down > 0.030 * sc) & (down < 0.105 * sc) & (np.abs(y) < o["ligament_width_mm"] / 1000 * sc) & (x < 0.0) & (x > -0.075 * sc)
+        P = c[m]
+        if len(P):
+            self.att.append({"bone": self.bone["scapula"], "P": P, "W": lat.embed_point(P, np.where(m)[0]), "w": np.full(len(P), o["ligament"]), "name": "armpit ligament",
+                             "cord": self._ligament_cord, "anchor": L["CP"], "rest": np.linalg.norm(P - L["CP"], axis=1)})
+
+    def _ligament_cord(self, a, pose, D):
+        top = (a["anchor"][None] @ D[:3, :3].T + D[:3, 3])[0]
+        lift = self.opt["ligament_mm"] / 1000 * self.hum / 0.295 * float(smoothstep(self.raised_deg(pose), *self.opt["ligament_deg"]))
+        reach = np.maximum(a["rest"] - lift, 0.010) if lift > 0 else np.full(len(a["rest"]), np.inf)
+
+        def cord(Y):                                             # pulls only where the sheet would be longer than it is
+            v = Y - top
+            n = np.maximum(np.linalg.norm(v, axis=1), 1e-9)
+            return top + v * np.minimum(1.0, reach / n)[:, None]
+        return cord
+
+    def raised_deg(self, pose):
+        """Angle between the upper arm and the trunk line."""
+        W = lambda n: self.sk.landmark_world(pose, n)
+        a, d = W(f"EJC_{self.s}") - W(f"GH_{self.s}"), W("PX") + W("T8") - W("IJ") - W("C7")
+        return math.degrees(math.acos(np.clip(a @ d / (np.linalg.norm(a) * np.linalg.norm(d)), -1, 1)))
 
     # ---------------------------------------------------------------------- solver set-up
     def _assemble(self):
@@ -271,7 +316,13 @@ class ShoulderTissue:
         xf = ap(D(self.thorax.bone), q)
         m = self.fixed_bone == 1
         xf[m] = ap(D(self.bone["forearm"]), q[m])
-        return xf, [ap(D(a["bone"]), a["P"]) for a in self.att]
+        out = []
+        for a in self.att:
+            if "cord" in a:
+                out.append(a["cord"](a, pose, D(a["bone"])))
+            else:
+                out.append(ap(D(a["bone"]), a["P"]))
+        return xf, out
 
     def solve(self, pose, x=None, **kw):
         xf, tg = self.targets(pose)

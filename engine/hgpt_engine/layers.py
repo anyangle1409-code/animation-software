@@ -13,8 +13,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from .deform import apply, blend_matrices, rest_delta, skin_matrices
-
 
 class TissueResult:
     """The solved surfaces of one or both sides (files written by tools/solve_tissue.py)."""

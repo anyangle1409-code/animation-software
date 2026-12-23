@@ -230,7 +230,8 @@ class ElasticSolver:
     """Quasi-static elastic lattice with prescribed nodes and embedded attachments."""
 
     def __init__(self, lat: Lattice, shape, volume, fixed, attachments=(), contact=None, k_contact=0.0):
-        """``shape``/``volume``: stiffness per cell; ``fixed``: bool per node; ``attachments``: [(W, weight array)];
+        """``shape``/``volume``: stiffness per cell; ``fixed``: bool per node; ``attachments``: [(W, weight array)], whose targets are given
+        to :meth:`solve` as positions or as a function of the attached points' current positions (a cord that only pulls);
         ``contact``: bool per node, held outside obstacles through ``solve(project=...)``."""
         _, sp, _, sl = _scipy()
         self.lat, self.ks, self.kv = lat, np.asarray(shape, float), np.asarray(volume, float)
@@ -273,8 +274,10 @@ class ElasticSolver:
         x = x.copy()
         x[self.fixed] = x_fixed
         base = np.zeros((len(lat.q), 3))
+        cords = [(W, w, t) for (W, w), t in zip(self.att, targets) if callable(t)]
         for (W, w), t in zip(self.att, targets):
-            base += W.T @ (w[:, None] * t)
+            if not callable(t):
+                base += W.T @ (w[:, None] * t)
         fixed_part = self.Afc @ x_fixed
         S = None if stretch is None else stretch[self.act]
         Si = None if S is None else np.linalg.inv(S)
@@ -292,6 +295,8 @@ class ElasticSolver:
             g = ks * R + kv * V
             g = g if S is None else g @ S
             b = base + self.gather @ np.einsum("cij,aj->cai", g, Q).reshape(-1, 3) + self.prox * x
+            for W, w, t in cords:
+                b = b + W.T @ (w[:, None] * t(W @ x))
             if self.contact is not None and self.kc > 0:
                 b = b + np.where(self.contact, self.kc, 0.0)[:, None] * project(x)
             return self.lu.solve(b[self.free] - fixed_part), R, E

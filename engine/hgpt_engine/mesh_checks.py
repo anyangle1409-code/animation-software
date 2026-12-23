@@ -9,14 +9,14 @@ from __future__ import annotations
 
 import hashlib
 import os
-from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
 from . import meshops as mo
 from .checks import CheckList
-from .coverage import FAST, FULL, Coverage, frame_list
-from .regions import AXILLA, NAMES, SHOULDER
+from .coverage import FULL, Coverage, frame_list
+from .parallel import Workers
+from .regions import NAMES, SHOULDER
 
 STRETCH = (1.6, 2.2)          # 99.9th percentile, warn / fail - unchanged from v0.2
 SQUEEZE = (2.0, 4.0)          # reciprocal of the 0.1st percentile, warn / fail - unchanged from v0.2
@@ -136,9 +136,8 @@ def measure_series(ctx, positions, times, workers=None, rotations=None):
     _CTX = ctx
     w = workers if workers is not None else min(4, os.cpu_count() or 1)
     if w > 1 and len(todo) > 3:
-        import multiprocessing as mp
-        with ProcessPoolExecutor(w, mp_context=mp.get_context("fork")) as ex:
-            res = list(ex.map(_work, todo, chunksize=1))
+        with Workers(w) as ex:
+            res = list(ex.map(_work, todo))
     else:
         res = [_work(q) for q in todo]
     return [res[i] for i in index], len(todo)

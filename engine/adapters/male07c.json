@@ -145,19 +145,118 @@
     "side_split": true,
     "intended_for": "arm hanging against the trunk",
     "driver": "rotation difference",
-    "engine_policy": "model"
+    "engine_policy": "model",
+    "keys": [
+     "CONTACT_ADD"
+    ],
+    "depends_on": [
+     "direction",
+     "blade",
+     "collarbone"
+    ]
    },
    "FOLD": {
     "side_split": false,
     "intended_for": "shoulder elevation 55 / 105 / 170 deg",
     "driver": "max of both arms: one raised arm fires both sides",
-    "engine_policy": "evaluated by ablation"
+    "engine_policy": "evaluated by ablation",
+    "keys": [
+     "FOLD"
+    ],
+    "depends_on": [
+     "direction",
+     "twist",
+     "blade",
+     "collarbone"
+    ]
    },
    "ELBOW": {
     "side_split": true,
     "intended_for": "elbow flexion 90-150 deg about the rest forearm plane",
     "driver": "total rotation between upper arm and forearm",
-    "engine_policy": "evaluated by ablation; authored flexion plane is about 50 deg away from the sculpted hinge"
+    "engine_policy": "evaluated by ablation; authored flexion plane is about 50 deg away from the sculpted hinge",
+    "keys": [
+     "ELBOW"
+    ],
+    "depends_on": [
+     "elbow",
+     "forearm"
+    ]
+   }
+  },
+  "authored_poses": {
+   "meaning": "the pose each corrective was built in; side is anatomical, the key's own _R/_L is the bone suffix",
+   "source": [
+    "scripts/meshy/build_fold_relief_blender.py (07b, 07c inherits it) with shoulder_pose_lib.arm_pose(hinge=True)",
+    "scripts/meshy/build_elbow_contact_blender.py: arms hanging, elbow bent the way it is bent at rest",
+    "scripts/meshy/build_adduction_contact_blender.py"
+   ],
+   "keys": {
+    "FOLD_55": {
+     "side": "both",
+     "elevation": 55,
+     "forward": 40,
+     "elbow_inside": 70,
+     "collarbone_lift": 8
+    },
+    "FOLD_105": {
+     "side": "both",
+     "elevation": 105,
+     "forward": 30,
+     "elbow_inside": 115,
+     "collarbone_lift": 15
+    },
+    "FOLD_170": {
+     "side": "both",
+     "elevation": 170,
+     "forward": 15,
+     "elbow_inside": 175,
+     "collarbone_lift": 25
+    },
+    "ELBOW_R_90": {
+     "side": "L",
+     "elbow_inside": 90
+    },
+    "ELBOW_R_115": {
+     "side": "L",
+     "elbow_inside": 65
+    },
+    "ELBOW_R_140": {
+     "side": "L",
+     "elbow_inside": 40
+    },
+    "ELBOW_R_150": {
+     "side": "L",
+     "elbow_inside": 30
+    },
+    "CONTACT_ADD_R": {
+     "side": "L",
+     "elevation": 4,
+     "forward": 10,
+     "elbow_inside": 170
+    },
+    "ELBOW_L_90": {
+     "side": "R",
+     "elbow_inside": 90
+    },
+    "ELBOW_L_115": {
+     "side": "R",
+     "elbow_inside": 65
+    },
+    "ELBOW_L_140": {
+     "side": "R",
+     "elbow_inside": 40
+    },
+    "ELBOW_L_150": {
+     "side": "R",
+     "elbow_inside": 30
+    },
+    "CONTACT_ADD_L": {
+     "side": "R",
+     "elevation": 4,
+     "forward": 10,
+     "elbow_inside": 170
+    }
    }
   }
  },

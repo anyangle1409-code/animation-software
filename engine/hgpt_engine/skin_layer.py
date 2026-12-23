@@ -19,14 +19,18 @@ from . import meshops as mo
 from .lattice import _scipy
 
 DEFAULTS = {
-    "bend_mm": 4.5, "bend_open_mm": 13.0,      # length below which irregularities are ironed out; the larger value applies to opened folds
+    "bend_mm": 4.5, "bend_open_mm": 17.0,      # length below which irregularities are ironed out; the larger value applies to opened folds
     "membrane_mm": 4.0, "slide_mm": 95.0,      # distance over which stretch evens out
     "fold_reach_m": 0.034, "fold_open_m": (0.010, 0.045),
     "smooth_field": 8, "iterations": 60, "tolerance_mm": 0.05, "foot_every": 4,
     "limit": (0.62, 1.55), "limit_mm": 12.0,   # stretch range the skin tries to keep by sliding along the flesh
+    "limit_gain": 40.0, "limit_far": 2.2, "limit_rounds": 4,       # an edge that is ``limit_far`` times outside that range pulls (1 + gain) times harder
+    "limit_short": 25.0,       # and up to this many times more if it is shorter than usual: a shift nobody sees stretches a very short edge many times
     "contact_rounds": 12, "contact_steps": 10, "contact_weight": 25.0, "contact_gap_mm": 0.25, "contact_reach_mm": 16.0,
     "time_passes": 2, "time_sigma": 1.5, "time_weight": 1.5,            # steadiness over a run of poses (sigma in poses)
     "crease_mm": 10.0, "crease_gain": 1.35, "crease_keep": 0.75, "crease_max_mm": 16.0,     # a crossing within one small crease is smoothed instead
+    "fold_deg": 50.0, "fold_rest_deg": 40.0, "fold_rounds": 12,       # an edge bent further than this (and not so at rest) is a pinched triangle, not a fold: rounded off
+    "close": 0.27,             # points nearer to each other than this part of the usual spacing are one spot of skin and move as one
     "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
 
@@ -74,8 +78,11 @@ class SkinLayer:
         m = len(u)
         self.Le = sp.csr_matrix((np.r_[np.ones(m), -np.ones(m)], (np.r_[np.arange(m), np.arange(m)], u.T.ravel())), shape=(m, n))
         self._folds()
+        self.faces = mo.EdgeFaces(T)
+        self.flat = np.abs(self.faces.signed_dihedral(P, T)) < o["fold_rest_deg"]
         self.rest_pairs = mo.intersecting_triangles(P, T)[0]
         self.defect = self._rings(self.rest_pairs, o["defect_rings"]) if len(self.rest_pairs) else np.zeros(n, bool)
+        self.spots = self._spots()
 
     def _folds(self):
         """Pairs of skin walls that face each other closely at rest."""
@@ -109,14 +116,19 @@ class SkinLayer:
         """Skin for a run of neighbouring poses: solved one after the other, then once more close to its own
         path smoothed over time, so that the skin never picks a different slide from one pose to the next."""
         from .lattice import polar
-        o, state, Y, rec = self.o, None, [], []
+        o, state, Y, rec, E = self.o, None, [], [], []
+        again = len(Xs) >= 3 and o["time_passes"] > 0
+        if again:                                                # rounding off sharp edges is left to the later passes, which start afresh anyway
+            self.o = {**o, "fold_rounds": 0}
         for X, F in zip(Xs, Fs):
             y, r = self.relax(X, F, state)
             state = r.pop("state")
             Y.append(y)
             rec.append(r)
-        if len(Xs) < 3:
-            return Y, rec
+            E.append(np.ones(len(X)) if state is None else state[2])
+        self.o = o
+        if not again:
+            return self._carried(Y, rec)
         R = [polar(self._smooth(F))[0] for F in Fs]
         for _ in range(o["time_passes"]):
             slide = np.stack([np.einsum("cji,cj->ci", Rk, y - X) for Rk, y, X in zip(R, Y, Xs)])
@@ -124,14 +136,54 @@ class SkinLayer:
             k = np.exp(-0.5 * (q / o["time_sigma"]) ** 2)
             i = np.clip(np.arange(len(Xs))[:, None] + q[None], 0, len(Xs) - 1)      # the end poses are held
             slide = np.tensordot(k / k.sum(), slide[i], axes=(0, 1))
-            Y, new = [], []
+            ease = np.tensordot(k / k.sum(), np.stack(E)[i], axes=(0, 1))          # spots that had to be smoothed stay so in the neighbouring poses
+            Y, new, E = [], [], []
             for f, (X, F) in enumerate(zip(Xs, Fs)):
-                y, r = self.relax(X, F, None, X + np.einsum("cij,cj->ci", R[f], slide[f]))
-                r.pop("state")
+                y, r = self.relax(X, F, (None, np.zeros(len(X), bool), ease[f]), X + np.einsum("cij,cj->ci", R[f], slide[f]))
+                state = r.pop("state")
+                E.append(np.ones(len(X)) if state is None else state[2])
                 Y.append(y)
                 new.append({**r, "crossings_first_pass": rec[f]["crossings"]})
             rec = new
-        return Y, rec
+        return self._carried(Y, rec)
+
+    def _spots(self):
+        """Groups of points that lie far closer together than the mesh usually is: (members, members and their neighbours)."""
+        size = np.median(self.edge_rest) if len(self.edges) else 0.0
+        e = self.edges[self.edge_rest < self.o["close"] * size]
+        e = e[~self.pin[e].any(1)]
+        m = np.zeros(len(self.P), bool)
+        m[e.ravel()] = True
+        lab, out = mo.pieces(m, e), []
+        for g in np.unique(lab[m]):
+            k = np.where(lab == g)[0]
+            if np.linalg.norm(np.ptp(self.P[k], axis=0)) < 0.5 * size:         # a finely built area is not a spot
+                out.append((k, np.where(self._around(k, 1))[0]))
+        return out
+
+    def carry(self, y):
+        """Each such spot turned and shifted as a whole with the skin around it; nothing else moves."""
+        y = np.array(y, float)
+        new = y.copy()
+        for k, near in self.spots:
+            a, b = self.P[near] - self.P[near].mean(0), y[near] - y[near].mean(0)
+            U, _, V = np.linalg.svd(a.T @ b)
+            R = V.T @ np.diag([1, 1, np.sign(np.linalg.det(V.T @ U.T))]) @ U.T
+            new[k] = y[k].mean(0) + (self.P[k] - self.P[k].mean(0)) @ R.T
+        return new
+
+    def _carried(self, Y, rec):
+        if not self.spots:
+            return Y, rec
+        k, out = np.unique(np.concatenate([q[0] for q in self.spots])), []
+        for y, r in zip(Y, rec):
+            new = self.carry(y)
+            reach = 2 * np.linalg.norm(y[self.edges[:, 0]] - y[self.edges[:, 1]], axis=1).max()        # whatever can touch a triangle at such a spot
+            near = np.where((mo.nearest_index(y[k]).query(y)[0] < reach)[self.T].any(1))[0]
+            a, b = (len(self.split_known(mo.intersecting_triangles(q, self.T, subset=near)[0])[0]) for q in (y, new))
+            r["spots_moved_mm"] = round(float(np.linalg.norm(new - y, axis=1).max()) * 1000, 3) if b <= a else 0.0
+            out.append(new if b <= a else y)                                   # never at the price of a crossing
+        return out, rec
 
     def _smooth(self, F):
         G = np.asarray(F).reshape(len(F), 9)
@@ -179,10 +231,19 @@ class SkinLayer:
         k = self.defect[self.T[pairs[:, 0]]].any(1) & self.defect[self.T[pairs[:, 1]]].any(1)
         return pairs[~k], pairs[k]
 
+    def pinched(self, y):
+        """Vertices of edges where the skin is bent back on itself within one triangle; real skin always keeps some radius."""
+        a = np.abs(self.faces.signed_dihedral(y, self.T))
+        E = self.faces.edge[(a > self.o["fold_deg"]) & self.flat]
+        return np.unique(E[~(self.pin[E].all(1) | self.defect[E].any(1))])
+
     def _rings(self, pairs, rings):
         """Vertices within a few edges of the given triangles."""
+        return self._around(self.T[pairs.ravel()].ravel(), rings)
+
+    def _around(self, vertices, rings):
         m = np.zeros(len(self.P))
-        m[self.T[pairs.ravel()].ravel()] = 1
+        m[vertices] = 1
         for _ in range(rings):
             m = np.maximum(m, (self.avg @ m > 0.05).astype(float))
         return m > 0
@@ -281,9 +342,9 @@ class SkinLayer:
         return u, N[o[f]], O[o[f]]
 
     def _factor(self, kb, km, ks, hold):
-        """Scalar system shared by x, y and z; only the diagonal depends on where skin touches skin."""
+        """Scalar system shared by x, y and z. ``ks``: one value per edge."""
         _, sp, _, sl = _scipy()
-        A = (self.L.T @ sp.diags(kb) @ self.L + km * self.L + ks * (self.Le.T @ self.Le) + sp.diags(hold)).tocsr()
+        A = (self.L.T @ sp.diags(kb) @ self.L + km * self.L + self.Le.T @ sp.diags(ks) @ self.Le + sp.diags(hold)).tocsr()
         f, h = np.where(~self.pin)[0], np.where(self.pin)[0]
         return sl.splu(A[f][:, f].tocsc(), permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}, diag_pivot_thresh=0.0), A[f][:, h], f, h
 
@@ -297,7 +358,8 @@ class SkinLayer:
             kb = np.minimum(lb * ease, np.maximum(lb, o["crease_max_mm"] / 1000)) ** 4 / a
             return kb, self.L.T @ ((kb * (1 - q * q * (3 - 2 * q)))[:, None] * td) + km * mem
         km = (o["membrane_mm"] / 1000) ** 2
-        ks = (o["limit_mm"] / 1000) ** 2
+        ks0 = (o["limit_mm"] / 1000) ** 2
+        ks = np.full(len(self.edges), ks0)
         tau = (o["membrane_mm"] / o["slide_mm"]) ** 2
         R = polar(G)[0]
         td = np.einsum("cij,cj->ci", G, self.delta) * (1 - u)[:, None]
@@ -309,6 +371,7 @@ class SkinLayer:
         kb, base = bending(ease)
         E0, E1 = self.edges[:, 0], self.edges[:, 1]
         rest = self.edge_rest
+        short = np.clip((np.median(rest) / np.maximum(rest, 1e-9)) ** 2, 1, max(o["limit_short"], 1))
         cen0 = self.P[self.T].mean(1)
         VN = mo.vertex_normals(X, self.T)
         y, foot, nor, at = X.copy(), X.copy(), VN.copy(), None
@@ -338,7 +401,22 @@ class SkinLayer:
             return hold
         hold = weights()
         lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
-        first, cross, known, rounds, it, total = None, np.zeros((0, 2), int), (), 0, 0, 0
+        first, cross, known, rounds, it, total, firm, unfold = None, np.zeros((0, 2), int), (), 0, 0, 0, 0, 0
+        clean, undone = None, False
+
+        def eased(spot):                                         # more bending stiffness round a spot, fading out
+            m = spot.astype(float)
+            for _ in range(3):
+                m = 0.5 * m + 0.5 * (self.avg @ m)
+            return np.minimum(ease * (1 + (o["crease_gain"] - 1) * m), 5.0)
+
+        def harder():                                            # edges far outside the range get more say
+            if o["limit_gain"] <= 0:
+                return
+            q = np.linalg.norm(y[E0] - y[E1], axis=1) / rest
+            v = np.log(np.maximum(np.maximum(q / o["limit"][1], o["limit"][0] / np.maximum(q, 1e-6)), 1)) / np.log(o["limit_far"])
+            v = np.clip(v, 0, 1)
+            ks[:] = np.maximum(ks, ks0 * (1 + o["limit_gain"] * short * v * v * (3 - 2 * v)))
         gs, fs = [], []
         while True:
             it, total = it + 1, total + 1
@@ -364,7 +442,7 @@ class SkinLayer:
             nm = nor[E0] + nor[E1]
             nm /= np.maximum(np.linalg.norm(nm, axis=1), 1e-9)[:, None]
             c -= np.sum(c * nm, 1)[:, None] * nm                 # only sideways: skin slides, it is not pulled off the flesh
-            rhs = base + hold[:, None] * p + ks * (self.Le.T @ (e + c))
+            rhs = base + hold[:, None] * p + self.Le.T @ (ks[:, None] * (e + c))
             if target is not None:
                 rhs = rhs + kt[:, None] * target
             z = lu.solve(rhs[f] - Afh @ X[h])
@@ -393,17 +471,33 @@ class SkinLayer:
             cross, known = self.split_known(self.crossings(y))
             if first is None:
                 first = len(cross)
-            if not len(cross) or rounds == o["contact_rounds"]:
+            if not len(cross):                                   # a clean skin; from here on the worst edges may pull harder
+                clean = (y, known, plane, ease, step)
+                if firm < o["limit_rounds"] and o["limit_gain"] > 0:
+                    firm, it, gs, fs = firm + 1, 0, [], []
+                    harder()
+                    lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
+                    continue
+                bent = self.pinched(y) if unfold < o["fold_rounds"] else ()
+                if len(bent):                                    # clean, but triangles are bent back on each other: round that spot off
+                    unfold, firm, it, gs, fs = unfold + 1, min(firm, o["limit_rounds"] - 1), 0, [], []          # and look at the edges once more afterwards
+                    ease = eased(self._around(bent, 2))
+                    kb, base = bending(ease)
+                    harder()
+                    lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
+                    continue
+                break
+            if rounds == o["contact_rounds"]:
+                if clean is not None:                            # pulling harder brought back crossings that cannot be parted: undo it
+                    y, known, plane, ease, step = clean
+                    cross, undone = cross[:0], True
                 break
             rounds, it, gs, fs = rounds + 1, 0, [], []
             local = np.linalg.norm(cen0[cross[:, 0]] - cen0[cross[:, 1]], axis=1) < o["crease_mm"] / 1000
             if rounds > o["contact_rounds"] // 2:                # what is left after several rounds is smoothed as well
                 local[:] = True
             if local.any():
-                m = self._rings(cross[local], 4).astype(float)
-                for _ in range(3):
-                    m = 0.5 * m + 0.5 * (self.avg @ m)
-                ease = np.minimum(ease * (1 + (o["crease_gain"] - 1) * m), 5.0)
+                ease = eased(self._rings(cross[local], 4))
                 kb, base = bending(ease)
             if (~local).any():
                 i, nq, off = self._planes(y, self._rings(cross[~local], 3), cross[~local])
@@ -419,7 +513,7 @@ class SkinLayer:
                    "off_flesh_mm": round(float(np.abs(np.sum(d * nor, 1)).max()) * 1000, 2),
                    "slide_mm": round(float(np.linalg.norm(y - X, axis=1).max()) * 1000, 2),
                    "crossings_before_contact": first, "crossings": len(cross), "crossings_at_source_defect": len(known), "touching_vertices": int(still.sum()),
-                   "smoothed_vertices": int((ease > 1.2).sum())}, (at, still, ease)
+                   "smoothed_vertices": int((ease > 1.2).sum()), "limit_pull_undone": undone, "pinched_vertices": len(self.pinched(y))}, (at, still, ease)
 
     def _foot(self, y, X, VN, nor):
         """Nearest point of the flesh surface, never jumping to the far wall of a fold; also (triangle, weights)."""

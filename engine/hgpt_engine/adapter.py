@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from . import meshops as mo
-from .rotations import axis_angle, euler_yxz, unit
+from .rotations import axis_angle, unit
 from .skeleton import Skeleton
 from .thorax import ThoraxModel, calibrate
 

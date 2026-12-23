@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Check one version of one model completely: skeleton, skin, clothes, hands and dumbbells.
+"""Check one version of one model completely: skeleton, skin, armpits, clothes, hands and dumbbells.
 
-    python3 tools/verify.py CASE.json OUT_DIR [--parts skeleton,skin,clothes,equipment] [--definition EXERCISE.json] [--layer TEXT]
+    python3 tools/verify.py CASE.json OUT_DIR [--parts skeleton,skin,armpit,clothes,equipment] [--definition EXERCISE.json] [--layer TEXT]
         [--fast] [--workers 4]
 
 Full verification is the default: every frame, every moment half-way between two frames, every vertex and triangle. ``--fast`` samples frames
@@ -15,11 +15,11 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine import mesh_checks as mc                                   # noqa: E402
 from hgpt_engine.adapter import thorax_of                                   # noqa: E402
+from hgpt_engine.axilla import check_armpit                                 # noqa: E402
 from hgpt_engine.case import Case                                           # noqa: E402
 from hgpt_engine.checks import FORMAT, merge                                # noqa: E402
 from hgpt_engine.cloth_checks import check_clothes                          # noqa: E402
@@ -30,7 +30,7 @@ from hgpt_engine.ownership import audit                                     # no
 from hgpt_engine.skeleton_checks import check_skeleton                      # noqa: E402
 
 HERE = Path(__file__).resolve().parent.parent
-PARTS = ("skeleton", "skin", "clothes", "equipment")
+PARTS = ("skeleton", "skin", "armpit", "clothes", "equipment")
 
 
 def main(argv=None):
@@ -60,6 +60,8 @@ def main(argv=None):
             ctx = mc.SurfaceContext(rest, st.body.tris, st.body.edges, st.regions(), st.body.name)
             cl, series = mc.check_surface(ctx, st.positions, st.n, None, mode=mode, model=model, version=version, workers=o.workers, rest_positions=rest,
                                           rotations=lambda t: polar(st.matrices(st.body, t)[:, :, :3])[0], layer_hint=o.layer)
+        elif part == "armpit":
+            cl, series = check_armpit(st, mode=mode, model=model, version=version, workers=o.workers, layer_hint=o.layer)
         elif part == "clothes":
             if not c.others:
                 continue

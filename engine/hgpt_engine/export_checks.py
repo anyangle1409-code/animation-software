@@ -7,6 +7,8 @@ the two frames.
 """
 from __future__ import annotations
 
+import hashlib
+
 import numpy as np
 
 from . import meshops as mo
@@ -37,9 +39,35 @@ def vertex_map(shown, case):
     return out
 
 
+def _normals():
+    """Surface directions, worked out once for a surface that returns (the same to a billionth of a metre: both repetitions, up and down)."""
+    kept = {}
+
+    def f(name, X, tris):
+        k = (name, hashlib.blake2b(np.round(X * 1e9).astype(np.int64).tobytes(), digest_size=16).digest())
+        if k not in kept:
+            kept[k] = mo.vertex_normals(X, tris)
+        return kept[k]
+    return f
+
+
+def cut_off(player):
+    """{mesh: (lowest strength, highest strength, mm)}: how far the surface would be off in a program that limits shape strengths to 0..1."""
+    out = {}
+    for d in player.meshes:
+        W = [v for node, path, _, v, _ in player.curves if path == "weights" and node == d["node"]]
+        if W and d["shapes"]:
+            w = np.concatenate(W)
+            off = np.unique(np.clip(w, 0, 1) - w, axis=0)
+            V = np.stack([p for p, _ in d["shapes"]])
+            mm = max((np.linalg.norm(np.tensordot(q, V, axes=(0, 0)), axis=1).max() * 1000 for q in off if np.abs(q).max() > 1e-6), default=0.0)
+            out[d["name"]] = (float(w.min()), float(w.max()), float(mm))
+    return out
+
+
 def check_export(case, shown, mode=FULL, step=4, subframes=1, fps=20.0, stage_name="exported file", version="", reference=None):
     """(CheckList, series). ``reference(t, mesh)``: the geometry to compare with; by default the engine's played form."""
-    st = case.stage
+    st, normals = case.stage, _normals()
     cl = CheckList("export", st.pkg.meta["name"], version or case.version)
     times = [float(t) for t in frame_list(st.n, mode, step)]
     if mode == FULL and subframes:
@@ -65,7 +93,7 @@ def check_export(case, shown, mode=FULL, step=4, subframes=1, fps=20.0, stage_na
                 e = np.where(ok, np.linalg.norm(d["P"] - X[np.where(ok, d["vid"], 0)], axis=1), np.inf) * 1000
                 seen[n] = len(d["vid"])
                 if d["N"] is not None:
-                    a = mo.angle_deg(d["N"], mo.vertex_normals(X, m.tris)[np.where(ok, d["vid"], 0)])
+                    a = mo.angle_deg(d["N"], normals(n, X, m.tris)[np.where(ok, d["vid"], 0)])
             err[n].append(float(np.max(e)))
             turn[n].append(float(np.percentile(a, 99)))
         P, B = st.pose(t), shown.bones(t / fps)
@@ -99,6 +127,10 @@ def check_export(case, shown, mode=FULL, step=4, subframes=1, fps=20.0, stage_na
     if case.solids:
         cl.series("export.equipment", "Dumbbells are in the right place", dumb, *BONE_MM, every, frames=times, unit="mm", region="dumbbells", problem="a dumbbell is early, late or displaced", layer=stage_name)
         cl.series("export.equipment_turns", "Dumbbells are turned the right way", dspin, *BONE_DEG, every, frames=times, unit="deg", region="dumbbells", problem="a dumbbell is turned wrongly", layer=stage_name)
+    cut = cut_off(shown) if hasattr(shown, "curves") else {}
+    for n, (lo, hi, mm) in cut.items():
+        cl.add("export.shape_range", f"Shape strengths stay between 0 and 1: {n}", "fail" if mm > POSITION_MM[1] else ("warn" if mm > POSITION_MM[0] else "ok"), every, value=mm, unit="mm off where strengths are cut off", expected=f"up to {POSITION_MM[0]:g}",
+               problem="programs that cut off shape strengths outside 0 to 1 (Blender's importer, some game engines) would show a wrong shape", layer=stage_name, note=f"strengths from {lo:.3f} to {hi:.3f}")
     late = abs(shown.duration - (st.n - 1) / fps) * 1000
     cl.add("export.duration", "The exercise lasts as long as planned", "fail" if late > TIME_MS[1] else ("warn" if late > TIME_MS[0] else "ok"), every, value=late, unit="ms off", expected=f"up to {TIME_MS[0]:g}",
            problem="the exercise is too short or too long", layer=stage_name, note=f"{shown.duration:.3f} s, {st.n} frames at {fps:g} per second")

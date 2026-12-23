@@ -238,38 +238,38 @@ def signed_volume(P, tris):
     return float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6.0)
 
 
-def capped_region_volume(P, tris):
+def boundary_loops(tris):
+    """Border loops of an open patch as vertex lists, directed as in their triangles."""
+    be, out, nxt = EdgeFaces(tris).boundary_edges, [], {}
+    for a, b in be:
+        nxt.setdefault(int(a), []).append(int(b))
+    for a0 in list(nxt):
+        while nxt.get(a0):
+            loop, a = [a0], a0
+            while nxt.get(a):
+                b = nxt[a].pop()
+                if b == a0:
+                    break
+                loop.append(b)
+                a = b
+                if len(loop) > len(be) + 1:
+                    break
+            if len(loop) >= 3:
+                out.append(np.array(loop))
+    return out
+
+
+def capped_region_volume(P, tris, loops=None):
     """Volume of an open surface patch closed by fans from each boundary loop's centroid.
 
     The same patch and the same closing rule are used at rest and posed, so the *ratio* is a
     fair measure of local volume change even though the caps themselves are artificial.
     """
     P = np.asarray(P, float)
-    ef = EdgeFaces(tris)
-    be = ef.boundary_edges
     vol = signed_volume(P, tris)
-    if len(be):
-        nxt = {}
-        for a, b in be:
-            nxt.setdefault(int(a), []).append(int(b))
-        used = set()
-        for a0 in list(nxt):
-            while nxt.get(a0):
-                loop, a = [a0], a0
-                while nxt.get(a):
-                    b = nxt[a].pop()
-                    if b == a0:
-                        break
-                    loop.append(b)
-                    a = b
-                    if len(loop) > len(be) + 1:
-                        break
-                if len(loop) >= 3:
-                    L = np.array(loop)
-                    c = P[L].mean(axis=0)
-                    p, q = P[L], P[np.roll(L, -1)]
-                    vol -= float(np.einsum("ij,ij->i", np.broadcast_to(c, p.shape), np.cross(p, q)).sum() / 6.0)
-                used.add(a0)
+    for L in boundary_loops(tris) if loops is None else loops:
+        p, q = P[L], P[np.roll(L, -1)]
+        vol -= float(np.einsum("ij,ij->i", np.broadcast_to(p.mean(axis=0), p.shape), np.cross(p, q)).sum() / 6.0)
     return vol
 
 

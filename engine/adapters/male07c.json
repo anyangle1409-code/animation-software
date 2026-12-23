@@ -1,0 +1,227 @@
+{
+ "format": "hgpt.model_adapter/1",
+ "model": "male07c",
+ "sex": "male",
+ "source_file": "HGPT_Male_Rig_07c_StandingCleanup_WIP_PROXY.blend",
+ "source_sha256": "e9448c688d2ae83bc35c18678a353449e226c638298feef1482f123ac74b55a0",
+ "status": "standing appearance approved and locked; movement not approved",
+ "side_mapping": {
+  "right": "_l",
+  "left": "_r",
+  "note": "bone suffix _l is on the ANATOMICAL RIGHT"
+ },
+ "axes": {
+  "forward": [
+   0,
+   -1,
+   0
+  ],
+  "up": [
+   0,
+   0,
+   1
+  ]
+ },
+ "bone_roles": {
+  "thorax": "spine_03",
+  "clavicle": "clavicle",
+  "scapula": "scapula",
+  "humerus": "upperarm",
+  "forearm": "forearm",
+  "forearm_twist": "forearm_tw1",
+  "hand": "hand"
+ },
+ "ownership": {
+  "engine_anatomical": {
+   "meaning": "posed by the engine; nothing else may move them",
+   "bones": [
+    "root",
+    "pelvis",
+    "spine_01",
+    "spine_02",
+    "spine_03",
+    "neck",
+    "head",
+    "clavicle_l",
+    "clavicle_r",
+    "scapula_l",
+    "scapula_r",
+    "upperarm_l",
+    "upperarm_r",
+    "forearm_l",
+    "forearm_r",
+    "forearm_tw1_l",
+    "forearm_tw1_r",
+    "hand_l",
+    "hand_r",
+    "thumb_01_l",
+    "thumb_01_r",
+    "thumb_02_l",
+    "thumb_02_r",
+    "thumb_03_l",
+    "thumb_03_r",
+    "index_01_l",
+    "index_01_r",
+    "index_02_l",
+    "index_02_r",
+    "index_03_l",
+    "index_03_r",
+    "middle_01_l",
+    "middle_01_r",
+    "middle_02_l",
+    "middle_02_r",
+    "middle_03_l",
+    "middle_03_r",
+    "ring_01_l",
+    "ring_01_r",
+    "ring_02_l",
+    "ring_02_r",
+    "ring_03_l",
+    "ring_03_r",
+    "pinky_01_l",
+    "pinky_01_r",
+    "pinky_02_l",
+    "pinky_02_r",
+    "pinky_03_l",
+    "pinky_03_r",
+    "metacarpal_index_l",
+    "metacarpal_index_r",
+    "metacarpal_middle_l",
+    "metacarpal_middle_r",
+    "metacarpal_ring_l",
+    "metacarpal_ring_r",
+    "metacarpal_pinky_l",
+    "metacarpal_pinky_r",
+    "thigh_l",
+    "thigh_r",
+    "shin_l",
+    "shin_r",
+    "foot_l",
+    "foot_r",
+    "toe_l",
+    "toe_r"
+   ]
+  },
+  "engine_follower": {
+   "meaning": "model helper that represents an engine bone on the skin; the engine writes it and its own drivers are switched off, so the motion is applied once",
+   "bones": [
+    "scap_glide_l",
+    "scap_glide_r"
+   ],
+   "follows": {
+    "scap_glide_l": "scapula_l",
+    "scap_glide_r": "scapula_r"
+   }
+  },
+  "model_helper": {
+   "meaning": "kept at rest relative to its parent; carries no skin weight in this motion",
+   "bones": [
+    "arm_ref_l",
+    "arm_ref_r",
+    "shoulder_cap_l",
+    "shoulder_cap_r",
+    "muscle_lat_l",
+    "muscle_lat_r",
+    "muscle_trap_l",
+    "muscle_trap_r",
+    "muscle_pec_l",
+    "muscle_pec_r",
+    "hip_crease_l",
+    "hip_crease_r",
+    "forearm_tw0_l",
+    "forearm_tw0_r"
+   ]
+  }
+ },
+ "deformation": {
+  "layers": [
+   "armature skinning",
+   "shape keys (13)",
+   "no modifiers other than Armature",
+   "no bone constraints"
+  ],
+  "corrective_families": {
+   "CONTACT_ADD": {
+    "side_split": true,
+    "intended_for": "arm hanging against the trunk",
+    "driver": "rotation difference",
+    "engine_policy": "model"
+   },
+   "FOLD": {
+    "side_split": false,
+    "intended_for": "shoulder elevation 55 / 105 / 170 deg",
+    "driver": "max of both arms: one raised arm fires both sides",
+    "engine_policy": "evaluated by ablation"
+   },
+   "ELBOW": {
+    "side_split": true,
+    "intended_for": "elbow flexion 90-150 deg about the rest forearm plane",
+    "driver": "total rotation between upper arm and forearm",
+    "engine_policy": "evaluated by ablation; authored flexion plane is about 50 deg away from the sculpted hinge"
+   }
+  }
+ },
+ "landmark_rules": {
+  "IJ_height_ratio": 0.822,
+  "IJ_depth_mm": 8,
+  "IJ_to_PX_ratio": 0.1116,
+  "PX_depth_mm": 10,
+  "C7_height_ratio": 0.857,
+  "C7_depth_mm": 12,
+  "C7_to_T8_ratio": 0.1126,
+  "T8_depth_mm": 12,
+  "SC_lateral_mm": 25,
+  "SC_behind_IJ_mm": 7,
+  "SC_above_IJ_mm": 0,
+  "AC_depth_mm": 9,
+  "scapula_scale": {
+   "breadth": 1.17,
+   "height": 1.1,
+   "note": "larger than the stature average so that the medial border and lower angle agree with the sculpted relief; inside the published adult range (see calibration z-scores)"
+  },
+  "scapula_depth_mm": {
+   "TS": 24,
+   "AI": 24,
+   "AA": 11
+  },
+  "scapula_rest_prior_deg": {
+   "internal_rotation": 35,
+   "upward_rotation": 5,
+   "anterior_tilt": 10
+  },
+  "elbow_hinge_toward_front_deg": 10,
+  "epicondyle_depth_mm": 7,
+  "epicondyle_half_width_mm": 34,
+  "styloid_depth_mm": 5,
+  "thorax_tissue": {
+   "front_tissue": 0.011,
+   "back_tissue": 0.026,
+   "side_tissue": 0.011,
+   "side_tissue_upper": 0.032
+  },
+  "sources": [
+   "ANSUR II prediction of suprasternale height (project proportion audit, body_v2/draft_v5n)",
+   "older 1.82 m project landmark set for the IJ-PX length",
+   "data/evidence_v1.json: scapula_size, scapula_rest_posture, cage_dimensions"
+  ],
+  "scapula_rib_gap_mm": {
+   "TS": 18,
+   "AI": 16,
+   "SB": 24
+  }
+ },
+ "limitations": [
+  "scapula bone origin is an inherited rigging layout, not the acromioclavicular joint; use the AC landmark",
+  "elbow joint bone origin is medial of the middle of the elbow section; use the EJC landmark",
+  "clavicle bone tail lies at the skin surface, above the anatomical AC joint",
+  "every polygon is stored flat-shaded; smooth normals must be generated for display",
+  "shoulder breadth is well above the stature average, so the scapula template is scaled up and still cannot be verified by imaging"
+ ],
+ "landmark_depth_exceptions_mm": {
+  "EL": [
+   3,
+   30,
+   "the elbow section is far wider than the bone (heavy brachioradialis relief), so the lateral epicondyle lies deeper than usual"
+  ]
+ }
+}

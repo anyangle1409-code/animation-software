@@ -1,0 +1,203 @@
+{
+ "format": "hgpt.model_adapter/1",
+ "model": "female_r78w",
+ "sex": "female",
+ "source_file": "r78.blend",
+ "source_sha256": "614de6f56505a3bc215e8d0b124fc97d45d2768ca94f93756644106ac811f77c",
+ "status": "test source only; the female model is developed elsewhere. Working body of r78, first Armature layer only",
+ "side_mapping": {
+  "right": "_l",
+  "left": "_r",
+  "note": "bone suffix _l is on the ANATOMICAL RIGHT"
+ },
+ "axes": {
+  "forward": [
+   0,
+   -1,
+   0
+  ],
+  "up": [
+   0,
+   0,
+   1
+  ]
+ },
+ "bone_roles": {
+  "thorax": "spine_03",
+  "clavicle": "clavicle",
+  "scapula": "scapula",
+  "humerus": "upperarm",
+  "forearm": "forearm",
+  "forearm_twist": "forearm_tw1",
+  "hand": "hand"
+ },
+ "ownership": {
+  "engine_anatomical": {
+   "meaning": "posed by the engine; nothing else may move them",
+   "bones": [
+    "root",
+    "pelvis",
+    "spine_01",
+    "spine_02",
+    "spine_03",
+    "neck",
+    "head",
+    "clavicle_l",
+    "clavicle_r",
+    "scapula_l",
+    "scapula_r",
+    "upperarm_l",
+    "upperarm_r",
+    "forearm_l",
+    "forearm_r",
+    "forearm_tw1_l",
+    "forearm_tw1_r",
+    "hand_l",
+    "hand_r",
+    "thumb_01_l",
+    "thumb_01_r",
+    "thumb_02_l",
+    "thumb_02_r",
+    "thumb_03_l",
+    "thumb_03_r",
+    "index_01_l",
+    "index_01_r",
+    "index_02_l",
+    "index_02_r",
+    "index_03_l",
+    "index_03_r",
+    "middle_01_l",
+    "middle_01_r",
+    "middle_02_l",
+    "middle_02_r",
+    "middle_03_l",
+    "middle_03_r",
+    "ring_01_l",
+    "ring_01_r",
+    "ring_02_l",
+    "ring_02_r",
+    "ring_03_l",
+    "ring_03_r",
+    "pinky_01_l",
+    "pinky_01_r",
+    "pinky_02_l",
+    "pinky_02_r",
+    "pinky_03_l",
+    "pinky_03_r",
+    "metacarpal_index_l",
+    "metacarpal_index_r",
+    "metacarpal_middle_l",
+    "metacarpal_middle_r",
+    "metacarpal_ring_l",
+    "metacarpal_ring_r",
+    "metacarpal_pinky_l",
+    "metacarpal_pinky_r",
+    "thigh_l",
+    "thigh_r",
+    "shin_l",
+    "shin_r",
+    "foot_l",
+    "foot_r",
+    "toe_l",
+    "toe_r"
+   ]
+  },
+  "model_constrained_helper": {
+   "meaning": "deforming helper moved by the model's own constraints from engine bones; the engine evaluates and measures it but never writes it",
+   "bones": [
+    "upperarm_tw0_l",
+    "upperarm_tw0_r",
+    "shoulder_helper_l",
+    "shoulder_helper_r"
+   ],
+   "constraints": {
+    "upperarm_tw0": "DAMPED_TRACK to upperarm",
+    "shoulder_helper": "COPY_ROTATION 0.5 of upperarm_tw0"
+   }
+  },
+  "model_helper": {
+   "meaning": "no independent motion in this exercise",
+   "bones": [
+    "breast_l",
+    "breast_r",
+    "forearm_tw0_l",
+    "forearm_tw0_r"
+   ]
+  }
+ },
+ "deformation": {
+  "layers": [
+   "armature skinning (first Armature modifier)",
+   "not used by the engine: HGPT_ArmVolume (dual-quaternion arm layer), HGPT_ShoulderSmooth, HGPT_PitSmooth, HGPT_PitSmooth2, HGPT_FoldRelax_L/R, five geometry-node shape layers, three masks"
+  ],
+  "corrective_families": {
+   "blender_modifier_stack": {
+    "side_split": false,
+    "intended_for": "one hand-tuned press in Blender",
+    "driver": "modifiers and keyed node inputs",
+    "engine_policy": "off: cannot run in the viewer and is tuned to another motion; measured in the smoothing study"
+   }
+  }
+ },
+ "landmark_rules": {
+  "IJ_height_ratio": 0.822,
+  "IJ_depth_mm": 8,
+  "IJ_to_PX_ratio": 0.1116,
+  "PX_depth_mm": 12,
+  "C7_height_ratio": 0.857,
+  "C7_depth_mm": 12,
+  "C7_to_T8_ratio": 0.1126,
+  "T8_depth_mm": 12,
+  "SC_lateral_mm": 25,
+  "SC_behind_IJ_mm": 7,
+  "SC_above_IJ_mm": 0,
+  "AC_depth_mm": 9,
+  "scapula_scale": {
+   "breadth": 0.99,
+   "height": 0.96,
+   "note": "published female/male scapula length ratio about 0.88"
+  },
+  "scapula_depth_mm": {
+   "TS": 15,
+   "AI": 13,
+   "AA": 10
+  },
+  "scapula_rest_prior_deg": {
+   "internal_rotation": 35,
+   "upward_rotation": 5,
+   "anterior_tilt": 10
+  },
+  "elbow_hinge_toward_front_deg": 10,
+  "epicondyle_depth_mm": 7,
+  "epicondyle_half_width_mm": 30,
+  "styloid_depth_mm": 5,
+  "thorax_tissue": {
+   "front_tissue": 0.01,
+   "back_tissue": 0.02,
+   "side_tissue": 0.011,
+   "side_tissue_upper": 0.022
+  },
+  "sources": [
+   "ANSUR II prediction of suprasternale height (project proportion audit, body_v2/draft_v5n)",
+   "older 1.82 m project landmark set for the IJ-PX length",
+   "data/evidence_v1.json: scapula_size, scapula_rest_posture, cage_dimensions"
+  ],
+  "scapula_rib_gap_mm": {
+   "TS": 13,
+   "AI": 11,
+   "SB": 18
+  },
+  "GH_sigma_mm": 5.0
+ },
+ "limitations": [
+  "the baked export body R78T_Body must NOT be used at rest: its basis is a mean shape for its own press, with shoulders 30-35 mm too high (found by the owner, 23 Dec 2026)",
+  "glenohumeral bone head sits closer to the top of the shoulder than expected; recorded, not moved",
+  "garments: supplied bra and shorts with their own skin weights; the current bra design (R61) has no skin weights and follows the body by a Blender-only modifier"
+ ],
+ "body_object": "HGPT_Female_Body_ChestRebuild_WORKING",
+ "hidden_under_garments": [
+  "HGPT_HIDE_UNDER_SPORTSBRA_SUPPLIED",
+  "HGPT_HIDE_UNDER_SHORTS_SUPPLIED",
+  "HGPT_HIDE_UNDER_SHOES"
+ ]
+}

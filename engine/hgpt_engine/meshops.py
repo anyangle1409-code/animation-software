@@ -577,3 +577,103 @@ def ramp(values, lo, hi, stops=((0.17, 0.32, 0.63), (0.44, 0.68, 0.82), (0.93, 0
     f = (t - i)[:, None]
     S = np.asarray(stops)
     return S[i] * (1 - f) + S[i + 1] * f
+
+
+# ------------------------------------------------------------- planar sections
+def section_loops(P, tris, point, normal):
+    """Ordered outlines where a plane cuts a surface: list of ``(points (k,3), closed)``.
+
+    Neighbouring triangles are chained through their shared edges, so two separate parts that
+    pass through the same plane (an arm beside the trunk, two fingers) give two separate loops.
+    """
+    P, tris = np.asarray(P, float), np.asarray(tris)
+    d = (P - np.asarray(point, float)) @ (np.asarray(normal, float) / np.linalg.norm(normal))
+    neg = d < 0
+    c = neg[tris].sum(1)
+    t = tris[(c > 0) & (c < 3)]
+    if not len(t):
+        return []
+    ends = []
+    for i in range(3):
+        a, b = t[:, i], t[:, (i + 1) % 3]
+        ends.append((neg[a] != neg[b], np.minimum(a, b), np.maximum(a, b)))
+    n = len(P)
+    keys = np.stack([np.where(m, lo * n + hi, -1) for m, lo, hi in ends], 1)
+    keys.sort(axis=1)                                            # exactly two valid keys per triangle
+    pair = keys[:, 1:]
+    uk, inv = np.unique(pair, return_inverse=True)
+    inv = inv.reshape(-1, 2)
+    lo, hi = uk // n, uk % n
+    s = d[lo] / (d[lo] - d[hi])
+    X = P[lo] + s[:, None] * (P[hi] - P[lo])
+    nb = [[] for _ in uk]
+    for a, b in inv:
+        nb[a].append(b)
+        nb[b].append(a)
+    seen, loops = np.zeros(len(uk), bool), []
+    for start in sorted(range(len(uk)), key=lambda i: len(nb[i])):   # open ends first
+        if seen[start]:
+            continue
+        chain, cur, prev = [start], start, -1
+        seen[start] = True
+        while True:
+            nxt = [x for x in nb[cur] if x != prev and not seen[x]]
+            if not nxt:
+                break
+            prev, cur = cur, nxt[0]
+            seen[cur] = True
+            chain.append(cur)
+        closed = len(chain) > 2 and start in nb[cur]
+        loops.append((X[chain], closed))
+    return loops
+
+
+def loop_plane_coords(L, point, normal, xdir):
+    n = np.asarray(normal, float) / np.linalg.norm(normal)
+    e1 = np.asarray(xdir, float) - (np.asarray(xdir, float) @ n) * n
+    e1 /= np.linalg.norm(e1)
+    q = np.asarray(L, float) - np.asarray(point, float)
+    return np.column_stack([q @ e1, q @ np.cross(n, e1)])
+
+
+def winding_number(xy, p=(0.0, 0.0)):
+    """How many times a closed 2D polygon goes round ``p`` (0 = outside)."""
+    q = np.asarray(xy, float) - np.asarray(p, float)
+    a = np.arctan2(q[:, 1], q[:, 0])
+    da = np.diff(np.append(a, a[0]))
+    return int(np.round(np.sum((da + np.pi) % (2 * np.pi) - np.pi) / (2 * np.pi)))
+
+
+def polygon_area(xy):
+    x, y = np.asarray(xy, float).T
+    return 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
+
+
+def enclosing_loop(loops, point, normal):
+    """The smallest closed section loop that goes round ``point`` (None if there is none)."""
+    h = np.array([1.0, 0, 0]) if abs(np.asarray(normal)[0]) < 0.8 * np.linalg.norm(normal) else np.array([0, 1.0, 0])
+    best, area = None, np.inf
+    for L, closed in loops:
+        if not closed or len(L) < 6:
+            continue
+        xy = loop_plane_coords(L, point, normal, h)
+        if winding_number(xy) != 0 and abs(polygon_area(xy)) < area:
+            best, area = L, abs(polygon_area(xy))
+    return best
+
+
+def ray_radius(xy, theta):
+    """Outermost hit of a ray from the origin at angle ``theta`` with a closed 2D polyline (nan: no hit)."""
+    a = np.asarray(xy, float)
+    b = np.roll(a, -1, axis=0)
+    out = np.full(len(np.atleast_1d(theta)), np.nan)
+    for i, th in enumerate(np.atleast_1d(theta)):
+        u, v = np.array([np.cos(th), np.sin(th)]), np.array([-np.sin(th), np.cos(th)])
+        pa, pb = a @ v, b @ v
+        m = (pa < 0) != (pb < 0)
+        if m.any():
+            s = pa[m] / (pa[m] - pb[m])
+            r = (a[m] + s[:, None] * (b[m] - a[m])) @ u
+            if (r > 0).any():
+                out[i] = r[r > 0].max()
+    return out

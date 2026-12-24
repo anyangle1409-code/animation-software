@@ -280,6 +280,28 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 | What it says about a standing dumbbell press | rest anatomy of the elbow |
 | Confidence | medium for the means, low for the deviations |
 
+### Moment arms of the muscles crossing the anatomical shoulder
+
+`ackland_2008_lever_arms` · **JUDGE of directions only (no numbers were given)**
+
+| | |
+|---|---|
+| Authors | Ackland DC, Pak P, Richardson M, Pandy MG |
+| Year | 2008 |
+| Where | J Anat 213(4):383-390; PMC2644775 |
+| How it was measured | tendon-excursion measurements on whole upper limbs |
+| Who | eight cadaver upper limbs |
+| Movement | abduction and flexion of the upper arm |
+| Plane of the arm | coronal and sagittal |
+| Load | none |
+| Zero position | not in the excerpt |
+| Angle convention | not in the excerpt |
+| Kind of number | direction in which a muscle turns the arm |
+| Values | `abduction_most_effective` middle deltoid / anterior deltoid; `adduction_most_effective` teres major / latissimus dorsi, middle and lower fibres / pectoralis major, middle and lower fibres; `largest_extension` teres major / posterior deltoid |
+| Spread | sizes in millimetres are not in the excerpt and are not used |
+| What it says about a standing dumbbell press | judges the direction in which the modelled muscles would turn the arm; says nothing about load, activation or force |
+| Confidence | medium |
+
 ### Rib cage dimensions from CT
 
 `cage_dimensions` · **SIZE: used to build the rib cage and the shoulder blade**

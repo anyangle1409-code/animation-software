@@ -33,6 +33,7 @@ from hgpt_engine.case import Case                             # noqa: E402
 from hgpt_engine.equipment_checks import equipment_pose       # noqa: E402
 from hgpt_engine.export import equipment_parts, solid_parts   # noqa: E402
 from hgpt_engine.gltf import C, continuous                    # noqa: E402
+from hgpt_engine.ownership import followers                   # noqa: E402
 from hgpt_engine.rotations import to_quat_wxyz                # noqa: E402
 
 LINEAR = 1
@@ -95,7 +96,7 @@ def played_object(r, tris, arm, order, frames, collection, colour):
 def animate_bones(case, arm, frames):
     """Keys for the bones the engine moves; the other helpers keep their own drivers and constraints."""
     st = case.stage
-    keyed = {n for b in st.bases for n in b} | set(st.ev.overrides)
+    keyed = ({n for b in st.bases for n in b} | set(st.ev.overrides) | set(followers(st.cfg or {}))) & set(st.pkg.bones)
     if arm.animation_data:
         if arm.animation_data.action:
             arm.animation_data.action = None                   # another movement saved in the source

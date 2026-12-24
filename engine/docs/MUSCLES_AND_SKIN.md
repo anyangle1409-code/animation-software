@@ -2,8 +2,8 @@
 
 How v0.3 makes the soft parts of the shoulder follow the bones, what was tried, and what it cannot do yet.
 
-Code: `muscle_layer.py`, `lattice.py`, `tissue.py`, `skin_layer.py`, `axilla.py`, `hand_tissue.py`, `garment.py`; data: `data/muscle_layer_v2.json`.
-Tests: `tests/test_tissue.py`, `tests/test_skin_layer.py`, `tests/test_axilla.py`, `tests/test_cloth.py`.
+Code: `muscle_layer.py`, `muscle_checks.py`, `lattice.py`, `tissue.py`, `skin_layer.py`, `axilla.py`, `hand_tissue.py`, `garment.py`; data: `data/muscle_layer_v2.json`.
+Tests: `tests/test_muscles.py`, `tests/test_tissue.py`, `tests/test_skin_layer.py`, `tests/test_axilla.py`, `tests/test_cloth.py`.
 
 **This is geometry.** It says how long, thick and wide a muscle is in a pose. It does not say whether the muscle is working, how hard, or what force it makes. The attachment lines follow standard descriptions from anatomy books,
 placed on this model's landmarks; they were not measured from scans.
@@ -15,24 +15,55 @@ Fifteen muscles or muscle parts per side: front, side and back of the deltoid; u
 For every one the data file holds: a line of origin and a line of insertion, each fixed to its bone; the number of fibres between them; sheet or round belly; thickness; how much of either end is tendon;
 which bones and surfaces the fibres have to go round; and its neighbours.
 
-- **Fibre paths.** Every fibre takes the shortest way that does not cut through the ribs, the ball of the joint or the shaft of the upper arm.
+- **Fibre paths.** Every fibre takes the shortest way round its obstacles: the ribs, the ball of the joint, the shaft of the upper arm, the tip of the shoulder blade.
+- **The right side of the joint.** Round a ball there are always two ways. For the latissimus and the teres major the data file also says on which side they pass: the ball on its outer lower side, carried along by the shoulder blade, and the shaft on its inner side, in the upper arm's own directions.
 - **Belly and tendon.** Only the belly gets shorter or longer. Tendons keep their length.
 - **Volume.** A belly that gets shorter becomes thicker, one that gets longer becomes thinner, at the same volume. A muscle never just swells because it is "used".
 - **Neighbours.** All muscles share one block of flesh, so one that thickens pushes the next one aside.
 
-Relative lengths through the press (1.00 = standing), start → top:
+Relative lengths through the press (1.00 = standing), average of all fibres, both sides alike to 0.02:
 
-| Muscle | Male | What it means for the shape |
-|---|---|---|
-| Deltoid (three parts) | 0.62 – 0.94 | shorter and thicker: the cap of the shoulder rises |
-| Chest, upper part | 0.71 – 0.77 | shorter |
-| Chest, lower part | 0.83 → 1.38 | goes from slack to stretched: the front fold |
-| Latissimus | 1.04 → 1.51 | strongly stretched: the back fold |
-| Teres major | 1.43 – 1.51 | strongly stretched from the start |
-| Triceps, long head | 1.13 – 1.20 | a little longer |
-| Biceps | 0.94 – 0.95 | nearly unchanged |
+| Muscle | Male, start → top | Female, start → top | What it means for the shape |
+|---|---|---|---|
+| Front of the deltoid | 0.95 → 0.67 | 1.00 → 0.76 | shorter and thicker |
+| Side of the deltoid | 0.88 → 0.65 | 0.92 → 0.73 | shorter and thicker: the cap of the shoulder rises |
+| Back of the deltoid | 1.02 → 0.84 | 1.04 → 0.89 | a little shorter |
+| Chest, upper part | 0.99 → 0.74 | 1.02 → 0.77 | shorter |
+| Chest, lower part | 1.07 → 1.11 | 1.16 → 1.24 | a little longer; its lowest fibres go from slack to stretched and form the front fold |
+| Latissimus | 1.25 → 1.43 | 1.28 → 1.51 | strongly stretched: the back fold |
+| Teres major | 1.40 → 1.61 | 1.46 → 1.72 | strongly stretched from the start |
+| Serratus | 0.94 → 0.81 | 0.91 → 0.72 | shorter: it holds the blade round the ribs |
+| Triceps, long head | 1.21 → 1.16 | 1.20 → 1.18 | longer |
+| Biceps | 0.85 → 0.95 | 0.89 → 0.98 | nearly unchanged at the top, shorter while the elbow is bent |
 
-The woman's figures are similar (latissimus up to 1.61, teres major up to 1.64). Fibres that still cut a little into a bone model: latissimus 2.3 mm and teres major 3.2 mm on the male, teres major 5.5 mm on the female; all others 0.
+### Three checks of the muscles themselves
+
+`muscle_checks.py` looks at every muscle at all 160 frames and half-way between them:
+
+| Check | Limits (provisional) | Male | Female |
+|---|---|---|---|
+| no muscle runs through a bone | 1 / 5 mm deep | 0.0 mm / 0.0 mm | 0.0 mm / 0.0 mm |
+| no muscle jumps from one moment to the next | 5 / 12 mm away from an even movement | 4.4 mm / 4.3 mm | 2.7 mm / 4.1 mm |
+| the muscles that lift the arm really lift, those that lower it really lower | 3 mm lever arm in the published direction | all right; smallest 14 mm / 14 mm | all right; smallest 4 mm / 4 mm |
+
+The third check is independent: the directions come from a study of eight cadaver arms (Ackland and others 2008, see `EVIDENCE.md`), which had no part in building the muscle lines. Only the directions are compared, because the excerpt we could read gives no sizes.
+v0.2 had no muscles that shape the body, so these three checks exist for v0.3 only.
+
+### A mistake that was found and repaired
+
+Until the last round the latissimus and the teres major knew nothing of the ball of the joint and ran straight through it: up to 4.6 and 12.9 mm deep on the male, 13.4 and 15.1 mm on the female over the whole lift. An earlier version of this page gave 2.3 to 5.5 mm; those were readings from single poses.
+Adding the ball alone was not enough: the lines then slipped to the wrong side of it while the arm went up and jumped by up to 53 mm between two half-frames. Only the fixed side cured both.
+
+| Rule tried for these two muscles | Result |
+|---|---|
+| ball and shaft as obstacles, no side given | jumps of 18 to 53 mm |
+| start every pose from the standing line, carried along by the bones | still slips in several arm positions |
+| ball passed on the lower side only | jumps of 11 to 48 mm |
+| ball passed on the inner lower side | jumps of 8 to 70 mm |
+| **ball on the outer lower side, shaft on the inner side** | **no cut, no jump: in use** |
+
+**Where this holds:** on the test skeleton the lines stay steady (steps of 2 to 5 mm) for lifts from straight sideways to 60° forward with the arm turned up to 60° either way.
+At 60° forward *and* turned fully outward they jump by up to 19 mm; at 90° straight forward and turned outward by about 70 mm. A front raise would need another rule for these two muscles. The jump check reports it.
 
 ## 2. The flesh
 
@@ -81,13 +112,14 @@ All limits are provisional: no published norm for them was available. Every faul
 | Ligament from the coracoid that lifts the armpit floor from 50° on | helps the shape of the floor; opens no hollow on the female | in use, experimental |
 | Flesh of a stretched muscle led to the muscle's shortest way round the bones | crushes flesh between muscle and ribs, up to 125 self-crossings; the bulge behind the armpit stays | **rejected** |
 | Tension along the fibres of a stretched muscle | no crossings, but no visible gain either | **rejected** |
+| Latissimus and teres major led round the ball of the joint on a fixed side | no more cuts through bone; the crease on top of the male's left shoulder is softer; the bulge behind the armpit stays | in use |
 
 ## 7. What it cannot do yet
 
 - **Male, top of the lift:** a lobe of flesh hangs behind the armpit at the lower outer edge of the shoulder blade, with a fold above it. It is flesh of the latissimus region that does not get out of the way when the blade's lower corner swings forward.
-- **Male, left side:** 89 mm of sharp ridges (limit 60) and 142 mm of sharp creases (limit 120) round the armpit at the top.
+- **Male, right side:** 144 mm of sharp creases (limit 120) round the armpit at the top. On the left it is 87 mm (a warning).
 - **Male, start position:** the skin between arm and trunk reads 2.20 times the standing arm's radius (limit 2.2). The standing model already joins arm and back down to about 160–170 mm below the joint, so little can be done without changing the approved model.
-- **Female, middle of the lift:** the hollow is only 1.3 and 2.1 mm deep (at least 8 expected). Her standing model has no hidden pocket there; none of the mechanisms opens one. Changing the model is the owner's decision.
+- **Female, middle of the lift:** the hollow is only 1.4 and 2.2 mm deep (at least 8 expected). Her standing model has no hidden pocket there; none of the mechanisms opens one. Changing the model is the owner's decision.
 - **Stretch:** the least stretch any method could reach on the male's standing surface is about 1.61–1.62 even with 20 mm of slip at both ends. The warning limit of 1.6 can therefore not be met without changing the model. The limit stays.
-- The skin bridges up to 40 mm over the flesh below it and slides up to about 115 mm (male) and 80 mm (female) along it at the top. Both are more than in life.
-- 184–194 of the male's inner flesh cells (53–64 of the female's) turn inside out at the top. This is not visible, but it is an error of the solver.
+- The skin bridges up to 42 mm (male) and 35 mm (female) over the flesh below it and slides up to about 115 mm and 82 mm along it at the top. Both are more than in life.
+- 194–212 of the male's inner flesh cells (51–59 of the female's) turn inside out at the top. This is not visible, but it is an error of the solver.

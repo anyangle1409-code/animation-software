@@ -37,6 +37,9 @@ def load_spec(path=None):
         for n in m["neighbours"]:
             if n not in names:
                 raise ValueError(f"{m['name']}: unknown neighbour {n}")
+        q = m.get("side")
+        if q and not (set(q) == {"head", "shaft"} and q["head"] and set(q["head"]) <= set(DIRS) and q["shaft"] in ("lat", "med") and {"head", "shaft"} <= set(m["wrap"])):
+            raise ValueError(f"{m['name']}: a side needs both the ball and the shaft, and both must be in its list of obstacles")
     return d
 
 
@@ -121,6 +124,7 @@ class MuscleLayer:
         gh, ejc = ap(U, self.gh[None])[0], ap(U, self.ejc[None])[0]
         Sc = mot(self._bone("scapula"))
         tip = ap(Sc, self.W("AI")[None])[0]
+        side = {}
         X, clear, flags, sl = [], [], [], {}
         s = np.linspace(0, 1, self.K)
         k = 0
@@ -129,21 +133,31 @@ class MuscleLayer:
                 continue
             a, b = ap(mot(m["ob"]), m["O"]), ap(mot(m["ib"]), m["I"])
             P = a[:, None] * (1 - s)[None, :, None] + b[:, None] * s[None, :, None]
+            e = np.minimum(np.minimum(s, 1 - s) / 0.22, 1.0)
+            if m.get("side"):                                    # which side of the joint it passes: of the ball as seen from the blade, of the shaft as seen from the arm
+                w = Sc[:3, :3] @ unit(sum(self.dirs[q] for q in m["side"]["head"])), U[:3, :3] @ (self.hframe[2] * (1 if m["side"]["shaft"] == "lat" else -1))
+                P = _tent(P, s, gh, self.head_r + 0.5 * m["t"], w[0])
+                side[m["name"]] = w
             sl[m["name"]] = slice(k, k + len(P))
             k += len(P)
             X.append(P)
-            e = np.minimum(np.minimum(s, 1 - s) / 0.22, 1.0)
             clear.append(np.tile(0.5 * m["t"] * e, (len(P), 1)))
             flags.append(np.tile([[o in m["wrap"] for o in ("ribs", "head", "shaft", "blade_tip")]], (len(P), 1)))
         X, clear, flags = np.vstack(X), np.vstack(clear), np.vstack(flags)
         ends = X[:, [0, -1]].copy()
         rib = np.where(flags[:, 0])[0]
+        ball, rod = flags[:, 1].copy(), flags[:, 2].copy()
+        for n in side:
+            ball[sl[n]] = rod[sl[n]] = False                     # these are led round the joint on one side only
         for it in range(iterations):
             X[:, 1:-1] = 0.5 * (X[:, :-2] + X[:, 2:]) * 0.95 + 0.05 * X[:, 1:-1]
-            if flags[:, 1].any():
-                X = _out_of_sphere(X, gh, self.head_r + clear, flags[:, 1])
-            if flags[:, 2].any():
-                X = _out_of_rod(X, gh + 0.08 * (ejc - gh), ejc, self.shaft_r + clear, flags[:, 2])
+            if ball.any():
+                X = _out_of_sphere(X, gh, self.head_r + clear, ball)
+            for n, (w, v) in side.items():
+                X[sl[n]] = _over_ball(X[sl[n]], gh, self.head_r + clear[sl[n]], w)
+                X[sl[n]] = _over_rod(X[sl[n]], gh + 0.08 * (ejc - gh), ejc, self.shaft_r + clear[sl[n]], v)
+            if rod.any():
+                X = _out_of_rod(X, gh + 0.08 * (ejc - gh), ejc, self.shaft_r + clear, rod)
             if flags[:, 3].any():
                 X = _out_of_sphere(X, tip, 0.006 * self.scale + clear, flags[:, 3], away=self.dirs["back"])
             if len(rib) and (it % 2 == 0 or it > iterations - 6):
@@ -299,6 +313,40 @@ def _out_of_sphere(X, c, r, rows, away=None):
         d = np.maximum(np.linalg.norm(v, axis=2), 1e-9)
     hit = rows[:, None] & (np.linalg.norm(X - c, axis=2) < r)
     return np.where(hit[:, :, None], c + v / np.maximum(d, 1e-9)[:, :, None] * r[:, :, None], X)
+
+
+def _tent(P, s, c, r, w):
+    """Start of a path that has to pass the ball ``c`` on its side ``w``: from end to end over a point just outside the ball there."""
+    a, b = P[:, :1], P[:, -1:]
+    d = b - a
+    t = np.clip(((c - a) * d).sum(2) / np.maximum((d * d).sum(2), 1e-12), 0.05, 0.95)[:, 0]
+    v = a[:, 0] + t[:, None] * d[:, 0] - c
+    lift = np.maximum(r - v @ w, 0) * (np.linalg.norm(v - (v @ w)[:, None] * w, axis=1) < 2 * r)
+    h = np.minimum(s[None] / t[:, None], (1 - s[None]) / (1 - t[:, None]))
+    return P + (h * lift[:, None])[:, :, None] * w
+
+
+def _over_ball(X, c, r, w):
+    """Lift points that lie in the ball, or behind it as seen from ``w``, on to its ``w`` side. A round ball alone cannot hold a line on one side;
+    in the body the shoulder blade and the shaft do."""
+    v = X - c
+    h = v @ w
+    q = r * r - ((v * v).sum(2) - h * h)
+    top = np.sqrt(np.maximum(q, 0))
+    hit = (q > 0) & (h < top) & (h > -3 * r)
+    return np.where(hit[:, :, None], X + (top - h)[:, :, None] * w, X)
+
+
+def _over_rod(X, a, b, r, w):
+    """The same for the shaft from ``a`` to ``b``; ``w`` is square to it."""
+    d = b - a
+    t = ((X - a) @ d) / (d @ d)
+    v = X - a - t[:, :, None] * d
+    h = v @ w
+    q = r * r - ((v * v).sum(2) - h * h)
+    top = np.sqrt(np.maximum(q, 0))
+    hit = (q > 0) & (h < top) & (h > -3 * r) & (t > 0) & (t < 1)
+    return np.where(hit[:, :, None], X + (top - h)[:, :, None] * w, X)
 
 
 def _out_of_rod(X, a, b, r, rows):

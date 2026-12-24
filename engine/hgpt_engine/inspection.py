@@ -164,7 +164,7 @@ def source_sample(stage, frames, solved=None, count=1000, seed=5):
     return out
 
 
-SHOW = (("armpit", "armpit"), ("front armpit", "armpit"), ("hand", "hand"), ("dumbbell", "hand"), ("elbow", "elbow"), ("forearm", "elbow"), ("upper arm", "elbow"), ("shoulder blade", "back"), ("shoulder-blade", "back"),
+SHOW = (("armpit", "armpit"), ("front armpit", "armpit"), ("hand", "hand"), ("dumbbell", "hand"), ("elbow", "elbow"), ("forearm", "elbow"), ("upper arm", "elbow"), ("shoulder blade", "back"), ("shoulder-blade", "back"), ("back-shoulder", "back"),
         ("back muscle", "back"), ("upper back", "back"), ("teres", "back"), ("lower back", "body"), ("back of the shoulder", "back"), ("shoulder", "shoulders"), ("chest", "shoulders"), ("neck", "shoulders"), ("rib", "armpit"))
 
 
@@ -174,7 +174,7 @@ def view_for(region, side):
     area = next((v for k, v in SHOW if k in r), "body")
     if area in ("armpit", "hand", "elbow"):
         area += s or "R"
-    back = area == "back" or "back armpit" in r or "back of" in r
+    back = area == "back" or "back" in r
     return {"area": area, "angle": "front" if area.startswith("hand") else ("back34" if back else "front34") + (s or "R")}
 
 
@@ -184,11 +184,12 @@ def rows_for_viewer(rows):
         h, q = r.get("highlight") or {}, {k: v for k, v in r.items() if k not in ("highlight", "source")}
         q["coverage"] = {"label": r["coverage"]["label"], "complete": r["coverage"]["complete"], "between": r["coverage"].get("subframes", 0)}
         q["view"] = view_for(r["region"], r["side"])
-        if h.get("vertices"):
+        some = lambda k: h.get(k) is not None and len(h[k])
+        if some("vertices"):
             q["vertices"] = [int(v) for v in h["vertices"]]
         if h.get("landmark"):
             q["landmark"] = h["landmark"]
-        if h.get("points"):
+        if some("points"):
             q["points"] = [_r(C @ np.asarray(p, float), 4) for p in h["points"][:40]]
         out.append(q)
     return out

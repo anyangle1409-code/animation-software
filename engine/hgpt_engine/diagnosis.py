@@ -396,7 +396,10 @@ def held_skin(stage, side):
     R = stage.regions()
     arm = (u > 0.75) & (u < 1.0) & (d < 0.075 * h) & (((P - g) @ lat) > -0.02 * h) & R.mask("upper_arm_front", "upper_arm_back", "elbow", side=side)
     px = W("PX")[2]
-    waist = (P[:, 2] < px - 0.16 * h) & (P[:, 2] > px - 0.24 * h) & R.mask("belly", "lower_back", side=side)
+    f = W(f"WJC_{side}")
+    v = np.clip((P - e) @ (f - e) / ((f - e) @ (f - e)), 0, 1)
+    far = np.minimum(d, np.linalg.norm(P - e - v[:, None] * (f - e), axis=1)) > 0.10 * h                # the hanging forearm is not the waist
+    waist = (P[:, 2] < px - 0.16 * h) & (P[:, 2] > px - 0.24 * h) & R.mask("belly", "lower_back", side=side) & far
     return np.where(arm)[0], np.where(waist)[0]
 
 

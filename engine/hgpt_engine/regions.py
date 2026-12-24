@@ -107,8 +107,14 @@ class RegionMap:
             lab[I] = L
             side[x > 0] = s
             arm = (x > 0.6 * ((GH - [thorax.x0, 0, 0]) @ lat)) & (np.minimum(d, df) < 0.12)
+            # skin of the upper arm that no muscle is near enough to name: a strong arm hangs beside the trunk and would otherwise get the trunk's name
+            loose = arm & (t > 0.45) & (tf < 0.14) & (d < 0.085 * h) & np.isin(lab, [k("belly"), k("lower_back"), k("legs"), k("other")])
+            ahead = (P - GH - np.clip(t, 0, 1)[:, None] * (EJ - GH)) @ sk.forward > 0
+            lab[loose & ahead], lab[loose & ~ahead] = k("upper_arm_front"), k("upper_arm_back")
             lab[arm & (tf >= 0.14)] = k("forearm")
-            lab[arm & (np.linalg.norm(P - EJ, axis=1) < 0.062 * h)] = k("elbow")
+            # a strong forearm is thicker than the ball around the joint: everything on the arm between the two bones' ends belongs to the elbow
+            around = (t > 0.88) & (tf < 0.14) & (np.minimum(d, df) < 0.085 * h)
+            lab[arm & ((np.linalg.norm(P - EJ, axis=1) < 0.062 * h) | around)] = k("elbow")
             if dom is not None:
                 hs = sk.side_bone("hand", s)[4:]
                 hand = np.array([q.endswith(hs) and any(w in q for w in ("hand", "thumb", "index", "middle", "ring", "pinky", "metacarpal")) for q in dom])

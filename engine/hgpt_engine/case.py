@@ -32,7 +32,7 @@ class Case:
         for e in self.motion["equipment"].values():              # the same real dumbbell for every version
             e["definition"] = {**e["definition"], **spec.get("equipment", {})}
         both = lambda k: {s: at(p) for s, p in spec[k].items()} if spec.get(k) else None
-        self.stage = Stage(at(spec["package"]), self.motion, spec["adapter"], at(spec["profile"]), keys=spec.get("keys", "model"),
+        self.stage = Stage(at(spec["package"]), self.motion, spec["adapter"], at(spec["profile"]) if spec.get("profile") else None, keys=spec.get("keys", "model"),
                            followers=spec.get("followers", "engine"), tissue=TissueResult(both("tissue")) if both("tissue") else None,
                            recorded={n: np.load(at(p), mmap_mode="r") for n, p in spec.get("recorded", {}).items()})
         if both("hands"):

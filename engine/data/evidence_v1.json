@@ -269,6 +269,41 @@
    "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
   },
   {
+   "id": "ackland_2008_lever_arms",
+   "role": "validator_direction_only",
+   "title": "Moment arms of the muscles crossing the anatomical shoulder",
+   "authors": "Ackland DC, Pak P, Richardson M, Pandy MG",
+   "year": 2008,
+   "location": "J Anat 213(4):383-390; PMC2644775",
+   "method": "tendon-excursion measurements on whole upper limbs",
+   "population": "eight cadaver upper limbs",
+   "movement": "abduction and flexion of the upper arm",
+   "plane": "coronal and sagittal",
+   "loading": "none",
+   "reference_posture": "not in the excerpt",
+   "convention": "not in the excerpt",
+   "angle_type": "direction in which a muscle turns the arm",
+   "values": {
+    "abduction_most_effective": [
+     "middle deltoid",
+     "anterior deltoid"
+    ],
+    "adduction_most_effective": [
+     "teres major",
+     "latissimus dorsi, middle and lower fibres",
+     "pectoralis major, middle and lower fibres"
+    ],
+    "largest_extension": [
+     "teres major",
+     "posterior deltoid"
+    ]
+   },
+   "variability": "sizes in millimetres are not in the excerpt and are not used",
+   "applicability": "judges the direction in which the modelled muscles would turn the arm; says nothing about load, activation or force",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
    "id": "cage_dimensions",
    "role": "calibration",
    "title": "Rib cage dimensions from CT",

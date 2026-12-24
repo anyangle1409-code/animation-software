@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Check one version of one model completely: skeleton, skin, armpits, clothes, hands and dumbbells.
+"""Check one version of one model completely: skeleton, muscles, skin, armpits, clothes, hands and dumbbells.
 
-    python3 tools/verify.py CASE.json OUT_DIR [--parts skeleton,skin,armpit,clothes,equipment] [--definition EXERCISE.json] [--layer TEXT]
+    python3 tools/verify.py CASE.json OUT_DIR [--parts skeleton,muscles,skin,armpit,clothes,equipment] [--definition EXERCISE.json] [--layer TEXT]
         [--fast] [--workers 4]
 
 Full verification is the default: every frame, every moment half-way between two frames, every vertex and triangle. ``--fast`` samples frames
@@ -26,11 +26,12 @@ from hgpt_engine.cloth_checks import check_clothes                          # no
 from hgpt_engine.coverage import FAST, FULL, frame_list, phase_coverage     # noqa: E402
 from hgpt_engine.equipment_checks import check_equipment                    # noqa: E402
 from hgpt_engine.lattice import polar                                       # noqa: E402
+from hgpt_engine.muscle_checks import check_muscles                         # noqa: E402
 from hgpt_engine.ownership import audit                                     # noqa: E402
 from hgpt_engine.skeleton_checks import check_skeleton                      # noqa: E402
 
 HERE = Path(__file__).resolve().parent.parent
-PARTS = ("skeleton", "skin", "armpit", "clothes", "equipment")
+PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment")
 
 
 def main(argv=None):
@@ -55,6 +56,10 @@ def main(argv=None):
             au = audit(st.pkg, st.cfg, [st.bases[f] for f in range(0, min(46, st.n), 5)], st.ev)
             cl, series = check_skeleton(st.sk, c.motion, definition, thorax_of(st.sk), mode=mode, audit=au, version=version)
             extra["ownership"] = au
+        elif part == "muscles":
+            if not st.tissue and not st.runtime:                 # nothing in this version is shaped by the modelled muscles
+                continue
+            cl, series = check_muscles(st, mode=mode, model=model, version=version, workers=o.workers)
         elif part == "skin":
             rest = st.rest()
             ctx = mc.SurfaceContext(rest, st.body.tris, st.body.edges, st.regions(), st.body.name)

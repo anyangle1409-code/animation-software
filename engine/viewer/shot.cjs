@@ -1,12 +1,12 @@
 // One picture of the real viewer page, with the camera and light it used (so that another program can take the same picture).
 //   node viewer/shot.cjs PAGE.html FILE.glb SHOTS.json
-// SHOTS.json: {"width": 900, "height": 900, "shots": [{"frame": 45, "angle": "front34R", "area": "shoulders", "flat": false, "png": "a.png"}]}; prints the cameras as JSON.
+// SHOTS.json: {"width": 900, "height": 900, "shots": [{"frame": 45, "angle": "front34R", "area": "shoulders", "flat": false, "png": "a.png"}], "scale": 1}; prints the cameras as JSON.
 // "plain": [{"name", "colour", "rough"}] shows only these meshes, in one plain colour each. Development only (Node and Playwright); the viewer itself needs neither.
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path");
 (async () => {
   const [page, glb, plan] = process.argv.slice(2), q = JSON.parse(fs.readFileSync(plan, "utf8")), out = [];
   const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-  const p = await (await b.newContext({ viewport: { width: q.width, height: q.height }, deviceScaleFactor: 1 })).newPage(); p.on("pageerror", e => { throw e; });
+  const p = await (await b.newContext({ viewport: { width: q.width, height: q.height }, deviceScaleFactor: q.scale || 1 })).newPage(); p.on("pageerror", e => { throw e; });
   await p.goto("file://" + path.resolve(page)); await p.waitForFunction("window.__hgpt && __hgpt.ready", null, { timeout: 15000 });
   await p.setInputFiles("#pick", glb); await p.waitForFunction("__hgpt.state.A && !__hgpt.busy()", null, { timeout: 60000 });
   for (const s of q.shots) {

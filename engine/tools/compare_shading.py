@@ -4,8 +4,9 @@
 
 1  blender_stored   the surface with the shading flags stored in the source model, seen by Blender
 2  blender_smooth   the same surface shaded smooth
-3  reimported       FILE.glb loaded back into Blender, with the normals Blender finds in the file
-4  viewer           what the viewer page really draws
+3  reimported       FILE.glb loaded back into Blender, with the normals Blender finds in the file (reimported_joined: the same with Blender's option that puts
+                    points together which the file must store twice along the borders of a picture)
+4  viewer           what the viewer page really draws, with 3 x 3 samples per pixel like the Blender pictures (viewer_one_sample: as an ordinary screen shows it)
 5  old_viewer       (--old) the earlier version's file in the same viewer
 Blender only supplies the normal it would shade with at every pixel; camera, light and shading formula are the viewer's own, so the pictures differ only by
 geometry and normals. The report says how far each picture is from the viewer's, how abruptly brightness jumps from one triangle to the next, and in how many
@@ -165,10 +166,11 @@ def static_objects(case, t, parts, smooth):
     return build
 
 
-def imported_objects(glb, t, fps, parts):
+def imported_objects(glb, t, fps, parts, join=False):
+    """``join``: Blender puts points back together that the file has to store twice along the borders of a picture (Blender's own option, off by default)."""
     def build(bpy):
         bpy.context.scene.render.fps, bpy.context.scene.render.fps_base = int(round(fps)), 1.0
-        bpy.ops.import_scene.gltf(filepath=str(glb))
+        bpy.ops.import_scene.gltf(filepath=str(glb), merge_vertices=join)
         for d in list(bpy.data.objects) + [k for k in bpy.data.shape_keys]:
             ad = d.animation_data
             for tr in (ad.nla_tracks if ad else ()):
@@ -234,6 +236,16 @@ def shot(page, glb, plan, out):
     return json.loads(r.stdout)
 
 
+def averaged(path, cam):
+    """A picture taken SS times finer, brought to normal size; the file is replaced by the small one."""
+    im = Image.open(path).convert("RGB")
+    if im.size != (cam["width"] * SS, cam["height"] * SS):
+        raise RuntimeError(f"the page drew {im.size}, expected {SS} x {(cam['width'], cam['height'])}")
+    a = np.asarray(im, float).reshape(cam["height"], SS, cam["width"], SS, 3).mean((1, 3))
+    Image.fromarray(np.rint(a).astype(np.uint8)).save(path)
+    return a
+
+
 def main(a):
     old = a[a.index("--old") + 1:a.index("--old") + 3] if "--old" in a else None
     opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
@@ -245,17 +257,22 @@ def main(a):
     plan = {"width": int(opt.get("width", 1000)), "height": int(opt.get("height", 900)),
             "shots": [{"frame": t, "angle": opt.get("angle", "front34R"), "area": opt.get("area", "shoulders"), "plain": parts, "png": str(out / "viewer.png")}]}
     cam = shot(page, glb, plan, out)[0]
-    img = {"viewer": np.asarray(Image.open(out / "viewer.png").convert("RGB"), float)}
+    plan["scale"] = SS                                               # as many samples per pixel as the Blender pictures get
+    img = {"viewer_one_sample": np.asarray(Image.open(out / "viewer.png").convert("RGB"), float)}
+    shot(page, glb, plan, out)
+    img["viewer"] = averaged(out / "viewer.png", cam)
     share = None
     fps = float(case.motion.get("fps", 24))
-    for n, b in (("blender_stored", static_objects(case, t, parts, None)), ("blender_smooth", static_objects(case, t, parts, True)), ("reimported", imported_objects(glb, t, fps, parts))):
+    for n, b in (("blender_stored", static_objects(case, t, parts, None)), ("blender_smooth", static_objects(case, t, parts, True)), ("reimported", imported_objects(glb, t, fps, parts)),
+                 ("reimported_joined", imported_objects(glb, t, fps, parts, True))):
         img[n], q = picture(*blender_normals(b, cam, out), cam, parts)
         share = q if share is None else np.minimum(share, q)
         Image.fromarray(np.rint(img[n]).astype(np.uint8)).save(out / f"{n}.png")
     if old:
-        plan["shots"][0]["png"] = str(out / "old_viewer.png")
+        before = Case.load(old[0])
+        plan["shots"][0].update(png=str(out / "old_viewer.png"), plain=[{"name": m.name, "colour": SKIN[m.role][0], "rough": SKIN[m.role][1]} for m in [before.stage.body, *before.others]])
         shot(page, old[1], plan, out)
-        img["old_viewer"] = np.asarray(Image.open(out / "old_viewer.png").convert("RGB"), float)
+        img["old_viewer"] = averaged(out / "old_viewer.png", cam)
     inside = eroded(share > .999, 3)
     rep = {"format": "hgpt.shading/1", "model": case.label, "frame": t, "angle": cam["angle"], "area": cam["area"], "body_pixels_compared": int(inside.sum()),
            "source_polygons_smooth": {m.name: f"{int(m.poly_smooth.sum())} of {len(m.poly_smooth)}" for m in [case.stage.body, *case.others]}, "pictures": {}, "normals_in_the_file": {"new": seams(glb, t / fps)}}
@@ -265,8 +282,8 @@ def main(a):
     for n, im in img.items():
         d = np.abs(im - img["viewer"]).max(-1)[inside]
         rep["pictures"][n] = {"from_viewer_mean": round(float(d.mean()), 2), "from_viewer_p99": round(float(np.percentile(d, 99)), 1), "brightness_jumps": round(jumps(im, inside), 2), "jumps_relative_to_smooth": round(jumps(im, inside) / base, 2)}
-    label = {"blender_stored": "Blender, shading as stored", "blender_smooth": "Blender, smooth", "reimported": "Exported file in Blender", "viewer": "The viewer", "old_viewer": "v0.2 file in the viewer"}
-    order = [k for k in ("old_viewer", "blender_stored", "blender_smooth", "reimported", "viewer") if k in img]
+    label = {"blender_stored": "Blender, shading as stored", "blender_smooth": "Blender, smooth", "reimported": "Exported file in Blender", "reimported_joined": "The same, seam points joined", "viewer": "The viewer", "old_viewer": "v0.2 file in the viewer"}
+    order = [k for k in ("old_viewer", "blender_stored", "blender_smooth", "reimported", "reimported_joined", "viewer") if k in img]
     font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 20) if Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf").exists() else ImageFont.load_default()
     h, w = img["viewer"].shape[:2]
     sheet = Image.new("RGB", (w * len(order) + 6 * (len(order) - 1), h + 40), (255, 255, 255))

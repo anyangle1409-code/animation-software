@@ -194,7 +194,14 @@ def plain_names(case):
     return dict(sorted(out.items(), key=lambda a: -len(a[0])))
 
 
-def rows_for_viewer(rows, names=None):
+def side_shown(r, rest=None):
+    """The side a finding opens on: its own, or for a finding on both sides the one where most of its marked places are (the right side is -X)."""
+    h = r.get("highlight") or {}
+    x = [p[0] for p in h["points"]] if h.get("points") is not None else rest[np.asarray(h["vertices"], int), 0] if rest is not None and h.get("vertices") is not None else []
+    return r["side"] if r["side"] in ("right", "left") or not len(x) else "right" if 2 * sum(v < 0 for v in x) >= len(x) else "left"
+
+
+def rows_for_viewer(rows, names=None, rest=None):
     out = []
     for r in rows:
         h, q = r.get("highlight") or {}, {k: v for k, v in r.items() if k not in ("highlight", "source")}
@@ -203,7 +210,7 @@ def rows_for_viewer(rows, names=None):
                 if isinstance(q.get(k), str):
                     q[k] = q[k].replace(a, b)
         q["coverage"] = {"label": r["coverage"]["label"], "complete": r["coverage"]["complete"], "between": r["coverage"].get("subframes", 0)}
-        q["view"] = view_for(r["region"], r["side"])
+        q["view"] = view_for(r["region"], side_shown(r, rest))
         some = lambda k: h.get(k) is not None and len(h[k])
         if some("vertices"):
             q["vertices"] = [int(v) for v in h["vertices"]]
@@ -228,7 +235,7 @@ def build(case, reports=(), solved=None, fps=20.0, spec=None, timeline=()):
         name = p["phase"] if "phase" in p else p["name"]
         base, rep = name.rsplit("_", 1) if name[-1].isdigit() else (name, "")
         ph.append({"id": name, "plain": PHASES.get(base, base) + (f", repetition {rep}" if rep else ""), "from": int(p["from"]), "to": int(p["to"])})
-    rows = rows_for_viewer([{**r, **({"where": COMPARED[q["part"]]} if q.get("part") in COMPARED else {})} for q in reports for r in q["rows"]], plain_names(case))
+    rows = rows_for_viewer([{**r, **({"where": COMPARED[q["part"]]} if q.get("part") in COMPARED else {})} for q in reports for r in q["rows"]], plain_names(case), case.stage.body.co)
     order = {"fail": 0, "warn": 1, "ok": 2}
     rows.sort(key=lambda r: order[r["level"]])
     count = {k: sum(r["level"] == k for r in rows) for k in order}

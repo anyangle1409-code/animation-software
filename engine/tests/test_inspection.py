@@ -106,6 +106,14 @@ def test_rows_keep_their_coverage_and_turn_points_into_file_axes():
     assert r["coverage"] == {"label": "SAMPLED", "complete": False, "between": 0} and r["view"] == {"area": "armpitL", "angle": "back34L"}
 
 
+def test_a_finding_on_both_sides_opens_where_it_is():
+    row = lambda **h: {"id": "x", "title": "t", "level": "fail", "side": "both", "region": "forearm, hand and fingers", "frame": 0, "highlight": h, "coverage": {"label": "", "complete": True}}
+    rest = np.array([[-0.4, 0, 1], [0.4, 0, 1], [0.5, 0, 1]])
+    area = lambda **h: ins.rows_for_viewer([row(**h)], rest=rest)[0]["view"]["area"]
+    assert area(points=[[0.36, 0, 1.5], [0.37, 0, 1.5], [-0.3, 0, 1.5]]) == "handL" and area(points=[[-0.3, 0, 1.5]]) == "handR"
+    assert area(vertices=[1, 2]) == "handL" and area(vertices=[0]) == "handR" and area() == "handR"
+
+
 def test_contact_points_are_measured_against_the_real_solid():
     st, m = stage(bad_frame=9, bad=sink)
     st.pkg.order = list(st.pkg.bone_index)

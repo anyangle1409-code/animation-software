@@ -30,8 +30,10 @@ def _scipy():
 
 
 class Lattice:
-    def __init__(self, P, tris, lo, hi, h=0.010, sub=4, keep=None):
-        """Fill the part of the closed surface (P, tris) inside the box lo..hi."""
+    def __init__(self, P, tris, lo, hi, h=0.010, sub=4, keep=None, cuts=()):
+        """Fill the part of the closed surface (P, tris) inside the box lo..hi.
+
+        ``cuts``: sheets (points, triangles) along which two parts touch without being joined. No cell reaches across one."""
         nd, sp, cg, _ = _scipy()
         self.h, self.sub = h, sub
         lo, hi = np.asarray(lo, float), np.asarray(hi, float)
@@ -42,6 +44,13 @@ class Lattice:
         if keep is not None:                                     # e.g. leave the thigh out of an arm lattice
             v = np.argwhere(inside)
             inside[tuple(v[~keep(lo + (v + 0.5) * s)].T)] = False
+        for V, F in cuts:                                        # neighbours on both sides of a sheet are one voxel apart: the nearer one goes
+            V = np.asarray(V, float)
+            v = np.argwhere(inside)
+            X = lo + (v + 0.5) * s
+            near = ((X > V.min(0) - s) & (X < V.max(0) + s)).all(1)
+            d = np.abs(mo.SurfaceDistance(V, np.asarray(F), k=12).query(X[near])[0])
+            inside[tuple(v[near][d < 0.62 * s].T)] = False
         self.fine = inside
         # one empty plane between coarse cells, so that labelling cannot cross a cell border
         idx = [np.arange(m * sub) + np.arange(m * sub) // sub for m in n]

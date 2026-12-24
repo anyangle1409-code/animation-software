@@ -36,7 +36,9 @@ DEFAULTS = {
     "fade": (0.20, 0.36),                  # share of the forearm over which the result hands over to the rig's skinning
     "forearm_cut": 0.50,                   # the lattice ends here and follows the forearm
     "below_px_m": 0.20, "above_gh_m": 0.15, "trunk_fade_m": 0.06,
+    "bursa_side_deg": 70.0,                # the gliding layer on the upper humerus lies under the deltoid only: up to this angle from lateral
 }
+V03 = {"bursa_side_deg": 360.0}            # what v0.3 did: gliding all round the shaft, so that the insertions of chest and back muscles slid as well
 
 
 def smoothstep(x, a, b):
@@ -97,8 +99,10 @@ class Owned:
 class ShoulderTissue:
     """One side. ``rest_co`` is the approved standing surface of the body mesh."""
 
-    def __init__(self, sk, thorax, s, rest_co, tris, muscles=None, options=None):
+    def __init__(self, sk, thorax, s, rest_co, tris, muscles=None, options=None, fold=None):
+        """``fold``: the hidden fold between arm and trunk of an adapted model (``hidden_fold.load_fold``), or None."""
         self.sk, self.thorax, self.s, self.opt = sk, thorax, s, {**DEFAULTS, **(options or {})}
+        self.fold = fold
         o = self.opt
         self.rest = sk.fk({})
         W = lambda n: sk.landmark_world(self.rest, n)
@@ -128,7 +132,8 @@ class ShoulderTissue:
             th, dh = segment(C, L["GH"], L["EJC"])
             arm = (np.minimum(df, dh) < 0.085) & (tf < o["forearm_cut"] + 0.06) & (th > 0.3)
             return arm | (C[:, 2] > lo_z)
-        self.lattice = Lattice(P, tris, lo, hi, h, o["subdivision"], keep)
+        cuts = [(fold["sheet"], fold["sheet_tris"])] if fold is not None else []
+        self.lattice = Lattice(P, tris, lo, hi, h, o["subdivision"], keep, cuts)
         self._tag()
         self._bones()
         self.muscles = muscles
@@ -157,6 +162,10 @@ class ShoulderTissue:
         k = np.where(under, o["glide_scapula"], k)
         # deltoid over the humeral head and upper shaft
         up = (self.t < o["deltoid_insertion"]) & (self.t > -0.12)
+        if o["bursa_side_deg"] < 180:
+            rad = C - L["GH"] - self.t[:, None] * (L["EJC"] - L["GH"])
+            cap = (C - L["GH"]) @ unit(L["GH"] - L["EJC"]) > 0       # above the joint the layer lies under the acromion, all round
+            up &= cap | (rad @ self.lat > math.cos(math.radians(o["bursa_side_deg"])) * np.maximum(np.linalg.norm(rad, axis=1), 1e-9))
         k = np.where(up & (self.dh > 0.011) & (self.dh < 0.011 + h), np.minimum(k, o["bursa"]), k)
         # armpit: between chest wall and arm, below the joint, behind the pectoral and in front of the latissimus fold
         y = (C - L["GH"]) @ self.sk.forward

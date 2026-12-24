@@ -101,10 +101,9 @@ def test_a_breast_or_the_other_arm_is_not_a_fold():
     assert ax.hollow(far, reach=0.4)["depth"] > 0.02, "the same outline without the limit"
 
 
-def prism(depth_at, step=4 * MM, length=0.26, push=None):
+def prism(depth_at, step=4 * MM, length=0.26, push=None, n=240):
     """A closed body along the trunk-to-arm line (z) whose cross-section changes with z."""
     z = np.arange(-length / 2, length / 2 + 1e-9, step)
-    n = 240
     V, T = [], []
     for k, q in enumerate(z):
         xy = ax.even_outline(valley(depth_at(q)))
@@ -166,3 +165,120 @@ def test_every_limit_has_a_plain_description():
     assert all(len(v) == 3 and v[0] and v[1] for v in ax.PLAIN.values())
     for warn, fail, more in ax.LIMITS.values():
         assert fail > warn if more else fail < warn
+
+
+# ------------------------------------------------------------------ the whole check, from joints to report
+class TwoArmpits:
+    """A stage with a synthetic skeleton that raises both arms, a body piece with an armpit at each shoulder, and an arm below it."""
+
+    COARSE = {"step": 8 * MM, "n": 96}                                              # quick enough to be run every time
+
+    def __init__(self, n=3, spoil=None):
+        from types import SimpleNamespace
+
+        import synthetic
+        from hgpt_engine.rotations import axis_angle
+        self.sk, self.n, self.spoil = synthetic.calibrated(), n, spoil
+        V, T = prism(lambda q: 24, **self.COARSE)
+        tube, tt = synthetic.tube(24, 20, 0.05, 0.16)
+        axis = int(np.ptp(tube, axis=0).argmax())
+        tube = np.column_stack([tube[:, [k for k in range(3) if k != axis]], tube[:, axis] - tube[:, axis].min()])
+        self.V, self.arm, self.angle = V, tube, axis_angle
+        tris, side, at = [], [], 0
+        for s in "RL":
+            for P, F, body in ((V, T, True), (tube, tt, False)):
+                X = self.place(P, s, self.sk.fk({}), body)
+                tris.append((F if mo.signed_volume(X, F) > 0 else F[:, ::-1]) + at)
+                side += [s] * len(P)
+                at += len(P)
+        self.tris, side = np.vstack(tris), np.array(side)
+        self.body = SimpleNamespace(tris=self.tris, edges=synthetic.edges_of(self.tris))
+        q = np.vstack([V, np.full((len(tube), 3), 9.0)] * 2)                          # places inside the armpit piece: forward, into the armpit, towards the arm
+        skin, x, z = np.abs(q).max(1) < 1, q[:, 0], q[:, 2]
+        names = {"front_fold": skin & (x > .02) & (q[:, 1] > 0) & (np.abs(z) < .05), "back_fold": skin & (x < -.02) & (q[:, 1] > 0) & (np.abs(z) < .05), "armpit_hollow": skin & (np.abs(x) < .02) & (q[:, 1] > 0) & (np.abs(z) < .02),
+                 "armpit_inner_wall": skin & (np.abs(x) < .02) & (q[:, 1] > 0) & (z < -.02) & (z > -.05), "armpit_outer_wall": skin & (np.abs(x) < .02) & (q[:, 1] > 0) & (z > .02) & (z < .05),
+                 "front_shoulder": skin & (x > .02) & (q[:, 1] > 0) & (z > .05), "chest": skin & (x > .02) & (z < -.05), "teres": skin & (x < -.02) & (q[:, 1] > 0) & (z < -.05), "lat": skin & (x < -.02) & (q[:, 1] < 0)}
+        none = np.zeros(len(q), bool)
+        self.map = SimpleNamespace(side=side, mask=lambda *n, side=None: np.any([names.get(k, none) for k in n], axis=0) & (True if side is None else self.map.side == side))
+        self.names, self.q = names, q
+
+    def place(self, P, s, pose, body):
+        fr = ax.armpit_frame(self.sk, pose, s)
+        if body:
+            return fr["g"] + P @ np.stack([fr["f"], fr["b"], fr["q"]])
+        side = np.cross(fr["arm"], fr["f"])
+        return fr["g"] + P @ np.stack([np.cross(side, fr["arm"]), side, fr["arm"]]) + 0.45 * fr["length"] * fr["arm"]
+
+    def regions(self):
+        return self.map
+
+    def pose(self, t):
+        """Both arms go up sideways from 75 to 115 degrees away from hanging."""
+        a, B = 55 + 40 * t / (self.n - 1), {}
+        for s in "RL":
+            b = self.sk.side_bone("upperarm", s)
+            R, sign = self.sk.bones[b].rest[:3, :3], np.sign(np.cross(self.sk.forward, [0, 0, -1.0]) @ self.sk.anatomical_right) * (1 if s == "R" else -1)
+            B[b] = R.T @ self.angle(np.asarray(self.sk.forward, float), sign * a) @ R
+        return self.sk.fk(B)
+
+    def rest(self):
+        return self.positions(None)
+
+    def positions(self, t):
+        pose, out = self.sk.fk({}) if t is None else self.pose(t), []
+        for s in "RL":
+            V = self.V if t is None or self.spoil is None else self.spoil(t, s, self.V.copy())
+            out += [self.place(V, s, pose, True), self.place(self.arm, s, pose, False)]
+        return np.vstack(out)
+
+
+def rows(cl, *keys):
+    return {(r["id"].split("armpit.")[1], r["side"]): r for r in cl.rows if not keys or any(k in r["id"] for k in keys)}
+
+
+def test_whole_check_passes_a_sound_armpit():
+    cl, _ = ax.check_armpit(TwoArmpits(), workers=1)
+    bad = {k: (r["value"], r["expected"]) for k, r in rows(cl).items() if r["level"] != "ok" and k[0] != "cover"}      # the block does not turn with the bone under it
+    assert not bad
+    assert all(np.isfinite(r["value"]) for r in rows(cl, "web", "hollow").values()), "really measured, on both sides"
+
+
+def test_a_hollow_that_pops_between_two_frames_is_found():
+    """The hollow is filled in at one half moment only: the check of single frames alone does not see it and must not claim to have looked."""
+    from hgpt_engine.coverage import FAST
+    filled = prism(lambda q: 1, **TwoArmpits.COARSE)[0]
+    spoil = lambda t, s, V: filled if t == 1.5 and s == "R" else V
+    r = rows(ax.check_armpit(TwoArmpits(spoil=spoil), workers=1)[0], "hollow", "jump")
+    assert r["hollow", "right"]["level"] == r["jump", "right"]["level"] == "fail"
+    assert r["hollow", "right"]["frame"] == 1.5 and r["jump", "right"]["frame"] in (1.5, 2.0)
+    assert r["hollow", "left"]["level"] == r["jump", "left"]["level"] == "ok"
+    cl = ax.check_armpit(TwoArmpits(spoil=spoil), mode=FAST, step=2, workers=1)[0]
+    assert rows(cl, "hollow")["hollow", "right"]["level"] == "ok" and not cl.rows[0]["coverage"]["complete"]
+
+
+def test_torn_and_crowded_transitions_are_found_in_the_right_place():
+    """In one frame the skin is pulled apart where two muscles run into each other: behind on the right side, in front on the left. In the last frame
+    it is pushed together to a fifth of its length, behind on the right side."""
+    where = {"R": ("teres_transition", -.045, -1), "L": ("deltoid_transition", .045, 1)}
+
+    def spoil(t, s, V):
+        _, x, way = where[s]
+        strip = (V[:, 1] > 0) & (np.abs(V[:, 0] - x) < .03)
+        if t == 1:
+            V[strip & (way * V[:, 2] > .05), 2] += way * .024
+        if t == 2 and s == "R":
+            z = way * V[strip, 2]
+            V[strip, 2] = way * np.where((z > -.02) & (z < .11), np.interp(z, (-.02, .03, .06, .11), (-.02, .042, .048, .11)), z)
+        return V
+    b = TwoArmpits(spoil=spoil)
+    r = rows(ax.check_armpit(b, workers=1)[0], "stretch", "squeeze")
+    for s, side in (("R", "right"), ("L", "left")):
+        part, x0, way = where[s]
+        q, fr = r[f"stretch.{part}", side], ax.armpit_frame(b.sk, b.pose(1), s)
+        assert q["level"] == "fail" and q["frame"] == 1
+        x = np.array(q["highlight"]["points"][0]) - fr["g"]
+        assert abs(x @ fr["f"] - x0) < .036 and way * (x @ fr["q"]) > .034, "the report points at the torn piece"
+    assert r["stretch.deltoid_transition", "right"]["level"] == r["stretch.teres_transition", "left"]["level"] == "ok"
+    q = r["squeeze.teres_transition", "right"]
+    assert q["level"] == "fail" and q["frame"] == 2 and 4 < q["value"] < 6
+    assert r["squeeze.teres_transition", "left"]["level"] == r["squeeze.deltoid_transition", "right"]["level"] == "ok"

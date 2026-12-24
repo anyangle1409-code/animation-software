@@ -119,6 +119,22 @@ def value(rep, measure, key, region="upper_arm_front"):
     return r["values"][next(i for i, q in enumerate(rep["layers"]) if q["key"] == key)]
 
 
+def test_a_patch_that_encloses_nothing_gets_no_volume_percentage():
+    """A tube and a nearly flat piece of skin: the volume of the second one is next to nothing, and a percentage of it can be anything."""
+    P, T = synthetic.tube()
+    u, v = np.meshgrid(np.linspace(0, .1, 12), np.linspace(0, .1, 12), indexing="ij")
+    F = np.stack([u + 1, v, 0.0004 * np.sin(40 * u)], -1).reshape(-1, 3)
+    i = np.arange(144).reshape(12, 12)
+    a, b, c, d = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()
+    X, tris = np.vstack([P, F]), np.vstack([T, np.vstack([np.column_stack([a, b, c]), np.column_stack([a, c, d])]) + len(P)])
+    flat = np.arange(len(X)) >= len(P)
+    regions = SimpleNamespace(mask=lambda *names, side: np.zeros(len(X), bool) if side == "L" else flat if names == tuple(dg.ZONES["armpit"]) else ~flat)
+    z = dg.Zones(SimpleNamespace(regions=regions, tris=tris, rest=X))
+    assert ("armpit", "R") not in z.z and ("upper arm", "R") in z.z
+    r = z.ratios(X * [1, 1, 1.1])
+    assert set(r) == set(z.z) and r["upper arm", "R"] == pytest.approx(1.1, abs=1e-6)
+
+
 def test_each_layer_is_measured_on_its_own(tmp_path):
     case = small_case(tmp_path, [0, 30, 60, 60])
     L = dg.chain(case)

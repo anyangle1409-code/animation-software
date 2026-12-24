@@ -356,8 +356,9 @@ def attachments(M, pose, P, tris):
 
 def fold_directions(M, pose, r):
     """Angle in degrees between each fold's crest line and the muscle that forms it (chest muscle in front, broad back muscle behind)."""
-    S, out = M.paths(pose), {}
-    for side, muscle in (("front", "pectoralis_major_sternal"), ("back", "latissimus_dorsi")):
+    muscles, out = {"front": "pectoralis_major_sternal", "back": "latissimus_dorsi"}, {}
+    S = M.paths(pose, only=muscles.values())
+    for side, muscle in muscles.items():
         X = np.array([q[side] for q in r["cuts"] if q.get("depth", 0) > 0.003 and HOLLOW_SPAN[0] <= q["offset"] <= HOLLOW_SPAN[1]])
         if len(X) < 3:
             out[side] = np.nan

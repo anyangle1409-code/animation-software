@@ -83,6 +83,12 @@ def test_the_table_in_the_document_is_current():
     assert dm.main(["--check"]) == 0, "run tools/dependency_map.py"
 
 
+def test_the_list_of_sources_in_the_document_is_current():
+    sys.path.insert(0, str(ROOT / "tools"))
+    import evidence_table
+    assert evidence_table.main(["--check"]) == 0, "run tools/evidence_table.py"
+
+
 def test_the_viewer_page_contains_no_way_out():
     t = (ROOT / "viewer" / "hgpt_viewer.html").read_text()
     for bad in (r"https?://(?!www\.w3\.org/)", r"\bfetch\s*\(", r"XMLHttpRequest", r"WebSocket", r"sendBeacon", r"<script[^>]+src", r"<link\b", r"@import", r"\bimport\s*\("):

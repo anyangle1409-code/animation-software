@@ -180,6 +180,40 @@ def test_played_skin_that_crosses_itself_is_parted():
     assert np.linalg.norm(d, axis=1).max() < 0.0036                                 # each wall was 3 mm too far
 
 
+def test_layers_of_fabric_get_their_resting_arrangement_back_in_every_pose():
+    """A fold of cloth is pushed through itself in the middle pose of three. The whole spot is mended in all of them, so nothing jumps."""
+    pytest.importorskip("scipy")
+    from hgpt_engine import meshops as mo
+    r = two_walls()
+    r.role, r.curve = "garment", np.array([[0.0], [1.0], [0.3]])
+    S = np.eye(4)[None, :3]
+    poses = [(t, S) for t in (0, 1, 2)]
+    assert [len(rt._moment((r, t, S))[1]) > 0 for t in (0, 1, 2)] == [False, True, False]
+    hill = np.linalg.norm(r.shapes[0], axis=1) > 1e-4
+    idx = np.where(mo.grow(hill, mo.edges_of(r.tris), 3))[0]
+    i, d, left, far = rt._hem((r, poses, idx))
+    assert left == 0 and list(i) == list(idx) and d.shape == (3, len(idx), 3)
+    move = np.linalg.norm(d, axis=2).max(1)
+    assert move[0] < 1e-6 and 0.2 * move[1] < move[2] < 0.4 * move[1], "it follows the push from pose to pose"
+    assert far == pytest.approx(move[1], abs=1e-9) and far < 0.0055                # each wall was pushed 5 mm
+    small = np.where(np.linalg.norm(r.shapes[0], axis=1) > 0.004)[0]
+    assert rt._hem((r, poses, small))[2] > 0, "a patch that is too small cannot mend it and says so"
+
+
+def test_a_repair_is_used_as_a_whole_and_never_mixed_with_another():
+    """Two different repairs of one place, from a pose and from the half moment after it: mixing them vertex by vertex would be a third, untested shape."""
+    n, E = 12, np.array([[k, k + 1] for k in range(11)])
+    here, there = np.arange(1, 5), np.arange(8, 11)
+    own, half = np.array([[1, 0, 0], [3, 0, 0], [3, 0, 0], [1, 0, 0.0]]), np.array([[0, 2, 0], [0, 2, 0], [0, 2, 0], [0, 2, 0.0]])
+    fixes = [(1, here, own, 0), (1.5, np.r_[here, there], np.vstack([half, np.full((3, 3), 0.5)]), 0)]
+    C = rt._whole_patches(fixes, [0, 1, 2, 3], np.arange(4), {k: k for k in range(4)}, (4, n, 3), E)
+    assert np.allclose(C[1, here], own), "a pose keeps its own repair, although the other one moves some points farther"
+    assert np.allclose(C[1, there], 0.5) and np.allclose(C[2, there], 0.5), "a half moment is mended from both sides"
+    assert np.allclose(C[2, here], half)
+    assert np.allclose(C[0, here], 0.6 * own) and np.allclose(C[3, here], 0.6 * half), "the poses before and after follow softly"
+    assert not C[:, [0, 5, 6, 7, 11]].any()
+
+
 def test_ownership_of_keys_reports_what_is_left_to_the_model(moving):
     st, motion, t, near, w = moving
     r = ly.ownership_of_keys(st.body, t, st.body.name)

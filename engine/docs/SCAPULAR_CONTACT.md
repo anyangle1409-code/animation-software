@@ -19,15 +19,14 @@ It is a **calibrated geometric approximation**, not a scan. It knows the curved 
 
 ## 2. The solver looks at the whole contact area
 
-Nine points of the blade are tracked together: root of the spine, lower corner, upper corner, two points on the inner border, two on the outer border, the socket and the middle of the blade.
-In every frame one small optimisation balances, at the same time:
+Seven points on the rib side of the blade are tracked together: upper corner, root of the spine, two points on the inner border, lower corner, the middle of the blade and the lower part of the outer border.
+All heights of the arm are solved together in one optimisation, so the result is one smooth movement and not a set of separate frames. It balances:
 
-- the collarbone keeps its length and stays in its joint with the breastbone;
-- the tip of the shoulder stays on the end of the collarbone (AC joint);
-- upward rotation, backward tilt, outward turn and the collarbone's lift and pull-back follow the movement guide (`girdle_prior_v2`);
-- the blade glides at the right distance over the ribs along its **whole inner border**, neither pressed in nor standing off;
-- the ball stays in the socket;
-- the movement stays even from frame to frame.
+- the collarbone turns about its joint with the breastbone and the blade about its joint with the collarbone (AC joint): both joints stay closed exactly, by construction, and the ball of the upper arm stays in the socket;
+- all seven points keep the distance to the ribs they have in the standing pose, neither pressed in nor standing off;
+- upward rotation and the collarbone are pulled softly towards the movement guide (`girdle_prior_v2`);
+- backward tilt and outward turn have **no** guide: they follow from the contact with the ribs and from the range of the AC joint;
+- the movement stays even.
 
 No single point is solved at the expense of the others.
 
@@ -56,8 +55,8 @@ The movement v0.2 delivered, measured again with the v0.3 landmarks against the 
 | Point of the blade | v0.2 as delivered | v0.3 |
 |---|---|---|
 | Lower corner | stands **27–29 mm off** the ribs | 1.6–1.7 mm in, at most 0.4 mm off |
-| Upper corner | pressed **23 / 22 mm in** | inside the tolerance |
-| Root of the spine of the blade | 13–17 mm in | inside the tolerance |
+| Upper corner | pressed **23 / 22 mm in** | at most 3.4 mm in (limit 5) |
+| Root of the spine of the blade | 13–17 mm in | at most 3.4 mm in (limit 5) |
 | Outer border, lower part | about 32 mm off | 8.3 / 8.4 mm off (limit 8: warning) |
 
 In v0.2 the blade was tipped: pushed into the ribs at the top and winging away at the bottom. The skin-based check could not see that and even reported the opposite at the lower corner.
@@ -81,7 +80,8 @@ The question was whether the scapula bone lying inward of and below the AC joint
 | Male 07c | 21 / 39 / 68 mm | 19 / 40 / 68 mm | 92 mm |
 | Female r78 | 5 / 38 / 14 mm | 5 / 38 / 14 mm | 108 mm |
 
-(Measured from the end of the collarbone's bone the male has 28 / 44 / 78 mm. The "38 mm" quoted for v0.2 is the backward distance measured from the AC point, not the inward one; the downward 78 mm agrees.)
+Measured from the end of the collarbone's bone instead, the male has 28 / 44 / 78 mm (right) and 26 / 45 / 78 mm (left). v0.2 reported 38 mm inward and 78 mm downward. The downward figure agrees; the inward one does not,
+and where v0.2's 38 mm came from was not traced.
 
 - It is the same on both sides of one model and different between the models, so it is neither a coordinate-conversion error nor a landmark error.
 - The script that built the male rig moves the outer end of the collarbone with the shoulder joint, but the scapula bone by only 60 % of that. That explains the direction of the offset; it has not been retraced step by step.

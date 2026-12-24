@@ -14,7 +14,7 @@ The table is written by `tools/dependency_map.py` from the source code itself an
 | Anatomical solving | skeleton, landmarks, rib cage, shoulder girdle, arm | numpy | – | skeleton, rotations, isb, adapt, adapter, thorax, girdle, arm, biomech, contact, ik, muscle_layer, ownership | build_adapter |
 | Deformation solving | flesh, skin, fabric, hand flesh; authoring only | numpy | scipy | lattice, tissue, skin_layer, hand_tissue, grip, garment, repair, layers, runtime | solve_tissue, fit_garments, build_runtime, repair_model |
 | Deformation evaluation | posing the model's own rig, measuring surfaces, finding causes | numpy | scipy | deform, stage, case, meshops, regions, diagnosis, axilla, correctives, smoothing, solids | diagnose_layers, audit_correctives, attribute_girdle |
-| Verification | checks, coverage, independent references | numpy | scipy | coverage, checks, parallel, skeleton_checks, reference, mesh_checks, cloth_checks, equipment_checks, export_checks | verify, check_export, run_tests |
+| Verification | checks, coverage, independent references | numpy | scipy | coverage, checks, parallel, skeleton_checks, reference, mesh_checks, cloth_checks, equipment_checks, export_checks | verify, check_export, run_tests, evidence_table |
 | Export | glTF file, inspection file, viewer page | numpy | scipy | gltf, export, inspection | export_glb, export_inspection, build_viewer |
 | Runtime playback | what a phone or the app has to do | numpy | – | player | – |
 | Pictures for reviews | software renderer and sheets | PIL, numpy | bpy, scipy | raster | render_review, heat_sheet, compare_shading |

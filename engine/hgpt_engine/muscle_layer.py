@@ -107,8 +107,9 @@ class MuscleLayer:
         return np.column_stack([np.interp(t, s, P[:, k]) for k in range(3)])
 
     # ------------------------------------------------------------------------ paths
-    def paths(self, pose, iterations=140) -> dict:
-        """{muscle: (fibres, K, 3)} shortest ways round the obstacles, armature space."""
+    def paths(self, pose, iterations=140, only=None) -> dict:
+        """{muscle: (fibres, K, 3)} shortest ways round the obstacles, armature space. ``only``: names; every fibre finds its way alone, so leaving
+        the others out changes nothing."""
         D = {}
 
         def mot(b):
@@ -124,6 +125,8 @@ class MuscleLayer:
         s = np.linspace(0, 1, self.K)
         k = 0
         for m in self.m:
+            if only is not None and m["name"] not in only:
+                continue
             a, b = ap(mot(m["ob"]), m["O"]), ap(mot(m["ib"]), m["I"])
             P = a[:, None] * (1 - s)[None, :, None] + b[:, None] * s[None, :, None]
             sl[m["name"]] = slice(k, k + len(P))

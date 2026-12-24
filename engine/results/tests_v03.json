@@ -1,14 +1,14 @@
 {
  "format": "hgpt.test_results/1",
  "summary": {
-  "passed": 219,
+  "passed": 233,
   "failed": 0,
   "skipped": 0
  },
  "files": [
   {
    "file": "test_a41.py",
-   "seconds": 2.6,
+   "seconds": 1.0,
    "passed": 22,
    "failed": 0,
    "skipped": 0,
@@ -40,7 +40,7 @@
   },
   {
    "file": "test_adapter.py",
-   "seconds": 1.5,
+   "seconds": 0.6,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -58,12 +58,13 @@
   },
   {
    "file": "test_axilla.py",
-   "seconds": 4.4,
-   "passed": 13,
+   "seconds": 16.2,
+   "passed": 16,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_breast_or_the_other_arm_is_not_a_fold",
+    "test_a_hollow_that_pops_between_two_frames_is_found",
     "test_every_limit_has_a_plain_description",
     "test_filled_in_armpit_has_no_hollow",
     "test_fold_that_breaks_off_is_found",
@@ -74,14 +75,16 @@
     "test_sharp_v_is_a_pinch",
     "test_the_reading_does_not_pop_while_a_fold_moves_outwards",
     "test_thin_sheet_of_skin_is_not_a_fold",
+    "test_torn_transitions_are_found_in_the_right_place",
     "test_walls_that_nearly_touch",
-    "test_whole_armpit_good_and_bad"
+    "test_whole_armpit_good_and_bad",
+    "test_whole_check_passes_a_sound_armpit"
    ],
    "not_passed": []
   },
   {
    "file": "test_cloth.py",
-   "seconds": 9.3,
+   "seconds": 4.8,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -103,7 +106,7 @@
   },
   {
    "file": "test_correctives.py",
-   "seconds": 3.0,
+   "seconds": 1.3,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -127,13 +130,15 @@
   },
   {
    "file": "test_deform.py",
-   "seconds": 3.3,
-   "passed": 12,
+   "seconds": 1.7,
+   "passed": 14,
    "failed": 0,
    "skipped": 0,
    "tests": [
+    "test_a_repair_is_used_as_a_whole_and_never_mixed_with_another",
     "test_four_strongest_weights_and_unweighted_vertices",
     "test_helper_bone_follows_its_driver_once",
+    "test_layers_of_fabric_get_their_resting_arrangement_back_in_every_pose",
     "test_ownership_of_keys_reports_what_is_left_to_the_model",
     "test_played_skin_that_crosses_itself_is_parted",
     "test_repairs_load_as_one_more_static_shape_and_are_never_overwritten",
@@ -149,13 +154,14 @@
   },
   {
    "file": "test_diagnosis.py",
-   "seconds": 4.4,
-   "passed": 12,
+   "seconds": 2.0,
+   "passed": 13,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_defect_in_frame_two_is_missed_when_frames_are_left_out_and_the_report_says_so",
     "test_a_defect_in_the_exported_file_is_blamed_on_the_export",
+    "test_a_patch_that_encloses_nothing_gets_no_volume_percentage",
     "test_attribution_fills_only_what_the_layers_can_answer",
     "test_blame_walks_back_to_where_it_has_been_broken_since",
     "test_capped_volume_of_a_piece_of_skin",
@@ -171,7 +177,7 @@
   },
   {
    "file": "test_engine.py",
-   "seconds": 53.1,
+   "seconds": 23.0,
    "passed": 24,
    "failed": 0,
    "skipped": 0,
@@ -205,7 +211,7 @@
   },
   {
    "file": "test_equipment.py",
-   "seconds": 1.7,
+   "seconds": 0.8,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -223,7 +229,7 @@
   },
   {
    "file": "test_export.py",
-   "seconds": 5.0,
+   "seconds": 1.9,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -245,7 +251,7 @@
   },
   {
    "file": "test_mesh_checks.py",
-   "seconds": 3.9,
+   "seconds": 1.7,
    "passed": 10,
    "failed": 0,
    "skipped": 0,
@@ -265,7 +271,7 @@
   },
   {
    "file": "test_meshops.py",
-   "seconds": 1.8,
+   "seconds": 0.7,
    "passed": 20,
    "failed": 0,
    "skipped": 0,
@@ -294,9 +300,26 @@
    "not_passed": []
   },
   {
-   "file": "test_portability.py",
-   "seconds": 12.2,
+   "file": "test_muscles.py",
+   "seconds": 3.9,
    "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_broken_muscle_file_is_refused",
+    "test_asking_for_some_muscles_gives_exactly_the_same_lines",
+    "test_both_sides_are_mirror_images",
+    "test_every_muscle_has_its_resting_length_in_the_standing_pose",
+    "test_lines_go_round_the_bones_and_a_straight_line_is_reported",
+    "test_raising_the_arm_shortens_the_deltoid_and_stretches_the_back_muscles",
+    "test_the_belly_takes_the_whole_change_and_the_tendon_none"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_portability.py",
+   "seconds": 3.5,
+   "passed": 8,
    "failed": 0,
    "skipped": 0,
    "tests": [
@@ -305,6 +328,7 @@
     "test_playback_needs_numpy_only",
     "test_results_are_the_same_where_a_computer_cannot_share_work",
     "test_the_engine_itself_never_needs_blender",
+    "test_the_list_of_sources_in_the_document_is_current",
     "test_the_table_in_the_document_is_current",
     "test_the_viewer_page_contains_no_way_out"
    ],
@@ -312,7 +336,7 @@
   },
   {
    "file": "test_shoulder.py",
-   "seconds": 45.0,
+   "seconds": 20.3,
    "passed": 13,
    "failed": 0,
    "skipped": 0,
@@ -335,7 +359,7 @@
   },
   {
    "file": "test_skin_layer.py",
-   "seconds": 32.3,
+   "seconds": 12.8,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -360,7 +384,7 @@
   },
   {
    "file": "test_smoothing.py",
-   "seconds": 1.6,
+   "seconds": 0.8,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -374,7 +398,7 @@
   },
   {
    "file": "test_tissue.py",
-   "seconds": 6.6,
+   "seconds": 2.8,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -392,7 +416,7 @@
   },
   {
    "file": "test_viewer.py",
-   "seconds": 14.6,
+   "seconds": 10.1,
    "passed": 5,
    "failed": 0,
    "skipped": 0,

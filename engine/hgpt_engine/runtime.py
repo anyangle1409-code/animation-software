@@ -127,6 +127,53 @@ def _ease(a):
     return (t, np.concatenate(I), np.concatenate(V), left) if I else (t, np.zeros(0, int), np.zeros((0, 3)), left)
 
 
+def _hem(a):
+    """One spot of fabric given back its resting arrangement in every pose of the movement: (vertices, displacement per pose, pairs left, farthest move).
+
+    Layers of cloth that lie on each other (a rolled hem, a seam) and pass through each other in one pose are close to it in the poses before and after.
+    The same patch gets its own shape everywhere, so nothing jumps in time.
+    """
+    from .skin_layer import own_shape
+    r, poses, idx = a
+    E, V, left, far = mo.edges_of(r.tris), [], 0, 0.0
+    beside = np.isin(r.tris, idx).any(1)
+    for t, S in poses:
+        X, M = r.positions(t, S), r.matrices(S)[idx][:, :, :3]
+        y = own_shape(r.base, X, r.tris, E, idx)
+        V.append(np.linalg.solve(M + 1e-9 * np.eye(3), (y - X[idx])[:, :, None])[:, :, 0])
+        far = max(far, float(np.linalg.norm(y - X[idx], axis=1).max()))
+        X[idx] = y
+        left += len(_crossing(r, X, _near(r, X, beside)))
+    return idx, np.stack(V), left, far
+
+
+def _whole_patches(fixes, reps, index, order, shape, E):
+    """The repairs of single moments put together, for every pose: displacement per pose and vertex.
+
+    A repair is right as a whole only. So every place of a pose takes one repair and not a mixture: its own, else that of the half moment beside it,
+    else, softer, that of the poses before and after.
+    """
+    n, C = len(reps), np.zeros(shape)
+    own = [[] for _ in range(n)]
+    for t, i, d, _ in fixes:
+        if not len(i):
+            continue
+        mask, D = np.zeros(shape[1], bool), np.zeros(shape[1:])
+        mask[i], D[i] = True, d
+        spot = mo.pieces(mask, E)
+        for k in np.unique(spot[mask]):
+            v = np.where(spot == k)[0]
+            for f in {int(np.floor(t)), int(np.ceil(t))}:                        # a half moment is mended from both sides
+                own[order.get(f, index[f])].append((0 if f == t else 1, -float(np.abs(D[v]).max()), v, D[v]))
+    for k in range(n):
+        near = [(2 + q, w, v, d * u) for q, u in ((1, 0.6), (2, 0.25)) for j in (k - q, k + q) if 0 <= j < n for _, w, v, d in own[j]]
+        taken = np.zeros(shape[1], bool)
+        for _, _, v, d in sorted(own[k] + near, key=lambda c: c[:2]):
+            if not taken[v].any():
+                C[k, v], taken[v] = d, True
+    return C
+
+
 OWN_SHAPE_RINGS = (2, 3, 4, 6)
 EASE_RINGS, EASE_LIMIT_M = 7, 0.008
 EASE = {"bend_mm": 1.2, "bend_open_mm": 1.2, "membrane_mm": 0.8, "slide_mm": 4.0, "contact_gap_mm": 0.35, "crease_mm": 2.0, "iterations": 40}
@@ -196,10 +243,10 @@ def build_mesh(stage, mesh, reps, index, options=None):
         r.rest_pairs, r.defect = mo.source_crossings(base, mesh.tris, mesh.edges)
     log = []
     if solid and o["rounds"]:
-        order = {f: i for i, f in enumerate(reps)}
+        order, E = {f: i for i, f in enumerate(reps)}, mo.edges_of(mesh.tris)
         moments, best = sorted(S), None
-        for turn in range(o["rounds"] + 1):
-            with Workers(o["workers"]) as ex:
+        with Workers(o["workers"]) as ex:
+            for turn in range(o["rounds"] + 1):
                 bad = [q for q in ex.map(_moment, [(r, t, S[t]) for t in moments]) if q[1]]
                 log.append({"moments_with_crossings": len(bad), "most_pairs": max([len(p) for _, p in bad], default=0)})
                 total = sum(len(p) for _, p in bad)
@@ -207,24 +254,23 @@ def build_mesh(stage, mesh, reps, index, options=None):
                     best = total, D, (r.vertices, r.shapes, W)
                 if not bad or turn == o["rounds"]:
                     break
-                fixes = list(ex.map(_ease, [(r, t, S[t], p) for t, p in bad]))
-            C, has = np.zeros_like(D), np.zeros((n, len(base)), bool)
-            for t, i, d, _ in fixes:                                            # a half moment is mended from both sides
-                for f in {int(np.floor(t)), int(np.ceil(t))}:
-                    k = order.get(f, idx[f])
-                    more = np.linalg.norm(d, axis=1) > np.linalg.norm(C[k, i], axis=1)
-                    C[k, i[more]] = d[more]
-                    has[k, i] = True
-            for k in range(n):                                                   # neighbours in time follow, softer with distance
-                for q, u in ((1, 0.6), (2, 0.25)):
-                    for j in (k - q, k + q):
-                        if 0 <= j < n:
-                            i = np.where(has[j] & ~has[k])[0]
-                            more = i[np.linalg.norm(C[j, i], axis=1) * u > np.linalg.norm(C[k, i], axis=1)]
-                            C[k, more] = C[j, more] * u
-            D = D + C
-            r.vertices, r.shapes, W = _compress(D, o["tolerance_mm"], o["max_shapes"])
-            r.curve = W[idx]
+                C = np.zeros_like(D)
+                if mesh.role == "garment" and turn == 0:                         # fabric: the same patches in every pose
+                    hit = np.isin(np.arange(len(base)), mesh.tris[np.concatenate([np.ravel(p) for _, p in bad])])
+                    spot = mo.pieces(mo.grow(hit, E, max(OWN_SHAPE_RINGS) + 1), E)
+                    jobs = [(r, [(f, S[f]) for f in reps], np.where(mo.grow(hit & (spot == k), E, g))[0]) for k in np.unique(spot[hit]) for g in OWN_SHAPE_RINGS]
+                    tried = {}
+                    for job, (i, d, left, far) in zip(jobs, ex.map(_hem, jobs)):
+                        if far <= EASE_LIMIT_M:
+                            tried.setdefault(spot[i[0]], []).append((left, len(i), i, d))
+                    for ways in tried.values():
+                        _, _, i, d = min(ways, key=lambda w: w[:2])
+                        C[:, i] = d
+                else:
+                    C = _whole_patches(list(ex.map(_ease, [(r, t, S[t], p) for t, p in bad])), reps, idx, order, D.shape, E)
+                D = D + C
+                r.vertices, r.shapes, W = _compress(D, o["tolerance_mm"], o["max_shapes"])
+                r.curve = W[idx]
         D, (r.vertices, r.shapes, W) = best[1:]
         r.curve = W[idx]
         r.report["crossings_while_played"], r.report["crossings_left"] = log, best[0]

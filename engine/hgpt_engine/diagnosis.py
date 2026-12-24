@@ -82,8 +82,11 @@ def chain(case, blender=None, export=None, viewer=None):
     ]
 
 
+LEAST_SHARE = 0.1          # of the volume of a ball with the same skin: a flatter patch encloses nothing of its own, and a percentage of it says nothing
+
+
 class Zones:
-    """Closed volumes of anatomical zones; the closing caps are the same at rest and posed."""
+    """Closed volumes of anatomical zones; the closing caps are the same at rest and posed. Patches that enclose next to no volume are left out."""
 
     def __init__(self, ctx):
         R, self.z = ctx.regions, {}
@@ -92,10 +95,13 @@ class Zones:
                 T = ctx.tris[R.mask(*names, side=s)[ctx.tris].all(1)]
                 if len(T) >= 40:
                     L = mo.boundary_loops(T)
-                    self.z[(n, s)] = (T, L, mo.capped_region_volume(ctx.rest, T, L))
+                    v, P = mo.capped_region_volume(ctx.rest, T, L), ctx.rest[T]
+                    area = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1).sum() / 2
+                    if abs(v) >= LEAST_SHARE * area ** 1.5 / (6 * np.pi ** 0.5):
+                        self.z[(n, s)] = (T, L, v)
 
     def ratios(self, X):
-        return {k: mo.capped_region_volume(X, T, L) / v if abs(v) > 1e-9 else 1.0 for k, (T, L, v) in self.z.items()}
+        return {k: mo.capped_region_volume(X, T, L) / v for k, (T, L, v) in self.z.items()}
 
 
 def measure_layer(ctx, zones, X, before, rotation):

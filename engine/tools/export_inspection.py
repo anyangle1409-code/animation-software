@@ -2,7 +2,7 @@
 
     python3 tools/export_inspection.py CASE.json OUT.json [--reports DIR,DIR] [--solved CASE.json] [--definition EXERCISE.json]
 
-``--reports``: folders written by verify.py and check_viewer.py. ``--solved``: the case before it was reduced to its played form, for the
+``--reports``: folders written by verify.py and check_export.py; every part found there is taken over. ``--solved``: the case before it was reduced to its played form, for the
 source comparison in the viewer. Holds coordinates of a private model: never committed.
 """
 from __future__ import annotations
@@ -14,15 +14,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 from hgpt_engine.case import Case                 # noqa: E402
-from hgpt_engine.inspection import build          # noqa: E402
-
-PARTS = ("skeleton", "skin", "clothes", "equipment", "export", "viewer")
+from hgpt_engine.inspection import PARTS, build   # noqa: E402
 
 
 def main(a):
     opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
     case = Case.load(a[0])
-    rep = [json.loads(f.read_text()) for d in opt.get("reports", "").split(",") if d for f in (Path(d) / f"{p}.json" for p in PARTS) if f.exists()]
+    rep = [{**json.loads(f.read_text()), "part": f.stem} for d in opt.get("reports", "").split(",") if d for f in (Path(d) / f"{p}.json" for p in PARTS) if f.exists()]
     d = json.loads(Path(opt.get("definition", HERE / "exercises/standing_dumbbell_shoulder_press_v2.json")).read_text())
     r = build(case, rep, Case.load(opt["solved"]) if "solved" in opt else None, d["fps"], timeline=d["timeline"])
     Path(a[1]).write_text(json.dumps(r, separators=(",", ":")))

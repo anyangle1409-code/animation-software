@@ -116,3 +116,23 @@ def test_contact_points_are_measured_against_the_real_solid():
     assert kinds(bad, "right")["too deep"] == 8 and "too deep" not in kinds(bad, "left")
     deep = next(c for c in bad if c["kind"] == "too deep")
     assert set(st.body.w_bone[deep["vertices"], 0]) == {st.pkg.bone_index["middle_02_l"]}
+
+
+def test_every_report_reaches_the_viewer():
+    """A part that verify.py or check_export.py can write must not be left out of the viewer's list of findings."""
+    import ast
+    tree = ast.parse((ROOT / "tools" / "verify.py").read_text())
+    written = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id == "PARTS")
+    assert set(written) | set(ins.COMPARED) == set(ins.PARTS)
+    text = (ROOT / "tools" / "check_export.py").read_text()
+    assert all(f'"{k}"' in text for k in ins.COMPARED)
+
+
+def test_a_reader_sees_everyday_names():
+    mesh = lambda n, role, x: types.SimpleNamespace(name=n, role=role, co=np.array([[x, 0.0, 1.0]]))
+    case = types.SimpleNamespace(stage=types.SimpleNamespace(body=mesh("XX_Body_12", "body", 0.0)),
+                                 others=[mesh("XX_SportsBra", "garment", 0.0), mesh("XX_Sports", "garment", 0.0), mesh("XX_Trainer_L", "footwear", -0.2), mesh("XX_Trainer_R", "footwear", 0.2)])
+    names = ins.plain_names(case)
+    assert names == {"XX_Body_12": "skin", "XX_SportsBra": "sports bra", "XX_Sports": "clothing", "XX_Trainer_L": "right shoe", "XX_Trainer_R": "left shoe"}       # the side comes from the place, not from the name
+    row = {"id": "a", "title": "Cloth stretch: XX_SportsBra", "problem": "", "note": None, "region": "", "side": "both", "highlight": {}, "coverage": {"label": "", "complete": True}}
+    assert ins.rows_for_viewer([row], names)[0]["title"] == "Cloth stretch: sports bra"

@@ -36,6 +36,15 @@
     for (let v = 0; v < d.count; v++) { out[v] = Math.hypot(S[v * 3], S[v * 3 + 1], S[v * 3 + 2]) * 1000; if (out[v] > worst) { worst = out[v]; at = v; } }
     return { values: out, worst, at, weights: Array.from(w) };
   }
+  // Why two bodies must not be compared point by point; "" when they may. Both files have to number their points, and equal numbers have to mean equal places of the standing shape.
+  function comparable(d, q) {
+    if (!d.numbered || !q.numbered) return "One of the two files does not say which point is which, so the distance cannot be measured. Side by side, wipe and overlay still work.";
+    if (d.pair && d.pair.q === q) return d.pair.why;
+    const own = new Map(); for (let v = 0; v < q.count; v++) own.set(q.vid[v], v);
+    let near = 0; for (let v = 0; v < d.count; v++) { const o = own.get(d.vid[v]); if (o !== undefined && Math.hypot(d.pos[v * 3] - q.pos[o * 3], d.pos[v * 3 + 1] - q.pos[o * 3 + 1], d.pos[v * 3 + 2] - q.pos[o * 3 + 2]) < 0.03) near++; }
+    d.pair = { q, why: near > 0.95 * d.count ? "" : "The two files show different models, so the distance cannot be measured point by point. Side by side, wipe and overlay still work." };
+    return d.pair.why;
+  }
   // Distance between two versions of the same body, vertex by vertex (same source numbers), in millimetres.
   function apart(d, q) {
     const n = Math.max(d.vid.reduce((a, b) => Math.max(a, b), 0), q.vid.reduce((a, b) => Math.max(a, b), 0)) + 1, at2 = new Int32Array(n).fill(-1), out = new Float32Array(d.count); let worst = 0, at = 0, both = 0;
@@ -80,5 +89,5 @@
     o[12] = t / aspect * X; o[13] = t * Y; o[14] = A * Z + B; o[15] = -Z;
     return o;
   }
-  Object.assign(H, { links, strain, shapes, apart, outline, fit, eye, viewProjection, basis });
+  Object.assign(H, { links, strain, shapes, comparable, apart, outline, fit, eye, viewProjection, basis });
 })(globalThis.HGPT);

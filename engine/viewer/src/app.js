@@ -34,6 +34,7 @@
     } catch (e) { $("drop").style.display = S.A ? "none" : ""; say("Could not open this: " + e.message); if (!S.A) $("drop").querySelector("p").textContent = "Could not open this: " + e.message; tab("files"); }
     tasks--;
   }
+  const version = (m, i, other) => { const q = /v(\d+)[._](\d+)/i.exec(m.name || ""); return (i && i.version) || m.extras.version || (q ? `v${q[1]}.${q[2]}` : other); };
   function describe() {
     const A = S.A, i = S.inspA; $("title").textContent = A ? ((i && i.title) || A.extras.title || A.name) : "No exercise open"; $("badge").textContent = (A && A.extras.status) || "DRAFT";
     if (A) say(`${A.name}\n${A.frames} frames at ${A.fps} per second, ${(A.duration || 0).toFixed(2)} seconds\n${A.meshes.reduce((s, d) => s + d.count, 0).toLocaleString("en")} points in ${A.meshes.length} parts` + (S.B ? `\nSecond: ${S.B.extras.title || S.B.name}` : "") + (i ? `\nInspection file: ${i.title}` : "\nNo inspection file: joints, muscles and checks are not shown."));
@@ -93,7 +94,7 @@
     else if (h) t += `<div><b>${h.title}</b></div><div>${S.note || h.text}</div>`; if (S.note && !(h && !h.scale)) t += `<div>${S.note}</div>`; if (L.innerHTML !== t) L.innerHTML = t;
     if (S.note) L.style.display = "block";
     const two = S.B && S.mode !== "a"; $("split").style.display = two && (S.mode === "side" || S.mode === "wipe") ? "block" : "none"; $("split").style.left = (S.mode === "side" ? 50 : S.wipe * 100) + "%";
-    const na = (i && i.version) || A.extras.version || "first", nb = S.B ? (S.B.extras.version || "second") : ""; $("tagA").style.display = two && S.mode !== "b" ? "block" : "none"; $("tagB").style.display = two ? "block" : "none"; $("tagA").textContent = na; $("tagB").textContent = nb; $("tagA").style.left = "10px"; $("tagB").style.right = "10px";
+    const na = version(A, i, "first"), nb = S.B ? version(S.B, S.inspB, "second") : ""; $("tagA").style.display = two && S.mode !== "b" ? "block" : "none"; $("tagB").style.display = two ? "block" : "none"; $("tagA").textContent = na; $("tagB").textContent = nb; $("tagA").style.left = "10px"; $("tagB").style.right = "10px";
     if ($("panel").querySelector('[data-page="compare"].on')) { const q = H.source(A, i); $("sourceInfo").textContent = !q ? "Open the inspection file to compare the shown surface with the source." : !q.whole ? "Stop on a whole frame to compare." : `${q.points} of ${q.of} source points compared at this frame. Largest difference to the exported source: ${q.exported.toFixed(4)} mm.` + (q.solved === null ? "" : ` To the solved surface before it was simplified for playing: ${q.solved.toFixed(2)} mm.`); }
     if ($("panel").querySelector('[data-page="layers"].on')) { const w = h && h.weights; $("heatInfo").innerHTML = w ? `<div>${w.length} shapes in the file. Bars show how strongly each one acts now.</div><div class="bars">${w.map((x, k) => `<span>${k + 1}</span><i style="width:${Math.min(Math.abs(x), 1) * 100}%"></i><span>${x.toFixed(2)}</span>`).join("")}</div>` : ""; }
   }
@@ -124,9 +125,9 @@
     if (!i) { st.textContent = "Open the inspection file to see the checks."; return; }
     const s = i.summary; st.append(el("b", "", `${s.fail} failing, ${s.warn} warnings, ${s.ok} passed`), el("div", "", s.coverage === "COMPLETE" ? "Complete: every frame was examined." : "Incomplete: some checks used samples only."), el("div", "", i.approval));
     const r = S.pick; if (r) { de.append(el("b", "", r.problem ? r.problem[0].toUpperCase() + r.problem.slice(1) : r.title)); const l = el("dl"), put = (k, v) => { if (v !== "" && v !== null && v !== undefined) l.append(el("dt", "", k), el("dd", "", v)); };
-      put("Check", r.title); put("Side", r.side); put("Region", r.region); put("Worst frame", r.frame); put("Measured", num(r) + (num(r).match(/[a-z\u00d7%]/i) ? "" : " " + r.unit)); put("Expected", r.expected); put("Examined", r.coverage.label); put("Likely cause", r.layer); put("Limit", r.provisional ? "provisional" : ""); put("Note", r.note); de.append(l); }
+      put("Check", r.title); put("Compared", r.where); put("Side", r.side); put("Region", r.region); put("Worst frame", r.frame); put("Measured", num(r) + (num(r).match(/[a-z\u00d7%]/i) ? "" : " " + r.unit)); put("Expected", r.expected); put("Examined", r.coverage.label); put("Likely cause", r.layer); put("Limit", r.provisional ? "provisional" : ""); put("Note", r.note); de.append(l); }
     for (const k of ["fail", "warn", "ok"]) { const b = el("button", S.filter === k ? "on" : "", `${NAMES[k]} ${s[k]}`); b.onclick = () => { S.filter = k; checks(); }; fi.append(b); }
-    for (const q of i.checks.filter(x => x.level === S.filter)) { const b = el("button", "row" + (q === r ? " on" : "")), t = el("span", "t", q.title); t.append(el("small", "", [q.side !== "both" ? q.side : "", q.frame !== null ? "frame " + q.frame : ""].filter(Boolean).join(", "))); b.append(el("span", "dot " + q.level), t, el("span", "v", num(q))); b.onclick = () => showRow(q); box.append(b); }
+    for (const q of i.checks.filter(x => x.level === S.filter)) { const b = el("button", "row" + (q === r ? " on" : "")), t = el("span", "t", q.title); t.append(el("small", "", [q.side !== "both" ? q.side : "", q.where || "", q.frame !== null ? "frame " + q.frame : ""].filter(Boolean).join(", "))); b.append(el("span", "dot " + q.level), t, el("span", "v", num(q))); b.onclick = () => showRow(q); box.append(b); }
   }
   function timeline() {
     const p = $("phases"), m = $("marks"), i = S.inspA, n = S.A ? S.A.last || 1 : 1; p.textContent = ""; m.textContent = "";

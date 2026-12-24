@@ -63,7 +63,7 @@
     let r = null;
     if (kind === "stretch" || kind === "squeeze") r = H.strain(d, kind === "squeeze");
     else if (kind === "shapes") r = H.shapes(model, d);
-    else if (kind === "apart") { const q = other && other.meshes.find(z => z.name === d.name) || (other && other.meshes.filter(z => z.skin).sort((a, b) => b.count - a.count)[0]); if (!q) return null; r = H.apart(d, q); }
+    else if (kind === "apart") { const q = other && other.meshes.find(z => z.name === d.name) || (other && other.meshes.filter(z => z.skin).sort((a, b) => b.count - a.count)[0]), why = q ? H.comparable(d, q) : "Open a second exercise under Compare first."; if (why) return { mesh: d, rgba: out, title: SCALES.apart.title, text: why }; r = H.apart(d, q); }
     if (!r) return null;
     for (let v = 0; v < d.count; v++) put(v, colour(kind, r.values[v]));
     return { mesh: d, rgba: out, title: SCALES[kind].title, scale: SCALES[kind], worst: r.worst, at: r.at, weights: r.weights, share: r.share };

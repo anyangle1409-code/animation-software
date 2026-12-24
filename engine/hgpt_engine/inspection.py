@@ -178,10 +178,30 @@ def view_for(region, side):
     return {"area": area, "angle": "front" if area.startswith("hand") else ("back34" if back else "front34") + (s or "R")}
 
 
-def rows_for_viewer(rows):
+PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "export", "viewer", "blender", "viewer_blender")      # every report a finding can come from
+COMPARED = {"export": "exported file", "viewer": "viewer page", "blender": "copy in Blender", "viewer_blender": "viewer page against Blender"}
+WORDS = (("bra", "sports bra"), ("short", "shorts"), ("shoe", "shoe"), ("trainer", "shoe"), ("ponytail", "ponytail"), ("hair", "hair"))
+ROLES = {"garment": "clothing", "footwear": "shoe", "hair": "hair"}
+
+
+def plain_names(case):
+    """What a reader calls the parts of the model, instead of the names inside the model file."""
+    out = {case.stage.body.name: "skin"}
+    for m in case.others:
+        w = next((b for a, b in WORDS if a in m.name.lower()), ROLES.get(m.role, m.name))
+        x = float(m.co[:, 0].mean())                                                        # the model faces -Y, so its right side is -X
+        out[m.name] = (("right " if x < 0 else "left ") if w == "shoe" else "") + w
+    return dict(sorted(out.items(), key=lambda a: -len(a[0])))
+
+
+def rows_for_viewer(rows, names=None):
     out = []
     for r in rows:
         h, q = r.get("highlight") or {}, {k: v for k, v in r.items() if k not in ("highlight", "source")}
+        for k in ("title", "problem", "note", "region"):
+            for a, b in (names or {}).items():
+                if isinstance(q.get(k), str):
+                    q[k] = q[k].replace(a, b)
         q["coverage"] = {"label": r["coverage"]["label"], "complete": r["coverage"]["complete"], "between": r["coverage"].get("subframes", 0)}
         q["view"] = view_for(r["region"], r["side"])
         some = lambda k: h.get(k) is not None and len(h[k])
@@ -208,7 +228,7 @@ def build(case, reports=(), solved=None, fps=20.0, spec=None, timeline=()):
         name = p["phase"] if "phase" in p else p["name"]
         base, rep = name.rsplit("_", 1) if name[-1].isdigit() else (name, "")
         ph.append({"id": name, "plain": PHASES.get(base, base) + (f", repetition {rep}" if rep else ""), "from": int(p["from"]), "to": int(p["to"])})
-    rows = rows_for_viewer([r for q in reports for r in q["rows"]])
+    rows = rows_for_viewer([{**r, **({"where": COMPARED[q["part"]]} if q.get("part") in COMPARED else {})} for q in reports for r in q["rows"]], plain_names(case))
     order = {"fail": 0, "warn": 1, "ok": 2}
     rows.sort(key=lambda r: order[r["level"]])
     count = {k: sum(r["level"] == k for r in rows) for k in order}

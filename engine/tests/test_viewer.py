@@ -83,3 +83,60 @@ def test_nothing_is_cropped_and_nothing_leaves_the_device(setup):
 def test_a_camera_that_stands_too_close_is_caught(setup):
     _, d = setup
     assert look(d, "-", "0.75")["cropped"]
+
+
+# ------------------------------------------------------------------ two exercises, and a reference picture or video
+@pytest.fixture(scope="module")
+def pair(setup):
+    """The same arm in a slower second version; one copy whose points carry no numbers and one with wrong numbers; a picture and a video."""
+    import numpy as np
+    from PIL import Image
+
+    from test_export import edit
+    _, d = setup
+    export_case(syn.played_case(d / "pkg2", n=19), d / "b.glb")
+
+    def no_numbers(j, get, put):
+        for m in j["meshes"]:
+            for p in m["primitives"]:
+                p["attributes"].pop("_HGPT_VID", None)
+
+    def wrong_numbers(j, get, put):
+        for m in j["meshes"]:
+            for p in m["primitives"]:
+                if "_HGPT_VID" in p["attributes"]:
+                    put(p["attributes"]["_HGPT_VID"], get(p["attributes"]["_HGPT_VID"])[::-1])
+    edit(d / "b.glb", d / "none.glb", no_numbers)
+    edit(d / "b.glb", d / "wrong.glb", wrong_numbers)
+    Image.fromarray((np.indices((64, 48)).sum(0) % 16 * 15).astype(np.uint8)).save(d / "ref.png")
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg and subprocess.run([ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=48x64:rate=30:duration=3", "-c:v", "libvpx", str(d / "ref.webm")]).returncode:
+        ffmpeg = None
+
+    def run(second, *ref):
+        r = subprocess.run(["node", str(HERE / "viewer/check_compare.cjs"), str(d / "page.html"), str(d / "a.glb"), "-", str(d / second), "-", *map(str, ref)], check=True, capture_output=True, text=True, timeout=100)
+        return json.loads(r.stdout)
+    return run, d, bool(ffmpeg)
+
+
+def test_two_exercises_side_by_side_wiped_and_laid_over_each_other(pair):
+    run, d, video = pair
+    r = run("b.glb", d / "ref.png", *([d / "ref.webm"] if video else []))
+    m = r["modes"]
+    assert r["errors"] == [] and r["requests"] == [] and r["cropped"] == []
+    assert r["same_moment"] < 1e-6                                                      # both at the same time of their own clock
+    assert m["first_against_second"] > 0.001 and m["wipe_left_is_first"] == 0 and m["wipe_right_is_second"] == 0
+    assert m["ghost_against_first"] > 0.001 and m["ghost_against_second"] > 0.001 and min(m["side_left_filled"], m["side_right_filled"], m["back_to_first"]) > 0.02
+    assert r["apart"]["shown"] > 1 and abs(r["apart"]["shown"] - r["apart"]["recount"]) < 1e-3
+    q = r["picture"]
+    assert q["side"]["shown"] and not q["side"]["over_the_model"] and q["over"]["over_the_model"] and 0 < q["over"]["opacity"] < 1 and not q["off"]["shown"] and all(v["whole"] for v in q.values())
+    if video:
+        assert all(abs(v["shown"] - v["wanted"]) < 0.02 and v["paused"] for v in r["video"])      # stopped: exactly the moment of the exercise
+        assert r["video_while_playing"] < 0.25
+
+
+def test_no_distance_is_shown_when_the_points_cannot_be_matched(pair):
+    run, _, _ = pair
+    for name, words in (("none.glb", "does not say which point is which"), ("wrong.glb", "different models")):
+        r = run(name)["apart"]
+        assert r["shown"] is None and words in r["text"] and words in r["legend"], name

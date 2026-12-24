@@ -50,6 +50,7 @@ For every layer the report holds: how far it moves the skin, stretch and squeeze
 ## 4. The whole shoulder, all versions
 
 Stretch and squeeze are the values that 99.9 % of all edges stay under, worst frame. "Over 1.6" counts edges. Crossings are pairs of triangles that cross and do not when standing.
+The table looks at whole frames; the complete check also looks half-way between them. That changes one of these numbers: the squeeze of the old movement on the woman's right body jumps to 10.0 at frame 60.5, between two frames (7.69 on whole frames).
 
 | Version | Measure | 4 weights | 5/6 helpers | 7 model's shapes | 8 engine | 10–12 Blender, file, viewer |
 |---|---|---|---|---|---|---|

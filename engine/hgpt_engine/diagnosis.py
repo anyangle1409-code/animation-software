@@ -270,11 +270,83 @@ def attribute(rows, rep):
         i = blame(q["values"], lim[1] if r["level"] == "fail" else lim[0], flesh if rebuilt > 0.5 and L[flesh]["used"] else 0)
         if i is None:
             continue
-        r["layer"] = f"layer {L[i]['number']}: {L[i]['title']}"
-        steps = ", ".join(f"{L[j]['number']}: {v:.4g}" for j, v in enumerate(q["values"]) if v is not None and j >= 3)
-        r["note"] = (r["note"].split(" | layers ")[0] + f" | layers {steps}").strip(" |")
+        _name(r, L, i, q["values"])
         n += 1
     return n
+
+
+def _name(r, layers, i, values):
+    """Write the layer and the reading after every layer into one row."""
+    r["layer"] = f"layer {layers[i]['number']}: {layers[i]['title']}"
+    steps = ", ".join(f"{layers[j]['number']}: {v:.4g}" for j, v in enumerate(values) if v is not None and j >= 3)
+    r["note"] = (r["note"].split(" | layers ")[0] + f" | layers {steps}").strip(" |")
+
+
+def attribute_volume(rows, rep):
+    """The same for the volume of the whole body (its limits are those of the check, in per cent)."""
+    v = [None if q is None else abs(q) for q in rep["body_volume_change_percent"]]
+    n = 0
+    for r in rows:
+        if r["id"] == "skin.volume" and r["level"] != "ok":
+            i = blame(v, mc.VOLUME[r["level"] == "fail"] * 100)
+            if i is not None:
+                _name(r, rep["layers"], i, v)
+                n += 1
+    return n
+
+
+def attribute_armpit(case, layers, rows, workers=None):
+    """Armpit rows: every reading that is not in order is taken again on every layer at the moment where it is worst. Changes ``rows`` in place.
+
+    Where the engine builds the armpit anew (its flesh layer), earlier layers cannot be the cause; their readings are listed all the same.
+    """
+    from . import axilla as ax
+    st, L = case.stage, [q.to_json() for q in layers]
+    bad = [r for r in rows if r["id"].startswith("armpit.") and r["level"] != "ok" and r["frame"] is not None]
+    if not bad:
+        return 0
+    job = ax.prepare(st)
+    use = [i for i, q in enumerate(layers) if q.surface is not None and i >= 3]
+    times = sorted({t for r in bad for t in ([r["frame"], _before(r)] if r["id"] == "armpit.jump" else [r["frame"]])})
+    at, todo = {}, []
+    for i in use:
+        for t in times:
+            try:
+                X = st.positions(t) if layers[i].key == "blender" and st.body.name in st.recorded else layers[i].surface(t)
+            except KeyError:                                     # this moment was not recorded
+                continue
+            at[i, t] = len(todo)
+            todo.append((np.asarray(X, float), st.pose(t)))
+    res = ax.readings(job, todo, workers)
+    of, limit, n = {k: (key, lim) for k, key, lim in ax.KEYS}, lambda lim, r: ax.LIMITS[lim][r["level"] == "fail"], 0
+    flesh = next(i for i, q in enumerate(layers) if q.key == "engine_flesh")
+    start = flesh if st.tissue is not None else 0
+    for r in bad:
+        s, what, sub = {"right": "R", "left": "L"}[r["side"]], *(r["id"].split(".") + [""])[1:3]
+        values, up = [None] * len(layers), True
+        for i in use:
+            if (i, r["frame"]) not in at:
+                continue
+            q = res[at[i, r["frame"]]][s]
+            if what in ("stretch", "squeeze"):
+                v, lim = q["strain"][sub][what == "squeeze"], {"stretch": mc.STRETCH, "squeeze": mc.SQUEEZE}[what][r["level"] == "fail"]
+            elif what == "jump":
+                if (i, _before(r)) not in at:
+                    continue
+                v, lim = float(ax.rate_of_opening(res[at[i, _before(r)]][s]["volume_ml"], q["volume_ml"], r["frame"] - _before(r))), limit("jump", r)
+            else:
+                v, lim, up = q.get(of[what][0], np.nan), limit(of[what][1], r), ax.LIMITS[of[what][1]][2]
+            values[i] = float(v) if np.isfinite(v) else None
+        i = blame([v if v is None or up else -v for v in values], lim if up else -lim, start)
+        if i is not None:
+            _name(r, L, i, values)
+            n += 1
+    return n
+
+
+def _before(row):
+    """The moment before a jump: checks look at every frame and half-way between two frames."""
+    return row["frame"] - (0.5 if row["coverage"]["complete"] else 4.0)
 
 
 def summarise(case, layers, table, frames, measured, ctx):

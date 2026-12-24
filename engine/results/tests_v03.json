@@ -1,14 +1,14 @@
 {
  "format": "hgpt.test_results/1",
  "summary": {
-  "passed": 265,
+  "passed": 288,
   "failed": 0,
   "skipped": 0
  },
  "files": [
   {
    "file": "test_a41.py",
-   "seconds": 1.3,
+   "seconds": 1.0,
    "passed": 22,
    "failed": 0,
    "skipped": 0,
@@ -40,7 +40,7 @@
   },
   {
    "file": "test_adapter.py",
-   "seconds": 1.3,
+   "seconds": 0.6,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -58,13 +58,14 @@
   },
   {
    "file": "test_axilla.py",
-   "seconds": 23.5,
-   "passed": 16,
+   "seconds": 35.7,
+   "passed": 17,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_breast_or_the_other_arm_is_not_a_fold",
     "test_a_hollow_that_pops_between_two_frames_is_found",
+    "test_an_armpit_defect_names_the_layer_that_made_it",
     "test_every_limit_has_a_plain_description",
     "test_filled_in_armpit_has_no_hollow",
     "test_fold_that_breaks_off_is_found",
@@ -84,7 +85,7 @@
   },
   {
    "file": "test_blender.py",
-   "seconds": 14.4,
+   "seconds": 6.4,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -98,7 +99,7 @@
   },
   {
    "file": "test_cloth.py",
-   "seconds": 11.4,
+   "seconds": 5.0,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -119,8 +120,25 @@
    "not_passed": []
   },
   {
+   "file": "test_compare.py",
+   "seconds": 0.4,
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_range_that_depends_on_the_pose_is_shown_with_every_value",
+    "test_a_sampled_report_is_shown_as_a_sample",
+    "test_different_dumbbells_and_unknown_tables_are_refused",
+    "test_every_check_of_the_reports_can_be_reached_by_a_table",
+    "test_tables_say_what_the_reports_say",
+    "test_the_published_file_holds_no_coordinates",
+    "test_what_became_of_every_check_and_everything_that_got_worse"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_correctives.py",
-   "seconds": 3.0,
+   "seconds": 1.7,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -144,7 +162,7 @@
   },
   {
    "file": "test_deform.py",
-   "seconds": 3.8,
+   "seconds": 2.3,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -168,7 +186,7 @@
   },
   {
    "file": "test_diagnosis.py",
-   "seconds": 4.7,
+   "seconds": 1.9,
    "passed": 13,
    "failed": 0,
    "skipped": 0,
@@ -191,7 +209,7 @@
   },
   {
    "file": "test_engine.py",
-   "seconds": 51.2,
+   "seconds": 27.5,
    "passed": 24,
    "failed": 0,
    "skipped": 0,
@@ -225,7 +243,7 @@
   },
   {
    "file": "test_equipment.py",
-   "seconds": 1.6,
+   "seconds": 0.9,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -243,7 +261,7 @@
   },
   {
    "file": "test_export.py",
-   "seconds": 2.9,
+   "seconds": 3.1,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -265,7 +283,7 @@
   },
   {
    "file": "test_grip.py",
-   "seconds": 29.9,
+   "seconds": 15.1,
    "passed": 7,
    "failed": 0,
    "skipped": 0,
@@ -282,14 +300,17 @@
   },
   {
    "file": "test_inspection.py",
-   "seconds": 6.8,
-   "passed": 7,
+   "seconds": 2.6,
+   "passed": 10,
    "failed": 0,
    "skipped": 0,
    "tests": [
+    "test_a_finding_on_both_sides_opens_where_it_is",
+    "test_a_reader_sees_everyday_names",
     "test_contact_points_are_measured_against_the_real_solid",
     "test_every_finding_opens_a_view_that_shows_the_place",
     "test_every_mark_moves_with_its_bone",
+    "test_every_report_reaches_the_viewer",
     "test_joint_axes_are_perpendicular_unit_directions_that_turn_with_the_bone",
     "test_muscle_lines_are_the_solvers_own_and_are_labelled_as_geometry",
     "test_rib_cage_rings_lie_on_the_rib_model",
@@ -299,7 +320,7 @@
   },
   {
    "file": "test_mesh_checks.py",
-   "seconds": 3.7,
+   "seconds": 1.9,
    "passed": 10,
    "failed": 0,
    "skipped": 0,
@@ -319,7 +340,7 @@
   },
   {
    "file": "test_meshops.py",
-   "seconds": 0.6,
+   "seconds": 0.7,
    "passed": 20,
    "failed": 0,
    "skipped": 0,
@@ -349,7 +370,7 @@
   },
   {
    "file": "test_muscles.py",
-   "seconds": 49.2,
+   "seconds": 52.2,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -374,7 +395,7 @@
   },
   {
    "file": "test_portability.py",
-   "seconds": 5.6,
+   "seconds": 4.1,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -392,7 +413,7 @@
   },
   {
    "file": "test_regions.py",
-   "seconds": 6.8,
+   "seconds": 2.8,
    "passed": 6,
    "failed": 0,
    "skipped": 0,
@@ -407,16 +428,36 @@
    "not_passed": []
   },
   {
-   "file": "test_shoulder.py",
-   "seconds": 40.8,
-   "passed": 13,
+   "file": "test_shading.py",
+   "seconds": 1.5,
+   "passed": 4,
    "failed": 0,
    "skipped": 0,
    "tests": [
+    "test_blender_tells_flat_from_smooth_on_the_same_shape",
+    "test_facets_are_seen_as_jumps_in_brightness",
+    "test_flat_directions_in_a_file_are_found_and_split_points_alone_are_not_blamed",
+    "test_the_exporter_writes_smooth_directions_although_the_source_is_stored_flat"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_shoulder.py",
+   "seconds": 46.5,
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_carrying_angle_that_is_off_points_to_the_elbow",
+    "test_a_fault_in_the_second_repetition_only_is_named",
+    "test_a_forearm_turned_too_far_and_a_folded_wrist_are_reported",
     "test_acromioclavicular_joint_stays_closed",
+    "test_an_upper_arm_that_twists_with_a_jerk_is_reported",
     "test_both_sides_are_mirror_images",
     "test_contact_keeps_the_whole_costal_surface_on_the_ribs",
     "test_elbow_is_a_hinge_and_carrying_angle_falls_with_flexion",
+    "test_first_edition_limits_are_unchanged_in_the_second",
+    "test_forearm_and_wrist_angles_are_the_ones_asked_for",
     "test_generator_and_validator_use_different_sources",
     "test_girdle_is_exactly_zero_at_rest_and_smooth",
     "test_invalid_scapular_contact_is_reported",
@@ -431,7 +472,7 @@
   },
   {
    "file": "test_skin_layer.py",
-   "seconds": 21.4,
+   "seconds": 15.2,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -456,7 +497,7 @@
   },
   {
    "file": "test_smoothing.py",
-   "seconds": 1.5,
+   "seconds": 0.7,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -470,7 +511,7 @@
   },
   {
    "file": "test_tissue.py",
-   "seconds": 5.3,
+   "seconds": 2.6,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -488,16 +529,18 @@
   },
   {
    "file": "test_viewer.py",
-   "seconds": 15.1,
-   "passed": 5,
+   "seconds": 26.0,
+   "passed": 7,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_camera_that_stands_too_close_is_caught",
     "test_a_viewer_that_jumps_from_frame_to_frame_is_caught",
+    "test_no_distance_is_shown_when_the_points_cannot_be_matched",
     "test_nothing_is_cropped_and_nothing_leaves_the_device",
     "test_the_committed_viewer_is_the_one_built_from_its_source",
-    "test_the_viewer_shows_what_the_engine_meant_between_frames_too"
+    "test_the_viewer_shows_what_the_engine_meant_between_frames_too",
+    "test_two_exercises_side_by_side_wiped_and_laid_over_each_other"
    ],
    "not_passed": []
   }

@@ -46,8 +46,8 @@ The figures of the file's own press are almost the same as those of the engine's
 
 Standing still, `HGPT_ShoulderSmooth` moves the skin by up to 1.8 mm; the shape layers move it by up to 33 mm.
 
-Where `HGPT_ShoulderSmooth` moves the skin most (largest movement in any pose, v0.3 press, right / left): chest edge at the armpit 32 / 55 mm, inner armpit wall 35 / 54, hollow 36 / 49, outer wall 47 / 49,
-back of the upper arm 43 / 38, front fold 25 / 32, front of the upper arm 22 / 33, latissimus 28 / 29, teres major 22 / 32, upper back 38 / 38, elbow 16 / 16. Front of the shoulder, side ribs and belly stay below 10 mm.
+Where `HGPT_ShoulderSmooth` moves the skin most (largest movement in any pose, v0.3 press, right / left): chest edge at the armpit 32 / 55 mm, inner armpit wall 36 / 54, hollow 36 / 49, outer wall 47 / 49,
+back of the upper arm 43 / 38, front fold 25 / 32, front of the upper arm 22 / 33, latissimus 29 / 29, teres major 22 / 26, upper back 38 / 38, elbow 16 / 16. Front of the shoulder, side ribs and belly stay below 10 mm.
 
 ## What that does to the skin
 
@@ -55,11 +55,11 @@ Worst pose of the v0.3 press, whole shoulder region. Limits: stretch fails above
 
 | Skin after … | Stretch (99.9 %) | Largest stretch | Squeeze (99.9 %) | Self-crossings | New sharp ridges | New sharp creases | Edges beyond the limits | Body volume |
 |---|---|---|---|---|---|---|---|---|
-| skeleton only | 9.73 | 25.1 | 12.6 | 214 | 1,051 mm | 866 mm | 1,605 | +1.2 % |
-| corrective shapes | 9.87 | 24.5 | 12.4 | 237 | 2,971 mm | 3,347 mm | 1,699 | −1.6 % |
-| `HGPT_ShoulderSmooth` | 6.13 | 13.6 | 10.3 | 271 | 56 mm | 70 mm | 1,299 | −1.5 % |
-| all five smoothers | 5.03 | 10.9 | 10.3 | 195 | 0 mm | 0 mm | 1,298 | −1.6 % |
-| the complete Blender surface | 3.57 | 7.5 | 6.1 | 470 | 1,592 mm | 1,706 mm | 1,037 | −2.7 % |
+| skeleton only | 9.73 | 25.1 | 12.6 | 214 | 1,197 mm | 970 mm | 1,605 | +1.2 % |
+| corrective shapes | 9.87 | 24.5 | 12.4 | 237 | 3,121 mm | 3,618 mm | 1,699 | −1.6 % |
+| `HGPT_ShoulderSmooth` | 6.13 | 13.6 | 10.3 | 271 | 56 mm | 84 mm | 1,299 | −1.5 % |
+| all five smoothers | 5.03 | 10.9 | 10.3 | 195 | 0 mm | 14 mm | 1,298 | −1.6 % |
+| the complete Blender surface | 3.57 | 7.5 | 6.1 | 470 | 1,592 mm | 1,719 mm | 1,037 | −2.7 % |
 
 The same table for the file's own press: 10.5 → 6.5 → 5.3 → 3.2 for the stretch and 208 → 125 → 125 → 123 for the crossings.
 
@@ -70,11 +70,11 @@ The same table for the file's own press: 10.5 → 6.5 → 5.3 → 3.2 for the st
 **Does it conceal invalid geometry from upstream?** Yes, and that is its main effect. On average 69–75 % of its movement, and up to 92 % in the worst poses, happens at skin that was already stretched or squeezed beyond the limits before it.
 It takes more than a third off the worst stretch but does not repair it: afterwards the stretch is still 6 times the resting length, and 76 % (1,299 of 1,699) of the invalid edges are still there. It looks smooth and is still wrong.
 
-**Does it remove necessary folds?** Yes. The corrective shapes leave about 3 m of new ridges and creases at the top of the lift; after `HGPT_ShoulderSmooth` 56 mm and 70 mm are left, after the two `FoldRelax` parts none at all.
+**Does it remove necessary folds?** Yes. The corrective shapes leave more than 3 m of new ridges and as much of new creases at the top of the lift; after `HGPT_ShoulderSmooth` 56 mm and 84 mm are left, after the two `FoldRelax` parts next to nothing (14 mm of crease).
 It cannot tell a false pinch from a true armpit fold, so both go. That is why the file needs geometry-node layers afterwards to bring an armpit shape back.
 
 **Does it shrink the surface?** Not as a whole: the volume of the body changes by less than 0.2 %. Locally it moves volume around. In the worst poses of the three movements the shoulder cap gains 4 %, the side of the chest gains 4–9 %,
-the elbow loses 4 %, back and flank lose 1–2 %, and the upper arm changes by −3 to +4 % (percent of the zone's standing volume, each zone closed with flat lids). For the armpit itself no percentage is given: that patch of skin encloses next to no volume of its own.
+the elbow loses 4 %, back and flank change by −2 to +1 %, and the upper arm changes by −4 to +4 % (percent of the zone's standing volume, each zone closed with flat lids). For the armpit itself no percentage is given: that patch of skin encloses next to no volume of its own.
 
 **Does it create something a phone or another program cannot reproduce?** Yes. Neither glTF nor the app has such a modifier. Its result can only be baked in, one movement at a time.
 To play the smoothing of one press within 0.15 mm takes 18 extra shapes over 10,900 vertices (v0.3), 19 (v0.2) or 39 (the file's own press); everything after the correctives takes 29, 23 or 48.

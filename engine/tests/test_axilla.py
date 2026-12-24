@@ -192,7 +192,7 @@ class TwoArmpits:
                 side += [s] * len(P)
                 at += len(P)
         self.tris, side = np.vstack(tris), np.array(side)
-        self.body = SimpleNamespace(tris=self.tris, edges=synthetic.edges_of(self.tris))
+        self.body, self.tissue, self.recorded = SimpleNamespace(name="body", tris=self.tris, edges=synthetic.edges_of(self.tris)), None, {}
         q = np.vstack([V, np.full((len(tube), 3), 9.0)] * 2)                          # places inside the armpit piece: forward, into the armpit, towards the arm
         skin, x, z = np.abs(q).max(1) < 1, q[:, 0], q[:, 2]
         names = {"front_fold": skin & (x > .02) & (q[:, 1] > 0) & (np.abs(z) < .05), "back_fold": skin & (x < -.02) & (q[:, 1] > 0) & (np.abs(z) < .05), "armpit_hollow": skin & (np.abs(x) < .02) & (q[:, 1] > 0) & (np.abs(z) < .02),
@@ -282,3 +282,24 @@ def test_torn_and_crowded_transitions_are_found_in_the_right_place():
     q = r["squeeze.teres_transition", "right"]
     assert q["level"] == "fail" and q["frame"] == 2 and 4 < q["value"] < 6
     assert r["squeeze.teres_transition", "left"]["level"] == r["squeeze.deltoid_transition", "right"]["level"] == "ok"
+
+
+def test_an_armpit_defect_names_the_layer_that_made_it():
+    """The hollow closes in the corrective shapes. Skin weights before it were in order, and the defect stays to the end."""
+    from types import SimpleNamespace
+
+    from hgpt_engine.diagnosis import Layer, attribute_armpit
+    filled = prism(lambda q: 1, **TwoArmpits.COARSE)[0]
+    good, bad = TwoArmpits(), TwoArmpits(spoil=lambda t, s, V: filled if t == 1.5 and s == "R" else V)
+    chain = [Layer("2", "standing", "standing", lambda t: good.rest()), Layer("1", "x", "x"), Layer("3", "skeleton", "bones"), Layer("4", "weights", "weights", good.positions), Layer("7", "correctives", "shapes", bad.positions),
+             Layer("8", "engine_flesh", "flesh"), Layer("11", "export", "file", bad.positions)]
+    cl = ax.check_armpit(bad, workers=1)[0]
+    before = {k: r["level"] for k, r in rows(cl).items()}
+    assert attribute_armpit(SimpleNamespace(stage=bad), chain, cl.rows, workers=1) >= 2
+    r = rows(cl)
+    for k in ("hollow", "jump"):
+        q = r[k, "right"]
+        assert q["layer"] == "layer 7: shapes" and "7: %.4g" % q["value"] in q["note"], "the reading of the last layer is the one in the report"
+    assert "4: 0" not in r["hollow", "right"]["note"]
+    assert all(q["layer"] == "" for q in r.values() if q["level"] == "ok"), "rows that are in order are left alone"
+    assert {k: q["level"] for k, q in r.items()} == before

@@ -5,7 +5,7 @@
         [--parts layers,attribute,origin,heat] [--workers 4]
 
 ``layers``  every frame, every layer -> layers.json (numbers only, no coordinates);
-``attribute``  writes the probable layer into the skin rows of skin.json and report.json that lie in the same folder;
+``attribute``  writes the probable layer into the skin and armpit rows of skin.json, armpit.json and report.json in the same folder;
 ``origin``  one change at a time at rack, half-way and lockout, and the stretch no method can avoid -> origin.json;
 ``heat``    per-vertex strain of every layer at rack, half-way and lockout -> heat.npz (private) for the coloured pictures (tools/heat_sheet.py).
 The recordings come from tools/check_export.py --keep.
@@ -62,11 +62,15 @@ def main():
     st = c.stage
     if "attribute" in parts:
         rep = json.loads((out / "layers.json").read_text())
-        for f in (out / "skin.json", out / "report.json"):
-            if f.exists():
-                j = json.loads(f.read_text())
-                print(f.name, dg.attribute(j["rows"], rep), "rows now name their layer")
-                f.write_text(json.dumps(j, indent=1))
+        for name, named in (("skin", lambda rows: dg.attribute(rows, rep) + dg.attribute_volume(rows, rep)), ("armpit", lambda rows: dg.attribute_armpit(c, L, rows, o.workers))):
+            if (out / f"{name}.json").exists():
+                j = json.loads((out / f"{name}.json").read_text())
+                print(f"{name}: {named(j['rows'])} rows now name their layer", f"{time.time() - t0:.0f} s")
+                (out / f"{name}.json").write_text(json.dumps(j, indent=1))
+                if (out / "report.json").exists():               # the same rows once more in the complete report
+                    full, new = json.loads((out / "report.json").read_text()), {(r["id"], r["side"], r["region"]): r for r in j["rows"]}
+                    full["rows"] = [new.get((r["id"], r["side"], r["region"]), r) for r in full["rows"]]
+                    (out / "report.json").write_text(json.dumps(full, indent=1))
     if "origin" in parts:
         t1 = time.time()
         rep = dg.origin_tests(c)

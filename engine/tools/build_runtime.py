@@ -1,10 +1,11 @@
 """Turn a finished case into the form a phone plays: four bone weights per vertex and a few shapes with one curve each.
 
-    python3 tools/build_runtime.py CASE.json OUT.npz [--only BODY|OTHERS|NAME,NAME] [--shapes 20] [--sigma 1.1]
+    python3 tools/build_runtime.py CASE.json OUT.npz [--only BODY|OTHERS|NAME,NAME] [--shapes 20] [--sigma 1.1] [--as-it-is]
 
 ``--only BODY`` writes the skin alone, so that clothes can be fitted to the skin that is really played; ``--only OTHERS`` (or the
 names of single meshes) adds those meshes to an existing OUT.npz. A mesh is always built from its solved surface: an older played
-form of the same mesh that the case may name is set aside first. Private data: never committed.
+form of the same mesh that the case may name is set aside first. ``--as-it-is`` neither steadies the surface over time nor parts
+crossing skin: for playing an older version beside the new one with all its faults. Private data: never committed.
 """
 from __future__ import annotations
 
@@ -18,13 +19,16 @@ from hgpt_engine.case import Case                # noqa: E402
 from hgpt_engine.runtime import Runtime          # noqa: E402
 
 
+AS_IT_IS = {"sigma": 0.0, "rounds": 0}
+
+
 def main(a):
     opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
     t, case = time.time(), Case.load(a[0])
     st, body = case.stage, case.stage.body.name
     only, all_names = opt.get("only"), [body] + [m.name for m in case.others]
     names = {None: all_names, "BODY": [body], "OTHERS": all_names[1:]}.get(only) or only.split(",")
-    o = {"max_shapes": int(opt.get("shapes", 20)), "sigma": float(opt.get("sigma", 1.1))}
+    o = {"max_shapes": int(opt.get("shapes", 20)), "sigma": float(opt.get("sigma", 1.1)), **(AS_IT_IS if "--as-it-is" in a else {})}
     old = Runtime.load(a[1]) if only not in (None, "BODY") else None
     if st.runtime is not None:
         for n in names:

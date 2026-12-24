@@ -193,7 +193,7 @@ def check_skeleton(sk, motion, definition, thorax, mode=FULL, step=4, subframes=
         d = abs(r["deviation_in_bands"])
         out.add(r["check"], r["title"] + " matches published measurements", "ok" if d <= 1 else ("warn" if d <= 1.5 else "fail"),
                 cov(), side=r["side"], region="elbows" if "elbow" in r["check"] else "shoulders", frame=fr[r["frame"]], value=r["value"],
-                unit=r["unit"], expected=r["expected"], problem="outside the range measured in people", layer="shoulder-girdle solver",
+                unit=r["unit"], expected=r["expected"], problem="outside the range measured in people", layer="elbow solver" if "elbow" in r["check"] else "shoulder-girdle solver",
                 provisional=True, note=r["band"] + "; the paper itself has not been read, only its abstract or excerpt", source=r["source"])
     G = girdle_series(sk, poses)
     for s in ("R", "L"):

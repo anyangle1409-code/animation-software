@@ -141,6 +141,15 @@ def test_a_forearm_turned_too_far_and_a_folded_wrist_are_reported(model, press):
     assert level(ExerciseGenerator2(sk, d, c).generate(), d)[("limits.WR.back", "left")] == "fail"
 
 
+def test_a_carrying_angle_that_is_off_points_to_the_elbow(model, press):
+    sk, _, _ = model
+    P = sk.fk({})
+    axis = np.cross(sk.landmark_world(P, "WJC_R") - sk.landmark_world(P, "EJC_R"), sk.landmark_world(P, "EL_R") - sk.landmark_world(P, "EM_R"))
+    bad = turned(sk, press[1], "forearm", "R", range(160), axis, 25.0)
+    r = {q["side"]: q for q in rows(sc.check_skeleton(sk, bad, press[0], thorax_of(sk))[0], "reference.elbow")}
+    assert r["right"]["level"] == "fail" and r["right"]["layer"] == "elbow solver" and r["left"]["level"] == "ok"
+
+
 def test_first_edition_limits_are_unchanged_in_the_second():
     a, b = (json.loads((ROOT / "data" / f"joint_limits_v{k}.json").read_text())["limits"] for k in (1, 2))
     assert all(b[k] == v for k, v in a.items()) and set(b) - set(a) == {"FA.rotation", "WR.back", "WR.side"}

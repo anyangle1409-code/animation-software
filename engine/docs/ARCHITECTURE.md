@@ -3,7 +3,7 @@
 This engine turns a written exercise and a rigged character into a finished, checked, playable exercise. It is our own code (Python and plain JavaScript).
 It is separate from the Home Gym PT application and does not touch it. **Everything it produces is DRAFT until the owner approves it.**
 
-Other documents: `LANDMARKS_AND_ADAPTERS.md`, `SCAPULAR_CONTACT.md`, `MUSCLES_AND_SKIN.md`, `LAYERS_AND_STRETCH.md`, `SMOOTHING_STUDY.md`, `SHADING.md`, `EVIDENCE.md`,
+Other documents: `LANDMARKS_AND_ADAPTERS.md`, `SCAPULAR_CONTACT.md`, `ELBOW_AND_PRESS.md`, `MUSCLES_AND_SKIN.md`, `LAYERS_AND_STRETCH.md`, `SMOOTHING_STUDY.md`, `SHADING.md`, `EVIDENCE.md`,
 `A41_IMPORT.md`, `PORTABILITY.md`, `COMPARISON_V02_V03.md`, `LIMITATIONS.md`.
 
 ## 1. The path from an exercise to a phone
@@ -33,6 +33,7 @@ What is checked is always the **played form**: four bones per vertex and a few s
 | 7 | `verify` | every check on every frame |
 | 8 | `export_glb`, `check_export` | the file; and proof that file, viewer and Blender show the same |
 | 9 | `export_inspection`, `build_viewer` | everything the viewer needs to look inside |
+| 10 | `compare_versions` | tables that set versions side by side, written straight from their reports |
 
 A *case* (`case.py`) is a small private file that names one model, one version and one motion. Every tool from step 5 on takes a case, so two versions can only differ in their data, never in how they are measured or drawn.
 
@@ -44,7 +45,7 @@ A *case* (`case.py`) is a small private file that names one model, one version a
 | Anatomical solving | `skeleton`, `adapter`, `thorax`, `girdle`, `arm`, `isb`, `ownership`, `muscle_layer` | the exercise, the skin |
 | Deformation solving | `lattice`, `tissue`, `skin_layer`, `hand_tissue`, `grip`, `garment`, `repair`, `layers`, `runtime` | which exercise it is |
 | Deformation evaluation | `deform`, `stage`, `case`, `meshops`, `regions`, `diagnosis`, `axilla`, `correctives`, `smoothing`, `solids` | how the surface was made |
-| Verification | `coverage`, `checks`, `skeleton_checks`, `reference`, `mesh_checks`, `cloth_checks`, `equipment_checks`, `export_checks` | how the movement was made |
+| Verification | `coverage`, `checks`, `parallel`, `skeleton_checks`, `muscle_checks`, `reference`, `mesh_checks`, `cloth_checks`, `equipment_checks`, `export_checks` | how the movement was made |
 | Export | `gltf`, `export`, `inspection` | – |
 | Playback | `player` (numpy), `viewer/src` (JavaScript, WebGL 2) | – |
 
@@ -85,5 +86,5 @@ Every tool of v0.3 writes `DRAFT` on whatever it makes, because failures are sti
 
 ## 6. Tests
 
-`python3 tools/run_tests.py` runs all files at the same time (under a minute on four cores). The rule for tests: an instrument is first tried on something whose answer is known, and every check must find a fault that was planted on purpose,
+`python3 tools/run_tests.py` runs all files at the same time (about a minute on four cores). The rule for tests: an instrument is first tried on something whose answer is known, and every check must find a fault that was planted on purpose,
 among them a fault in a single frame that looking at every fourth frame would miss.

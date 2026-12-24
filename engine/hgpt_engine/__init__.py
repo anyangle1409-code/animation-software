@@ -1,23 +1,19 @@
-"""Home Gym PT exercise animation engine.
+"""Home Gym PT exercise engine: from a written exercise and a rigged character to a finished, checked, playable exercise.
 
-Layered, model-independent exercise animation and verification engine.
+The parts, in the order they are used (``docs/ARCHITECTURE.md`` explains them, ``tools/dependency_map.py`` lists what each one needs):
 
-Layers (each module depends only on the ones above it):
+* exercise generation     ``press`` (key poses and timing to joint targets and the dumbbell's path), ``a41`` (import of earlier work)
+* anatomical solving      ``adapter`` (landmarks of one character), ``thorax``, ``girdle``, ``arm``, ``muscle_layer``, ``ownership``
+* deformation solving     ``lattice``, ``tissue``, ``skin_layer``, ``hand_tissue``, ``grip``, ``garment``, ``repair``, ``runtime``
+* deformation evaluation  ``deform``, ``stage``, ``case``, ``meshops``, ``regions``, ``diagnosis``, ``axilla``, ``correctives``, ``smoothing``
+* verification            ``checks`` and ``coverage`` (what was looked at), ``*_checks``, ``reference`` (independent studies)
+* export and playback     ``gltf``, ``export``, ``inspection``, ``player``
 
-1. ``skeleton``     skeleton and rest frames (source of truth), forward kinematics
-2. ``isb``          ISB anatomical coordinate systems and joint-angle decompositions
-3. ``biomech``      joint limits and the shoulder-girdle rhythm rules
-4. ``ik``           constrained inverse kinematics (arm chain + girdle coupling)
-5. ``exercise``     JSON exercise definitions -> per-frame poses
-6. ``equipment``    equipment and hand/contact constraints
-7. ``muscles``      invisible muscle map (origins, insertions, via points, lengths)
-8. ``verify``       per-frame verification and validation-status levels
+``skeleton``, ``rotations``, ``isb``, ``adapt``, ``biomech``, ``contact``, ``ik``, ``exercise``, ``equipment``, ``muscles`` and ``verify`` come from
+v0.2 and are unchanged, so that its results can be made again.
 
-Blender-specific work (bake, mesh checks, GLB export and fidelity) lives in
-``engine/tools`` and only talks to this package through JSON files.
-
-The engine never writes to a model checkpoint. It produces motion JSON; the
-Blender tools apply that motion to a *copy* under a new name.
+The package loads with numpy alone and never imports Blender. It never writes to a character file; everything it produces is a DRAFT until
+the owner approves it.
 """
 
 __version__ = "0.3.0-dev"

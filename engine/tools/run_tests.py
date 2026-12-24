@@ -30,10 +30,19 @@ def one(f):
             "tests": sorted(names), "not_passed": bad}
 
 
+def last_times():
+    """Seconds every test file took in the last kept run, to start the longest first; an empty answer only costs time."""
+    try:
+        return {r["file"]: r["seconds"] for r in json.loads((HERE / "results" / "tests_v03.json").read_text())["files"]}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
 def main(a):
     jobs = int(a[a.index("--jobs") + 1]) if "--jobs" in a else min(4, os.cpu_count() or 1)
     out = a[0] if a and not a[0].startswith("--") else None
-    files = sorted((HERE / "tests").glob("test_*.py"), key=lambda f: f.name not in ("test_engine.py", "test_shoulder.py", "test_viewer.py"))      # the long ones first
+    took = last_times()
+    files = sorted((HERE / "tests").glob("test_*.py"), key=lambda f: -took.get(f.name, 1e9))          # new files, then the longest first
     t = time.time()
     with ThreadPoolExecutor(jobs) as ex:
         rows = sorted(ex.map(one, files), key=lambda r: r["file"])

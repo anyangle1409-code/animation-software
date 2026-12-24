@@ -110,6 +110,8 @@ All limits are provisional: no published norm for them was available. Every faul
 | Sharply bent single triangles are rounded off; opened creases ironed out | ridges 186 → 102 mm, creases 247 → 189 mm (male left, solved skin) | in use |
 | Points lying almost on top of each other move as one | cures a 0.69 mm edge on the male's shoulder blade; largest stretch there falls from 3.4 to 2.3 | in use |
 | Ligament from the coracoid that lifts the armpit floor from 50° on | helps the shape of the floor; opens no hollow on the female | in use, experimental |
+| The same ligament pulling earlier (from 30°), or with twice the force over twice the distance (man, single poses, equal terms) | the web at the start of the press falls by less than 3 %; creases fall on one side and grow on the other; the strongest setting turns inner cells inside out | tried, **not adopted** |
+| Steadying the skin over time with less force, or rounding off folds from 38° instead of 50° (man's right side, ten poses) | see section 7: little and uneven difference in the creases; ridges disappear with the earlier rounding | tried, **not adopted** |
 | Flesh of a stretched muscle led to the muscle's shortest way round the bones | crushes flesh between muscle and ribs, up to 125 self-crossings; the bulge behind the armpit stays | **rejected** |
 | Tension along the fibres of a stretched muscle | no crossings, but no visible gain either | **rejected** |
 | Latissimus and teres major led round the ball of the joint on a fixed side | no more cuts through bone; the crease on top of the male's left shoulder is softer; the bulge behind the armpit stays | in use |
@@ -117,9 +119,12 @@ All limits are provisional: no published norm for them was available. Every faul
 ## 7. What it cannot do yet
 
 - **Male, top of the lift:** a lobe of flesh hangs behind the armpit at the lower outer edge of the shoulder blade, with a fold above it. It is flesh of the latissimus region that does not get out of the way when the blade's lower corner swings forward.
-- **Male, right side:** 144 mm of sharp creases (limit 120) round the armpit at the top. On the left it is 87 mm (a warning).
-- **Male, start position:** the skin between arm and trunk reads 2.20 times the standing arm's radius (limit 2.2). The standing model already joins arm and back down to about 160–170 mm below the joint, so little can be done without changing the approved model.
+- **Male, right side:** 144 mm of sharp creases (limit 120) round the armpit at the top. On the left it is 87 mm (a warning). They come from the engine's own step that steadies the skin over time:
+  solving the pose of frame 36 on its own leaves 66 mm. That step is there to keep the skin from trembling from frame to frame. Weaker steadying and earlier rounding were tried on ten poses; the worst pose stays at 138 to 162 mm either way.
+  The next thing to try is to steady the *flesh* under the skin instead of the skin itself.
+- **Male, start position:** the skin between arm and trunk reads 2.20 times the standing arm's radius (limit 2.2) on the right and 2.16 on the left. This is the engine's own doing, not the approved model's:
+  with the skin weights alone the same spot reads 1.61 and 1.57, but there the skin is torn to 4.2 times its length. With the skin held together, the pull runs over a broad sheet between arm and back, and the floor of the hollow ends up about 14 cm below the joint.
 - **Female, middle of the lift:** the hollow is only 1.4 and 2.2 mm deep (at least 8 expected). Her standing model has no hidden pocket there; none of the mechanisms opens one. Changing the model is the owner's decision.
-- **Stretch:** the least stretch any method could reach on the male's standing surface is about 1.61–1.62 even with 20 mm of slip at both ends. The warning limit of 1.6 can therefore not be met without changing the model. The limit stays.
+- **Stretch:** the skin between waist and upper arm must stretch at least 1.64 to 1.66 times on the male's standing surface, and still 1.51 to 1.54 times if it may slip 20 mm at both ends, whatever the method. That is the average along the way; the worst place always lies above it. The warning limit of 1.6 can therefore hardly be met without changing the model. The limit stays.
 - The skin bridges up to 42 mm (male) and 35 mm (female) over the flesh below it and slides up to about 115 mm and 82 mm along it at the top. Both are more than in life.
 - 194–212 of the male's inner flesh cells (51–59 of the female's) turn inside out at the top. This is not visible, but it is an error of the solver.

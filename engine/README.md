@@ -1,138 +1,100 @@
-# Home Gym PT exercise engine (`engine/`)
+# Home Gym PT exercise engine
 
-**Status: DEVELOPMENT, isolated from production.** Nothing here changes the approved Male 07c,
-any female checkpoint, or the PT-App. Every output is `DRAFT` or `TEST ONLY` until the owner
-records an approval in `APPROVALS.md`.
+**Version 0.3, DRAFT. Kept apart from the Home Gym PT app and from every approved model.** Nothing it makes is approved. Only the owner can approve, in `APPROVALS.md`.
 
-The engine is an anatomically informed exercise generator and verifier. It is pure Python 3 +
-numpy at runtime. Blender (`bpy`) is used only by the two offline tools that read a model
-file or write a baked copy. The viewer is one HTML file: no React, no npm, no network.
+The engine turns a written exercise and a rigged character into a finished exercise: movement, flesh, skin, hands, clothes, dumbbells, a file for the phone, and a full report on what is right and wrong with it.
+It is our own code: Python with numpy, and a viewer in plain JavaScript in one HTML file. No React, no npm packages, no cloud.
 
-## Layers
+## What it can do today
 
-| # | Layer | Code / data |
-|---|---|---|
-| 1 | Skeleton (source of truth): bones, FK, side audit, landmarks | `hgpt_engine/skeleton.py`, `adapt.py` |
-| 2 | Biomechanics: ISB joint frames and angles, joint limits, shoulder-girdle rules | `isb.py`, `biomech.py`, `data/joint_limits_v1.json`, `data/girdle_rules_v1.json` |
-| 3 | Exercise motion: JSON schema, timeline, constrained arm IK, grip, girdle coupling | `exercise.py`, `ik.py`, `exercises/*.json` |
-| 4 | Model adaptation: landmark offsets scaled by stature, back-skin surface from the mesh | `adapt.py`, `contact.py`, `tools/extract_profile_blender.py` |
-| 5 | Muscle map (invisible): origins, insertions, wrap, lengths, expected trends | `muscles.py`, `data/muscle_map_v1.json` |
-| 6 | Equipment: dumbbell geometry, grip, clearance | `equipment.py` |
-| 7 | Verification: skeletal, temporal, equipment, muscle (Python); mesh and export (Blender) | `verify.py`, `tools/bake_motion_blender.py` |
-| 8 | Export and playback: baked .blend copy, GLB, per-frame fidelity; offline viewer | `tools/bake_motion_blender.py`, `viewer/index.html` |
+One exercise, the standing dumbbell shoulder press, on two characters: Male 07c and the female test model r78.
 
-Layer 5's soft-tissue/corrective *engine* and layer 6's clothing are not implemented. The bake
-uses each model's existing correctives and garments as they are, and measures the result.
+Checks in order / with a warning / that fail, always on all 160 frames and half-way between them:
 
-## Validation status levels
+<!-- table: totals -->
+| | Man v0.2 | Man v0.3 | Woman v0.2 as delivered | Woman, v0.2 movement on the right body | Woman v0.3 |
+|---|---|---|---|---|---|
+| skeleton and movement | 37 / 14 / 35 | 79 / 7 / 0 | 50 / 8 / 26 | 50 / 8 / 26 | 80 / 4 / 0 |
+| muscle lines | – | 6 / 0 / 0 | – | – | 6 / 0 / 0 |
+| skin | 37 / 33 / 39 | 49 / 60 / 0 | 31 / 20 / 58 | 44 / 20 / 45 | 73 / 35 / 1 |
+| armpits | 24 / 12 / 6 | 28 / 12 / 2 | 21 / 3 / 18 | 29 / 3 / 12 | 39 / 3 / 2 |
+| clothes | – | – | 12 / 4 / 4 | 12 / 4 / 4 | 15 / 5 / 0 |
+| hands and dumbbells | 4 / 0 / 9 | 13 / 0 / 0 | 5 / 0 / 8 | 5 / 0 / 8 | 13 / 0 / 0 |
+| **all checks: in order / warning / fails** | **102 / 59 / 89** | **175 / 79 / 2** | **119 / 35 / 114** | **140 / 35 / 95** | **226 / 47 / 3** |
+| number of checks | 250 | 256 | 268 | 270 | 276 |
+| looked at | everything | everything | everything | everything | everything |
+<!-- end of table -->
 
-`DRAFT` → `SKELETON_VERIFIED` (no skeletal fail) → `MESH_VERIFIED` (no mesh fail) →
-`EXPORT_VERIFIED` (GLB matches Blender) → `REVIEW_CANDIDATE` (muscle trends also as expected) →
-`APPROVED`. The code never returns `APPROVED`. Only the owner can grant it, in `APPROVALS.md`.
+What still fails, what became worse and what is not modelled is written down in `docs/COMPARISON_V02_V03.md` and `docs/LIMITATIONS.md`. Read these first.
 
-## How to run
+## Where to look
+
+| Question | Document |
+|---|---|
+| How is it built, and how do I add an exercise, a character or a dumbbell? | `docs/ARCHITECTURE.md` |
+| What changed since v0.2? | `docs/COMPARISON_V02_V03.md` |
+| What does not work yet? What comes next? | `docs/LIMITATIONS.md` |
+| Where are joints and landmarks, and which bone belongs to whom? | `docs/LANDMARKS_AND_ADAPTERS.md` |
+| How does the shoulder blade glide on the ribs? | `docs/SCAPULAR_CONTACT.md` |
+| Elbow, forearm, wrist and the path of the dumbbell | `docs/ELBOW_AND_PRESS.md` |
+| Muscles, flesh, skin and armpit | `docs/MUSCLES_AND_SKIN.md` |
+| Where does stretched skin come from, layer by layer? | `docs/LAYERS_AND_STRETCH.md` |
+| What does the smoothing in the female source do? | `docs/SMOOTHING_STUDY.md` |
+| Why did the man look faceted? | `docs/SHADING.md` |
+| Which studies are used, and for what? | `docs/EVIDENCE.md` |
+| How can the earlier shoulder investigation ("a41") be brought in? | `docs/A41_IMPORT.md` |
+| Windows, iPhone, Blender: what runs where? | `docs/PORTABILITY.md` |
+| How did v0.2 describe itself? | `docs/README_V02.md` |
+
+## The viewer
+
+Open `viewer/hgpt_viewer.html` in a browser on a computer (a double click is enough; no connection is needed), then choose a `.glb` file and, if you have it, its inspection file.
+It shows the exercise from the front three-quarter view first and fits the camera to the whole movement. Areas, layers, colourings, comparison of two versions and a panel with every check in plain words are one tap away.
+Choosing a finding jumps to its worst frame and marks the place.
+
+On an iPhone the Files app **cannot** run it: it shows the page but not its scripts. The way for the phone is described in `docs/PORTABILITY.md`. No real iPhone has been used for a test so far.
+
+## Running it
 
 ```sh
-# tests (no private files needed: uses a synthetic 1.82 m skeleton)
-cd engine && python3 -m unittest discover -s tests -v
+cd engine
+python3 tools/run_tests.py                                                       # all tests, on invented characters; no private file is needed
 
-# 1. skeleton profile from a model (opens the file read-only, never saves it)
-python3 tools/extract_profile_blender.py -- MODEL.blend PROFILE.json --name NAME   # needs bpy
+# a new character (reads the .blend, never writes to it)
+python3 tools/extract_model_blender.py -- MODEL.blend PACKAGE_DIR --name NAME     # needs Blender's Python module
+python3 tools/build_adapter.py PACKAGE_DIR ADAPTER_NAME OUT_DIR                   # landmarks, rib cage, joint offsets
 
-# 2. generate + verify an exercise (numpy only)
-python3 tools/run_exercise.py PROFILE.json exercises/standing_dumbbell_shoulder_press.json OUT \
-        --summary OUT_summary.json
+# an exercise
+python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR   # movement, dumbbell path, grip
+python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz        # flesh and skin; the slowest step
+python3 tools/build_runtime.py CASE.json OUT.npz --only BODY                     # the form a phone plays
+python3 tools/fit_garments.py CASE.json GARMENTS.npz                             # clothes, fitted to the skin that is played
+python3 tools/build_runtime.py CASE.json OUT.npz --only OTHERS                   # clothes, hair and shoes added
+python3 tools/verify.py CASE.json REPORT_DIR                                     # every check on every frame
+python3 tools/export_glb.py CASE.json OUT.glb                                    # the file
+python3 tools/check_export.py CASE.json OUT.glb REPORT_DIR --viewer --blender MODEL.blend   # file, viewer, Blender
+python3 tools/export_inspection.py CASE.json OUT.json --reports REPORT_DIR       # what the viewer needs to look inside
 
-# 3. bake onto a NEW copy of the model, export GLB, check mesh and fidelity (needs bpy)
-python3 tools/bake_motion_blender.py -- MODEL.blend OUT_motion.json OUT_DIR --name NEW_NAME \
-        --expect-sha <sha256 of MODEL.blend> --profile PROFILE.json [--body MESH] [--with A,B] [--step 4]
-
-# 4. review: open viewer/index.html in any browser (Windows, iPhone Files app, file://),
-#    then pick the .glb and the report .json files
+# looking for causes and comparing versions
+python3 tools/diagnose_layers.py CASE.json REPORT_DIR                            # which layer spoils the skin first
+python3 tools/render_review.py SHEET.png CASE.json [CASE2.json] --frames 0,20,45
+python3 tools/compare_versions.py --report "Old=DIR" --report "New=DIR" --fill docs/COMPARISON_V02_V03.md
 ```
 
-Profiles, motions and full reports contain model coordinates. Keep them with the private model
-files. Only the coordinate-free summaries in `results/` are committed.
+Each tool explains itself at the top of its file. A *case* is a small private file that names one model, one version and one motion; `hgpt_engine/case.py` describes it.
+`verify.py --fast` looks at samples only and says so in every line; it is for work in between, never for a verdict.
 
-## Reference exercise: standing dumbbell shoulder press
+**Needs:** Python 3 (developed and tested with 3.13) and numpy. scipy (BSD licence) only for solving flesh, skin and fabric. Pillow only for pictures. Blender's Python module only for reading `.blend` files and as an independent witness.
 
-The exercise is `exercises/standing_dumbbell_shoulder_press.json`: 160 frames at 20 fps, 2 repetitions, two 10 kg dumbbells.
-The rack keypose is HT elevation 78°, elbow flexion 100°. The lockout keypose is HT 160°, elbow 10°.
+## What is in the repository and what is not
 
-| | Male 07c (approved standing) | Female r78 (TEST ONLY) |
-|---|---|---|
-| Profile | 81 bones, 1.82 m, SHA `e9448c68…` unchanged | 73 bones, 1.64 m, SHA `614de6f5…` unchanged |
-| Generate / verify | 9 s / 0.7 s | 8 s / 0.7 s |
-| Skeletal + temporal + equipment | 56 ok, 14 warn, 2 fail | 61 ok, 9 warn, 2 fail |
-| Grip error, AC gap | 0.0 mm, 0.0 mm | 0.0 mm, 0.0 mm |
-| Scapulohumeral ratio | 1.92 | 1.92 |
-| Blender vs engine skeleton | 0.0005 mm, 0.09° | 0.004 mm, 0.6° |
-| GLB vs Blender (all sampled frames) | 0.020 mm | 0.027 mm |
-| Mesh checks | 1 ok, 1 warn, 6 fail | 2 ok, 6 fail |
-| Status | **DRAFT** | **DRAFT** |
+This repository is public. It holds code, limits, sources and results without coordinates.
+Character files, measurements of characters, movements, `.glb` files, pictures and full reports are private and stay out of it.
 
-Remaining fails (see `results/*.json`):
+## Rules that never change
 
-- **Scapulothoracic.**
-  - Male: the inferior angle moves 16–20 mm into the rest back surface.
-  - Female: the medial border moves 15–19 mm into it.
-  - The girdle rule table drives the scapula about the AC joint, and the contact solver can only use ±0.9 of each rule tolerance.
-  - Either the unverified rule values or the AC-pivot model is wrong for these skeletons. This is the same question as the a41 "inferior-angle depth" item. It needs the primary tables (below).
-- **Mesh.**
-  - Dumbbell handle inside the closed hand (more than 4 mm): 120 / 93 vertices (R/L) on the male, about 320 per hand on the female. The grip radius is taken from the finger bones, not the skin.
-  - Plate contact: 0 / 36 vertices on the male.
-  - Hand self-intersections: 217 on the male, 631 on the female (finger-palm contact in the closed grip).
-  - Shoulder edge strain (99.9th percentile): 6.0 on the male, 4.2 on the female.
-  - Female shoulder self-intersections: 56.
-  - These are model/skin results measured on the bake, not engine bugs. The engine does not modify the models to hide them.
-
-## Skeleton audit findings (Male 07c; same convention on female r78)
-
-1. **Side labels are swapped relative to anatomy.** Bones suffixed `_l` lie at −X, which is the model's *anatomical right*: the model faces −Y with +Z up, so right = forward × up. The engine records this as `right_suffix: "_l"` in the profile and reports angles by anatomical side (R/L). The rig is not renamed.
-2. **The scapula bone head is not at the AC joint.** It sits 3.8 cm medial and 7.8 cm below the clavicle tail. The engine therefore pivots the scapula about the clavicle tail (AC) and keys a scapula location so the AC gap stays 0.0 mm. The rig's own `scap_glide_*` (male) and `shoulder_helper_*` / `upperarm_tw0_*` (female) are driven by constraints. They are excluded from the fidelity comparison and reported.
-
-## Shoulder-girdle questions from the a41 brief
-
-The files `girdle_rules_v1.py`, `girdle_rule_table_v1.json` and `male_model_offsets_v1.py` were **not found**. They are not in animation-software, PT-App or Home-Gym-PT-Models, including its branches and releases.
-
-`data/girdle_rules_v1.json` is a new table:
-- It is marked `REFERENCE_RANGE_UNVERIFIED`.
-- Values are from memory of Ludewig 2009 and Inman 1944.
-- The primary papers could not be fetched from this environment.
-
-The engine reports what it can measure on its own motion:
-
-| a41 question | Engine measurement (male, this draft) |
-|---|---|
-| Shoulder-joint elevation 37–44 mm | GH centre rise 19–20 mm (about 41 mm before the AC-pivot fix) |
-| GH elevation 117–118° | GH max about 114° at HT 160° (limit 125°) |
-| Posterior tilt about 8° | rule + contact correction; deviation from rule ≤ 7.2° (warn) |
-| Inferior-angle depth up to 14 mm | 16–20 mm into the rest surface (fail) |
-| Clavicular axial rotation | computed per frame (`isb.clavicle_axial_rotation`), rule 0–30° |
-
-The `HGPT_ShoulderSmooth` displacement (about 259 mm in a41/X106a) was **not investigated**:
-- The a41/X106a file is not available.
-- The female r78 working file contains a modifier of that name, on `HGPT_Female_Body_ChestRebuild_WORKING`. The baked export mesh `R78T_Body` does not have it.
-- An ablation on that working mesh is possible, but it is ChatGPT Work's active file, so it was not touched.
-
-## Fixes made to the tooling during this work
-
-- Fidelity of the bones driven by the rig itself (`scap_glide_*`) is excluded and reported. It had shown as a 15 mm mismatch.
-- **GLB re-import.**
-  - The scene fps is now set before import.
-  - The imported NLA strips, including morph weights, are activated.
-  - Corrective shape keys that are driven are baked to keys on the copy, because glTF cannot carry drivers.
-  - Before these fixes the GLB showed 400–500 mm of error. It now shows 0.02 mm.
-- Loose vertices (which glTF drops) are excluded from fidelity: 58 on the female.
-- **Shape-key actions from other animations.** A keyed shape-key action authored for another animation (female r78) is muted in the baked copy and reported. It was firing correctives at the wrong frames, and shoulder self-intersections fell from 105 to 56 with it muted.
-- Edge strain is reported as a 99.9th percentile; the single worst edge is in the detail.
-- The elbow flexion angle is signed, so hyperextension is caught. Both hands curl palm-ward (mirror-correct finger grip).
-
-## Not done / blocked
-
-- **The a41 files and the a41/X106a .blend.** These are needed to reproduce the 259 mm smoothing displacement and the 37–44 mm figures.
-- **Primary literature tables.** The PMC hosts are unreachable from this container, so the girdle and limit tables remain unverified.
-- **OpenSim reference data.** Not integrated. Licences have not been checked, so no external data is included.
-- **Exercises.** Only the elbow/forearm chain used by the press is solved. The spine, pelvis, knee and ankle have frames and limits but no exercise yet.
-- **Engine modules not built.** The soft-tissue/corrective engine, the axillary module and clothing simulation are not implemented.
-- **Viewer testing.** The viewer was tested in headless Chromium (desktop size) on the baked GLB with all three reports. It has not been tested on a physical iPhone. The baked GLB is about 22 MB.
+- Approved models and all earlier checkpoints are opened for reading only. A new result gets a new name.
+- A limit is never moved to make something pass. Limits that rest on our own judgement are marked provisional.
+- A report says exactly what was looked at. "Complete" means every frame, every half-frame, every point.
+- What makes the movement never judges it.
+- `DRAFT` stays until the owner decides.

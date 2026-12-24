@@ -399,24 +399,50 @@ def _moment(a):
     return out
 
 
-def check_armpit(stage, mode=FULL, step=4, subframes=1, model="", version="", workers=None, layer_hint=""):
-    """The armpit rows for one mesh in every moment. Returns (CheckList, series)."""
-    global _JOB
+# row name, key of the reading, name of the limit
+KEYS = (("web", "web", "web"), ("fold_front", "fold_front_mm", "fold_mm"), ("fold_back", "fold_back_mm", "fold_mm"), ("hollow", "hollow_mm", "hollow_mm"),
+        ("pinch", "pinch_deg", "pinch_deg"), ("hook", "hook_mm", "hook_mm"), ("gap", "gap_mm", "gap_mm"), ("ridge", "ridge_mm", "ridge_mm"), ("crease", "crease_mm", "crease_mm"),
+        ("break_front", "break_front_deg", "break_deg"), ("break_back", "break_back_deg", "break_deg"), ("cover", "cover", "cover"))
+
+
+def prepare(stage):
+    """What stays the same in every moment of one body: areas, edges, standing creases, attachment depths, arm size."""
     from .adapter import thorax_of
     from .muscle_layer import MuscleLayer
-    sk, rest, tris, R = stage.sk, np.asarray(stage.rest(), float), stage.body.tris, stage.regions()
-    fr = frame_list(stage.n, mode, step)
-    times = sorted(set([float(f) for f in fr] + ([f + (k + 1) / (subframes + 1) for f in range(stage.n - 1) for k in range(subframes)] if mode == FULL else [])))
+    sk, rest, tris, R, E = stage.sk, np.asarray(stage.rest(), float), stage.body.tris, stage.regions(), stage.body.edges
     th = thorax_of(sk)
     M = {s: MuscleLayer(sk, th, s) for s in ("R", "L")}
-    zone = {s: mo.grow(R.mask("front_fold", "back_fold", "armpit_hollow", "armpit_inner_wall", "armpit_outer_wall", side=s), stage.body.edges, 6) for s in ("R", "L")}
+    zone = {s: mo.grow(R.mask("front_fold", "back_fold", "armpit_hollow", "armpit_inner_wall", "armpit_outer_wall", side=s), E, 6) for s in ("R", "L")}
     small = {s: parts(sk, th, R, rest, s, M[s]) for s in M}
-    E = stage.body.edges
     long = np.linalg.norm(rest[E[:, 0]] - rest[E[:, 1]], axis=1)
     edges = {s: {k: E[small[s][k][E].any(1) & (long > 1e-4)] for k in EXTRA if small[s][k].sum() >= 12} for s in M}
-    _JOB = {"sk": sk, "tris": tris, "muscles": M, "edges": edges, "length": {s: {k: np.linalg.norm(rest[e[:, 0]] - rest[e[:, 1]], axis=1) for k, e in q.items()} for s, q in edges.items()}, "creases": {s: EdgeCreases(rest, tris, zone[s]) for s in zone},
-            "cover": {s: attachments(M[s], sk.fk({}), rest, tris) for s in M},
+    return {"sk": sk, "tris": tris, "muscles": M, "edges": edges, "length": {s: {k: np.linalg.norm(rest[e[:, 0]] - rest[e[:, 1]], axis=1) for k, e in q.items()} for s, q in edges.items()},
+            "creases": {s: EdgeCreases(rest, tris, zone[s]) for s in zone}, "cover": {s: attachments(M[s], sk.fk({}), rest, tris) for s in M},
             "arm": {s: standing_arm(rest, tris, armpit_frame(sk, sk.fk({}), s)) for s in M}}
+
+
+def readings(job, moments, workers=None):
+    """Both armpits in every moment: [(surface, skeleton pose), ...] -> [{side: readings}]."""
+    global _JOB
+    _JOB = job
+    w = workers if workers is not None else 4
+    if w > 1 and len(moments) > 3:
+        with Workers(w) as ex:
+            return list(ex.map(_moment, moments))
+    return [_moment(q) for q in moments]
+
+
+def rate_of_opening(v0, v1, dt):
+    """Change of the hollow's volume per frame, relative to its size (at least 10 ml, so that a tiny hollow may open)."""
+    return np.abs(np.asarray(v1) - v0) / np.maximum(dt, 1e-9) / np.maximum(np.maximum(v1, v0), 10.0)
+
+
+def check_armpit(stage, mode=FULL, step=4, subframes=1, model="", version="", workers=None, layer_hint=""):
+    """The armpit rows for one mesh in every moment. Returns (CheckList, series)."""
+    job, tris = prepare(stage), stage.body.tris
+    sk, edges = job["sk"], job["edges"]
+    fr = frame_list(stage.n, mode, step)
+    times = sorted(set([float(f) for f in fr] + ([f + (k + 1) / (subframes + 1) for f in range(stage.n - 1) for k in range(subframes)] if mode == FULL else [])))
     seen, index, todo = {}, [], []
     for t in times:
         X = np.asarray(stage.positions(t), float)
@@ -425,21 +451,13 @@ def check_armpit(stage, mode=FULL, step=4, subframes=1, model="", version="", wo
             seen[k] = len(todo)
             todo.append((X, stage.pose(t)))
         index.append(seen[k])
-    w = workers if workers is not None else 4
-    if w > 1 and len(todo) > 3:
-        with Workers(w) as ex:
-            res = list(ex.map(_moment, todo))
-    else:
-        res = [_moment(q) for q in todo]
+    res = readings(job, todo, workers)
     rec = [res[i] for i in index]
     whole = sum(t.is_integer() for t in times)
     cov = Coverage(mode, {"frames": (whole, stage.n), "cross-sections": (len(OFFSETS), len(OFFSETS)), "triangles": (len(tris), len(tris))}, subframes=len(times) - whole,
                    includes=[f"{len(todo)} distinct surfaces among {len(times)} moments", f"judged while the arm is raised {RAISED_DEG:g} degrees or more from the trunk"])
     cl = CheckList("armpit", model, version)
     series = {"times": [round(t, 4) for t in times], "distinct_geometries": len(todo)}
-    KEYS = (("web", "web", "web"), ("fold_front", "fold_front_mm", "fold_mm"), ("fold_back", "fold_back_mm", "fold_mm"), ("hollow", "hollow_mm", "hollow_mm"),
-            ("pinch", "pinch_deg", "pinch_deg"), ("hook", "hook_mm", "hook_mm"), ("gap", "gap_mm", "gap_mm"), ("ridge", "ridge_mm", "ridge_mm"), ("crease", "crease_mm", "crease_mm"),
-            ("break_front", "break_front_deg", "break_deg"), ("break_back", "break_back_deg", "break_deg"), ("cover", "cover", "cover"))
     for s in ("R", "L"):
         q = [r[s] for r in rec]
         up = np.array([r["raised"] for r in q])
@@ -463,7 +481,7 @@ def check_armpit(stage, mode=FULL, step=4, subframes=1, model="", version="", wo
                    provisional=True, highlight={"points": [at]} if at else {}, note=f"arm raised {q[i]['raised_deg']:.0f} degrees from the trunk line")
         # opening: no sudden change between neighbouring moments (per frame, so that half-frames do not count double)
         vol, tt = np.array([r["volume_ml"] for r in q]), np.array(times)
-        rate = np.abs(np.diff(vol)) / np.maximum(np.diff(tt), 1e-9) / np.maximum(np.maximum(vol[1:], vol[:-1]), 10.0)
+        rate = rate_of_opening(vol[:-1], vol[1:], np.diff(tt))
         rate = np.where(up[1:] & up[:-1], rate, 0)
         i = int(rate.argmax())
         warn, fail, _ = LIMITS["jump"]

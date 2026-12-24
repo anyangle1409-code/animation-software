@@ -3,32 +3,32 @@
 **done** = built, checked on every frame, covered by tests. **partly** = works, but something named here is missing or still fails. **open** = waits for something from outside.
 Measured values stand in `COMPARISON_V02_V03.md` and `LIMITATIONS.md`; this page only says where each point is answered.
 
-| | Asked for | State | What there is, and what is missing | Read |
-|---|---|---|---|---|
-| 1 | Protect existing work | done | Both source models have the same checksum as on the first day. v0.2 and its 24 tests are unchanged. All new work lies in `engine/`; no file of the app or of production was changed. | |
-| 2 | Software, not sculpting | done | The engine holds no correction for single points of a model. What belongs to one model is in its adapter, its calibration, or a repair the engine computes itself (the woman's inside-out thumbs). | `LANDMARKS_AND_ADAPTERS` |
-| 3 | Complete checking | done | Full mode: all 160 frames, the moments half-way between them, every point. Fast mode is labelled "SAMPLED - INCOMPLETE". Every single check says what it looked at. | `ARCHITECTURE` 6 |
-| 4 | Follow the deformation layer by layer | done | Twelve layers, measured one by one. The stretch was real and starts where the bones carry the skin. | `LAYERS_AND_STRETCH` |
-| 5 | Model adapters | done | Names, sides, axes, joint centres, landmarks and dependencies of each model outside the engine. The odd start of the shoulder-blade bone is a rigging choice; no bone was moved. | `LANDMARKS_AND_ADAPTERS`, `SCAPULAR_CONTACT` 6 |
-| 6 | Helper bones | done | Every bone has one owner and is moved once. The two `scap_glide` bones, left out in v0.2, are measured like all others. | `LANDMARKS_AND_ADAPTERS` |
-| 7 | Shoulder blade on the ribs | partly | A rib cage apart from the skin, closed joints, contact over the whole blade. **Missing:** the lower outer edge still stands too far off the ribs on both models, and the man's blades do not turn outwards as people's do. | `SCAPULAR_CONTACT` |
-| 8 | Evidence instead of assumptions | partly | 15 records. The studies that guide the movement are not the ones that judge it. **Missing:** the papers could be read in search excerpts only, and four values of v0.2 stay unverified. | `EVIDENCE` |
-| 9 | The a41 files | open | The import is ready and tested with invented files. The real files were not found in any place this work can reach. | `A41_IMPORT` |
-| 10 | Muscles | partly | The ten named muscles get shorter and thicker or longer and thinner between fixed ends, press on each other, and the skin slides over them. Shape only: nothing is said about force. **Missing:** the man's body loses more volume at the top than wanted, and a lobe of flesh hangs behind his armpits. | `MUSCLES_AND_SKIN` |
-| 11 | Armpit | partly | All ten regions are named and all eight kinds of fault are looked for; the folds come from the flesh around them, nothing is sculpted. **Still failing:** two checks on the man's right side; the hollow on both sides of the woman. | `MUSCLES_AND_SKIN` 5, `LIMITATIONS` 1 |
-| 12 | Which corrective shape does what | done | Range, influence, conflicts and leaks of every shape, found by switching them off one after the other. Shapes that depend on the whole pose of the arm instead of one angle are built and tested, but not used in the two animations. | `LAYERS_AND_STRETCH` 7, 8 |
-| 13 | HGPT_ShoulderSmooth | done | Measured on a copy; the original keeps it. The engine does not need it. | `SMOOTHING_STUDY` |
-| 14 | Hands and dumbbells | partly | Handle, palm, fingers and thumb are fitted to each other by distance between their surfaces; the dumbbell keeps its size. No check fails. **Missing:** the hands do not look like a firm fist. | `ELBOW_AND_PRESS` 5 |
-| 15 | Elbow and upper arm | done | The elbows no longer bend sideways, the forearm leans only as far as the lift needs, both repetitions are judged one by one. | `ELBOW_AND_PRESS` |
-| 16 | Faceted look | done | A flat-shading flag in the source file. Corrected in the exported surface directions; the shape was not touched. | `SHADING` |
-| 17 | File and playback | done | Every point of every frame: source against file, viewer and a Blender copy. Points are matched by number, not by nearness. | `COMPARISON_V02_V03` 6 |
-| 18 | Viewer | done | All sixteen additions. Tried at phone size in a desktop browser. | `README`, `PORTABILITY` |
-| 19 | Windows and iPhone | partly | The parts and what each of them needs are separated; only reading a Blender file, the Blender cross-check and the study of Blender's own modifiers need Blender. **Missing:** no run on Windows or on a real iPhone; changing an exercise on the phone does not exist. | `PORTABILITY` |
-| 20 | Permanent tests | done | Each of the 18 named faults is planted and found. | `ARCHITECTURE` 6 |
-| 21 | Order of work | done | P0 to P4 in that order. No other exercise was started. | |
-| 22 | Better than v0.2 | partly | Better in most of the twelve required points, not in all: see below. **The final target is not reached:** two checks fail on the man and three on the woman. No limit was loosened. | `COMPARISON_V02_V03`, `LIMITATIONS` |
-| 23 | One review pack | done | 21 folders, handed over privately. | |
-| 24 | Working rules | done | Everything is DRAFT. Nothing was approved by the software or by its developer. | `APPROVALS.md` |
+| Asked for | State | What there is, what is missing, where to read |
+|---|---|---|
+| 1. Protect existing work | done | Both source models have the same checksum as on the first day. v0.2 and its 24 tests are unchanged. All new work lies in `engine/`; no file of the app or of production was changed. |
+| 2. Software, not sculpting | done | The engine holds no correction for single points of a model. What belongs to one model is in its adapter, its calibration, or a repair the engine computes itself (the woman's inside-out thumbs). Read: `LANDMARKS_AND_ADAPTERS` |
+| 3. Complete checking | done | Full mode: all 160 frames, the moments half-way between them, every point. Fast mode is labelled "SAMPLED - INCOMPLETE". Every single check says what it looked at. Read: `ARCHITECTURE` 6 |
+| 4. Follow the deformation layer by layer | done | Twelve layers, measured one by one. The stretch was real and starts where the bones carry the skin. Read: `LAYERS_AND_STRETCH` |
+| 5. Model adapters | done | Names, sides, axes, joint centres, landmarks and dependencies of each model outside the engine. The odd start of the shoulder-blade bone is a rigging choice; no bone was moved. Read: `LANDMARKS_AND_ADAPTERS`, `SCAPULAR_CONTACT` 6 |
+| 6. Helper bones | done | Every bone has one owner and is moved once. The two `scap_glide` bones, left out in v0.2, are measured like all others. Read: `LANDMARKS_AND_ADAPTERS` |
+| 7. Shoulder blade on the ribs | partly | A rib cage apart from the skin, closed joints, contact over the whole blade. **Missing:** the lower outer edge still stands too far off the ribs on both models, and the man's blades do not turn outwards as people's do. Read: `SCAPULAR_CONTACT` |
+| 8. Evidence instead of assumptions | partly | 15 records. The studies that guide the movement are not the ones that judge it. **Missing:** the papers could be read in search excerpts only, and four values of v0.2 stay unverified. Read: `EVIDENCE` |
+| 9. The a41 files | open | The import is ready and tested with invented files. The real files were not found in any place this work can reach. Read: `A41_IMPORT` |
+| 10. Muscles | partly | The ten named muscles get shorter and thicker or longer and thinner between fixed ends, press on each other, and the skin slides over them. Shape only: nothing is said about force. **Missing:** the man's body loses more volume at the top than wanted, and a lobe of flesh hangs behind his armpits. Read: `MUSCLES_AND_SKIN` |
+| 11. Armpit | partly | All ten regions are named and all eight kinds of fault are looked for; the folds come from the flesh around them, nothing is sculpted. **Still failing:** two checks on the man's right side; the hollow on both sides of the woman. Read: `MUSCLES_AND_SKIN` 5, `LIMITATIONS` 1 |
+| 12. Which corrective shape does what | done | Range, influence, conflicts and leaks of every shape, found by switching them off one after the other. Shapes that depend on the whole pose of the arm instead of one angle are built and tested, but not used in the two animations. Read: `LAYERS_AND_STRETCH` 7, 8 |
+| 13. Smoothing in her file (`HGPT_ShoulderSmooth`) | done | Measured on a copy; the original keeps it. The engine does not need it. Read: `SMOOTHING_STUDY` |
+| 14. Hands and dumbbells | partly | Handle, palm, fingers and thumb are fitted to each other by distance between their surfaces; the dumbbell keeps its size. No check fails. **Missing:** the hands do not look like a firm fist. Read: `ELBOW_AND_PRESS` 5 |
+| 15. Elbow and upper arm | done | The elbows no longer bend sideways, the forearm leans only as far as the lift needs, both repetitions are judged one by one. Read: `ELBOW_AND_PRESS` |
+| 16. Faceted look | done | A flat-shading flag in the source file. Corrected in the exported surface directions; the shape was not touched. Read: `SHADING` |
+| 17. File and playback | done | Every point of every frame: source against file, viewer and a Blender copy. Points are matched by number, not by nearness. Read: `COMPARISON_V02_V03` 6 |
+| 18. Viewer | done | All sixteen additions. Tried at phone size in a desktop browser. Read: `README`, `PORTABILITY` |
+| 19. Windows and iPhone | partly | The parts and what each of them needs are separated; only reading a Blender file, the Blender cross-check and the study of Blender's own modifiers need Blender. **Missing:** no run on Windows or on a real iPhone; changing an exercise on the phone does not exist. Read: `PORTABILITY` |
+| 20. Permanent tests | done | Each of the 18 named faults is planted and found. Read: `ARCHITECTURE` 6 |
+| 21. Order of work | done | P0 to P4 in that order. No other exercise was started. |
+| 22. Better than v0.2 | partly | Better in most of the twelve required points, not in all: see below. **The final target is not reached:** two checks fail on the man and three on the woman. No limit was loosened. Read: `COMPARISON_V02_V03`, `LIMITATIONS` |
+| 23. One review pack | done | 21 folders, handed over privately. |
+| 24. Working rules | done | Everything is DRAFT. Nothing was approved by the software or by its developer. Read: `APPROVALS.md` |
 
 ## The twelve required improvements (point 22), one by one
 

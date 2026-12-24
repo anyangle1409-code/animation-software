@@ -1,14 +1,14 @@
 {
  "format": "hgpt.test_results/1",
  "summary": {
-  "passed": 307,
+  "passed": 310,
   "failed": 0,
   "skipped": 0
  },
  "files": [
   {
    "file": "test_a41.py",
-   "seconds": 1.0,
+   "seconds": 0.9,
    "passed": 22,
    "failed": 0,
    "skipped": 0,
@@ -40,7 +40,7 @@
   },
   {
    "file": "test_adapter.py",
-   "seconds": 0.7,
+   "seconds": 0.8,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -58,7 +58,7 @@
   },
   {
    "file": "test_axilla.py",
-   "seconds": 36.3,
+   "seconds": 32.0,
    "passed": 17,
    "failed": 0,
    "skipped": 0,
@@ -85,7 +85,7 @@
   },
   {
    "file": "test_blender.py",
-   "seconds": 21.9,
+   "seconds": 7.4,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -99,7 +99,7 @@
   },
   {
    "file": "test_cloth.py",
-   "seconds": 5.6,
+   "seconds": 4.6,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -139,7 +139,7 @@
   },
   {
    "file": "test_correctives.py",
-   "seconds": 1.8,
+   "seconds": 1.3,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -163,7 +163,7 @@
   },
   {
    "file": "test_deform.py",
-   "seconds": 1.9,
+   "seconds": 1.6,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -187,7 +187,7 @@
   },
   {
    "file": "test_diagnosis.py",
-   "seconds": 1.6,
+   "seconds": 1.5,
    "passed": 13,
    "failed": 0,
    "skipped": 0,
@@ -210,7 +210,7 @@
   },
   {
    "file": "test_engine.py",
-   "seconds": 27.5,
+   "seconds": 21.1,
    "passed": 24,
    "failed": 0,
    "skipped": 0,
@@ -244,7 +244,7 @@
   },
   {
    "file": "test_equipment.py",
-   "seconds": 1.8,
+   "seconds": 1.4,
    "passed": 11,
    "failed": 0,
    "skipped": 0,
@@ -265,7 +265,7 @@
   },
   {
    "file": "test_export.py",
-   "seconds": 2.4,
+   "seconds": 1.7,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -287,7 +287,7 @@
   },
   {
    "file": "test_grip.py",
-   "seconds": 23.8,
+   "seconds": 20.6,
    "passed": 9,
    "failed": 0,
    "skipped": 0,
@@ -306,7 +306,7 @@
   },
   {
    "file": "test_inspection.py",
-   "seconds": 2.8,
+   "seconds": 1.8,
    "passed": 13,
    "failed": 0,
    "skipped": 0,
@@ -329,7 +329,7 @@
   },
   {
    "file": "test_mesh_checks.py",
-   "seconds": 1.6,
+   "seconds": 1.3,
    "passed": 10,
    "failed": 0,
    "skipped": 0,
@@ -350,7 +350,7 @@
   {
    "file": "test_meshops.py",
    "seconds": 0.7,
-   "passed": 21,
+   "passed": 24,
    "failed": 0,
    "skipped": 0,
    "tests": [
@@ -359,7 +359,8 @@
     "test_curvature_of_sphere",
     "test_degenerate_rest_edges_are_excluded_not_clamped",
     "test_dihedral_sign",
-    "test_gap_between_two_pieces_of_surface",
+    "test_gap_between_two_pieces_of_surface[as installed]",
+    "test_gap_between_two_pieces_of_surface[without scipy]",
     "test_marked_patches_are_told_apart",
     "test_mismatched_arrays_are_refused",
     "test_neighbours_do_not_count",
@@ -372,6 +373,8 @@
     "test_single_stretched_strip_is_localised",
     "test_sphere_normals_are_radial",
     "test_sphere_volume_and_patch_ratio",
+    "test_the_search_without_scipy_answers_in_the_same_form",
+    "test_the_search_without_scipy_gives_the_answers_of_scipy",
     "test_two_crossing_triangles",
     "test_uniform_scale",
     "test_voxel_inside_volume"
@@ -380,7 +383,7 @@
   },
   {
    "file": "test_muscles.py",
-   "seconds": 50.7,
+   "seconds": 46.2,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -405,7 +408,7 @@
   },
   {
    "file": "test_portability.py",
-   "seconds": 5.9,
+   "seconds": 3.6,
    "passed": 9,
    "failed": 0,
    "skipped": 0,
@@ -424,7 +427,7 @@
   },
   {
    "file": "test_regions.py",
-   "seconds": 2.9,
+   "seconds": 2.7,
    "passed": 6,
    "failed": 0,
    "skipped": 0,
@@ -453,7 +456,7 @@
   },
   {
    "file": "test_review_pictures.py",
-   "seconds": 2.2,
+   "seconds": 0.4,
    "passed": 3,
    "failed": 0,
    "skipped": 0,
@@ -466,7 +469,7 @@
   },
   {
    "file": "test_shading.py",
-   "seconds": 1.5,
+   "seconds": 1.3,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -480,7 +483,7 @@
   },
   {
    "file": "test_shoulder.py",
-   "seconds": 45.5,
+   "seconds": 37.9,
    "passed": 19,
    "failed": 0,
    "skipped": 0,
@@ -509,7 +512,7 @@
   },
   {
    "file": "test_skin_layer.py",
-   "seconds": 14.1,
+   "seconds": 12.1,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -534,7 +537,7 @@
   },
   {
    "file": "test_smoothing.py",
-   "seconds": 0.8,
+   "seconds": 0.6,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -548,7 +551,7 @@
   },
   {
    "file": "test_tissue.py",
-   "seconds": 2.8,
+   "seconds": 2.3,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -566,7 +569,7 @@
   },
   {
    "file": "test_viewer.py",
-   "seconds": 42.2,
+   "seconds": 36.6,
    "passed": 9,
    "failed": 0,
    "skipped": 0,

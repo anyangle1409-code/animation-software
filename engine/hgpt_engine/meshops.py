@@ -433,26 +433,29 @@ def closest_on_triangles(p, a, b, c):
 
 
 class _BruteKNN:
-    """Exact k-nearest search in plain numpy, for environments without scipy (slower, same result)."""
+    """Exact k-nearest search in plain numpy, for environments without scipy: slower, and the same answers in the same form as scipy's cKDTree."""
 
     def __init__(self, P):
         self.P = np.asarray(P, float)
 
     def query(self, X, k=1, distance_upper_bound=np.inf):
-        X = np.asarray(X, float)
-        D, I = np.empty((len(X), k)), np.empty((len(X), k), int)
-        step = max(1, int(4e6 // max(len(self.P), 1)))
+        """Distances and numbers of the k nearest points. One value for each place when k is 1; a neighbour that does not exist or is too far away has distance inf and the number len(P)."""
+        X, n = np.asarray(X, float), len(self.P)
+        if X.ndim == 1:
+            D, I = self.query(X[None], k, distance_upper_bound)
+            return D[0], I[0]
+        D, I, q = np.full((len(X), k), np.inf), np.full((len(X), k), n), min(k, n)
+        step = max(1, int(4e6 // max(n, 1)))
         pp = np.einsum("ij,ij->i", self.P, self.P)
-        for a in range(0, len(X), step):
+        for a in range(0, len(X) if n else 0, step):
             x = X[a:a + step]
-            d2 = np.maximum(np.einsum("ij,ij->i", x, x)[:, None] + pp - 2 * x @ self.P.T, 0)
-            i = np.argpartition(d2, k - 1, axis=1)[:, :k] if k < len(self.P) else np.argsort(d2, axis=1)
-            d = np.take_along_axis(d2, i, axis=1)
+            i = np.argpartition(np.einsum("ij,ij->i", x, x)[:, None] + pp - 2 * x @ self.P.T, q - 1, axis=1)[:, :q]
+            d = np.linalg.norm(self.P[i] - x[:, None], axis=2)                       # again from the points: the quick formula above loses digits where the distance is small
             o = np.argsort(d, axis=1)
-            I[a:a + step] = np.take_along_axis(i, o, axis=1)
-            D[a:a + step] = np.sqrt(np.take_along_axis(d, o, axis=1))
-        D[D > distance_upper_bound] = np.inf
-        return D, I
+            I[a:a + step, :q], D[a:a + step, :q] = np.take_along_axis(i, o, axis=1), np.take_along_axis(d, o, axis=1)
+        far = ~(D < distance_upper_bound)
+        D[far], I[far] = np.inf, n
+        return (D[:, 0], I[:, 0]) if k == 1 else (D, I)
 
 
 def gap(X, a, ta, b, tb):

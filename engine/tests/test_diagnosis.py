@@ -61,6 +61,7 @@ def test_attribution_fills_only_what_the_layers_can_answer():
 
 # ------------------------------------------------------------------ what no method can avoid
 def test_least_stretch_is_the_straight_line_bound():
+    pytest.importorskip("scipy")
     co, tris = synthetic.tube(rings=61, seg=16, radius=0.02, length=0.6)
     e = synthetic.edges_of(tris)
     low, high = np.where(co[:, 2] < 0.011)[0], np.where(co[:, 2] > 0.589)[0]

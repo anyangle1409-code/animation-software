@@ -14,6 +14,7 @@ from hgpt_engine.smoothing import low_pass, moved  # noqa: E402
 
 @pytest.fixture(scope="module")
 def sheet():
+    pytest.importorskip("scipy")                                 # the study is offline work
     n = 81                                                       # 0.4 m square, 5 mm cells
     x, y = np.meshgrid(np.linspace(0, 0.4, n), np.linspace(0, 0.4, n), indexing="ij")
     P = np.column_stack([x.ravel(), y.ravel(), np.zeros(n * n)])

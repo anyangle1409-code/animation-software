@@ -87,7 +87,7 @@ node viewer/movie.cjs viewer/hgpt_viewer.html PLAN.json OUT.mp4                 
 Each tool explains itself at the top of its file. A *case* is a small private file that names one model, one version and one motion; `hgpt_engine/case.py` describes it.
 `verify.py --fast` looks at samples only and says so in every line; it is for work in between, never for a verdict.
 
-**Needs:** Python 3 (developed and tested with 3.13) and numpy. scipy (BSD licence) only for solving flesh, skin and fabric. Pillow only for pictures. Blender's Python module only for reading `.blend` files and as an independent witness.
+**Needs:** Python 3 (developed and tested with 3.13) and numpy. scipy (BSD licence) only for solving flesh, skin and fabric; without it everything else works, only slower. Pillow only for pictures. Blender's Python module only for reading `.blend` files and as an independent witness.
 
 ## What is in the repository and what is not
 

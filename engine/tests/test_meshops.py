@@ -247,7 +247,10 @@ def test_marked_patches_are_told_apart():
     assert (mo.pieces(np.zeros(100, bool), E) == -1).all()
 
 
-def test_gap_between_two_pieces_of_surface():
+@pytest.mark.parametrize("search", ["as installed", "without scipy"])
+def test_gap_between_two_pieces_of_surface(search, monkeypatch):
+    if search == "without scipy":
+        monkeypatch.setattr(mo, "nearest_index", mo._BruteKNN)
     # two flat patches 7 mm apart whose corners never face each other: only the inside of the triangles is that near
     a = np.array([[-0.05, -0.03, 0], [0.05, -0.03, 0], [0, 0.06, 0]])
     b = np.array([[0, -0.004, 0.007], [0.002, 0.004, 0.02], [-0.002, 0.004, 0.02]])
@@ -265,3 +268,26 @@ def test_gap_between_two_pieces_of_surface():
                for pts, t in ((P, T + 60), (Q, T)) for p in pts)
     assert mo.gap(Y, i, T, j, T + 60) == pytest.approx(slow, rel=1e-9)
     assert mo.gap(X, ia, ta, ib[:0], tb[:0]) == float("inf")
+
+
+def test_the_search_without_scipy_answers_in_the_same_form():
+    rng = np.random.default_rng(3)
+    P, X = rng.normal(size=(40, 3)), np.vstack([rng.normal(size=(25, 3)), np.zeros((1, 3))])
+    P[7] = 0                                                                         # one place lies exactly on a point
+    away = np.linalg.norm(X[:, None] - P[None], axis=2)
+    d, i = mo._BruteKNN(P).query(X)
+    assert d.shape == i.shape == (26,) and np.array_equal(i, away.argmin(1)) and np.array_equal(d, away.min(1)) and d[25] == 0 and i[25] == 7
+    d, i = mo._BruteKNN(P).query(X, k=60, distance_upper_bound=0.9)
+    assert d.shape == i.shape == (26, 60) and np.array_equal(np.isfinite(d).sum(1), (away < 0.9).sum(1)) and (i[~np.isfinite(d)] == 40).all()
+
+
+def test_the_search_without_scipy_gives_the_answers_of_scipy():
+    cKDTree = pytest.importorskip("scipy.spatial").cKDTree
+    rng = np.random.default_rng(4)
+    P, X = rng.normal(size=(300, 3)), rng.normal(size=(120, 3))
+    for k, reach in ((1, np.inf), (1, 0.25), (8, np.inf), (8, 0.25), (400, np.inf)):
+        for got, true in zip(mo._BruteKNN(P).query(X, k=k, distance_upper_bound=reach), cKDTree(P).query(X, k=k, distance_upper_bound=reach)):
+            assert got.shape == true.shape
+            np.testing.assert_allclose(got, true, rtol=1e-12)
+    for got, true in zip(mo._BruteKNN(P).query(X[0], k=2), cKDTree(P).query(X[0], k=2)):
+        np.testing.assert_allclose(got, true, rtol=1e-12)

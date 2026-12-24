@@ -1,8 +1,9 @@
 """Run every test file, several at a time, and keep the result.
 
-    PYTHONPATH=<where scipy lives, if not installed> python3 tools/run_tests.py [OUT.json] [--jobs 4]
+    PYTHONPATH=<where scipy lives, if not installed> python3 tools/run_tests.py [OUT.json] [--jobs 4] [--without-scipy]
 
 Tests that need scipy, Node or Playwright are reported as skipped where these are missing, never as passed.
+``--without-scipy`` hides scipy, to see on any computer that everything but the offline authoring still works with numpy alone.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -18,9 +20,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 
 
-def one(f):
+def one(f, before=()):
     t = time.time()
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(HERE), str(HERE / "tests"), os.environ.get("PYTHONPATH", "")]), "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([*before, str(HERE), str(HERE / "tests"), os.environ.get("PYTHONPATH", "")]), "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
     r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rA", str(f)], cwd=HERE, env=env, capture_output=True, text=True)
     rows = re.findall(r"^(PASSED|FAILED|ERROR|SKIPPED)\s+(.*)$", r.stdout, re.M)
     n = {k: sum(a == k for a, _ in rows) for k in ("PASSED", "FAILED", "ERROR", "SKIPPED")}
@@ -44,8 +46,10 @@ def main(a):
     took = last_times()
     files = sorted((HERE / "tests").glob("test_*.py"), key=lambda f: -took.get(f.name, 1e9))          # new files, then the longest first
     t = time.time()
-    with ThreadPoolExecutor(jobs) as ex:
-        rows = sorted(ex.map(one, files), key=lambda r: r["file"])
+    with ThreadPoolExecutor(jobs) as ex, tempfile.TemporaryDirectory() as d:
+        if "--without-scipy" in a:
+            (Path(d) / "scipy.py").write_text('raise ModuleNotFoundError("scipy is hidden in this run", name="scipy")\n')
+        rows = sorted(ex.map(lambda f: one(f, [d] if "--without-scipy" in a else []), files), key=lambda r: r["file"])
     s = {k: sum(r[k] for r in rows) for k in ("passed", "failed", "skipped")}
     for r in rows:
         print(f"{r['file']:24} {r['passed']:3} passed {r['failed']:3} failed {r['skipped']:3} skipped  {r['seconds']:5} s", *(["", *r["not_passed"]] if r["not_passed"] else []), sep="\n   " if r["not_passed"] else "")

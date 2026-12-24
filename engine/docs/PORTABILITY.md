@@ -24,6 +24,7 @@ The table is written by `tools/dependency_map.py` from the source code itself an
 
 - **numpy** is the only thing the engine needs to load, to generate an exercise and to verify the skeleton. A test runs the whole press with every other package blocked.
 - **scipy** (BSD licence) is an *offline authoring* helper for sparse equation systems: flesh, skin, fabric, the flesh of the hand, the repair of a source defect and two of the diagnosis experiments.
+  Everything else works without it. This was checked, not assumed: with scipy hidden no test fails (`tools/run_tests.py --without-scipy`), and the 120 checks of hands, dumbbells and armpits of both models give exactly the same numbers on every frame.
   It is never needed to play or to inspect a finished exercise. Searching for nearest points uses it when it is there and an exact search of our own when it is not.
 - **Blender** is needed for three things only: reading a `.blend` file once, producing an independent second opinion on the finished movement, and studying Blender's own modifiers.
   No module of `hgpt_engine` imports it.

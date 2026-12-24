@@ -1,14 +1,14 @@
 {
  "format": "hgpt.test_results/1",
  "summary": {
-  "passed": 301,
+  "passed": 307,
   "failed": 0,
   "skipped": 0
  },
  "files": [
   {
    "file": "test_a41.py",
-   "seconds": 1.2,
+   "seconds": 1.0,
    "passed": 22,
    "failed": 0,
    "skipped": 0,
@@ -40,7 +40,7 @@
   },
   {
    "file": "test_adapter.py",
-   "seconds": 0.9,
+   "seconds": 0.7,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -58,7 +58,7 @@
   },
   {
    "file": "test_axilla.py",
-   "seconds": 35.6,
+   "seconds": 36.3,
    "passed": 17,
    "failed": 0,
    "skipped": 0,
@@ -85,7 +85,7 @@
   },
   {
    "file": "test_blender.py",
-   "seconds": 7.9,
+   "seconds": 21.9,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -121,8 +121,8 @@
   },
   {
    "file": "test_compare.py",
-   "seconds": 0.4,
-   "passed": 7,
+   "seconds": 0.3,
+   "passed": 8,
    "failed": 0,
    "skipped": 0,
    "tests": [
@@ -130,6 +130,7 @@
     "test_a_sampled_report_is_shown_as_a_sample",
     "test_different_dumbbells_and_unknown_tables_are_refused",
     "test_every_check_of_the_reports_can_be_reached_by_a_table",
+    "test_small_differences_of_the_file_are_written_out_and_the_largest_counts",
     "test_tables_say_what_the_reports_say",
     "test_the_published_file_holds_no_coordinates",
     "test_what_became_of_every_check_and_everything_that_got_worse"
@@ -138,7 +139,7 @@
   },
   {
    "file": "test_correctives.py",
-   "seconds": 1.6,
+   "seconds": 1.8,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -162,7 +163,7 @@
   },
   {
    "file": "test_deform.py",
-   "seconds": 2.3,
+   "seconds": 1.9,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -186,7 +187,7 @@
   },
   {
    "file": "test_diagnosis.py",
-   "seconds": 2.1,
+   "seconds": 1.6,
    "passed": 13,
    "failed": 0,
    "skipped": 0,
@@ -209,7 +210,7 @@
   },
   {
    "file": "test_engine.py",
-   "seconds": 28.0,
+   "seconds": 27.5,
    "passed": 24,
    "failed": 0,
    "skipped": 0,
@@ -243,7 +244,7 @@
   },
   {
    "file": "test_equipment.py",
-   "seconds": 1.9,
+   "seconds": 1.8,
    "passed": 11,
    "failed": 0,
    "skipped": 0,
@@ -286,11 +287,12 @@
   },
   {
    "file": "test_grip.py",
-   "seconds": 26.9,
-   "passed": 8,
+   "seconds": 23.8,
+   "passed": 9,
    "failed": 0,
    "skipped": 0,
    "tests": [
+    "test_a_finger_inside_its_neighbour_is_found",
     "test_a_mirrored_hand_gets_the_mirrored_grip",
     "test_a_thumb_that_stops_short_is_closed_by_what_the_skins_leave_open",
     "test_elastic_hand_flesh_rests_exactly_and_follows_one_finger",
@@ -327,7 +329,7 @@
   },
   {
    "file": "test_mesh_checks.py",
-   "seconds": 1.8,
+   "seconds": 1.6,
    "passed": 10,
    "failed": 0,
    "skipped": 0,
@@ -347,7 +349,7 @@
   },
   {
    "file": "test_meshops.py",
-   "seconds": 0.9,
+   "seconds": 0.7,
    "passed": 21,
    "failed": 0,
    "skipped": 0,
@@ -378,7 +380,7 @@
   },
   {
    "file": "test_muscles.py",
-   "seconds": 55.2,
+   "seconds": 50.7,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -403,13 +405,14 @@
   },
   {
    "file": "test_portability.py",
-   "seconds": 5.0,
-   "passed": 8,
+   "seconds": 5.9,
+   "passed": 9,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_an_exercise_is_generated_with_numpy_alone",
     "test_every_part_is_listed_exactly_once",
+    "test_every_test_named_in_the_documents_exists",
     "test_playback_needs_numpy_only",
     "test_results_are_the_same_where_a_computer_cannot_share_work",
     "test_the_engine_itself_never_needs_blender",
@@ -421,7 +424,7 @@
   },
   {
    "file": "test_regions.py",
-   "seconds": 3.2,
+   "seconds": 2.9,
    "passed": 6,
    "failed": 0,
    "skipped": 0,
@@ -449,6 +452,19 @@
    "not_passed": []
   },
   {
+   "file": "test_review_pictures.py",
+   "seconds": 2.2,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_label_stands_above_its_picture_and_covers_nothing[v0.2 on correct body  frame 45  front 3/4, left]",
+    "test_a_label_stands_above_its_picture_and_covers_nothing[v0.3  frame 0  front]",
+    "test_every_strip_of_a_sheet_has_the_same_height_and_long_labels_get_more_lines"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_shading.py",
    "seconds": 1.5,
    "passed": 4,
@@ -464,7 +480,7 @@
   },
   {
    "file": "test_shoulder.py",
-   "seconds": 49.4,
+   "seconds": 45.5,
    "passed": 19,
    "failed": 0,
    "skipped": 0,
@@ -493,7 +509,7 @@
   },
   {
    "file": "test_skin_layer.py",
-   "seconds": 17.6,
+   "seconds": 14.1,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -518,7 +534,7 @@
   },
   {
    "file": "test_smoothing.py",
-   "seconds": 0.9,
+   "seconds": 0.8,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -532,7 +548,7 @@
   },
   {
    "file": "test_tissue.py",
-   "seconds": 2.7,
+   "seconds": 2.8,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -550,7 +566,7 @@
   },
   {
    "file": "test_viewer.py",
-   "seconds": 44.4,
+   "seconds": 42.2,
    "passed": 9,
    "failed": 0,
    "skipped": 0,

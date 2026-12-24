@@ -24,24 +24,29 @@ NAMES = {"front": "front", "front34R": "front 3/4, right", "front34L": "front 3/
          "back34L": "back 3/4, left", "back": "back", "insideR": "from the midline, right", "insideL": "from the midline, left", "upR": "from below, right", "upL": "from below, left", "top": "from above"}
 
 
-def label(img, text, size=17):
-    from PIL import Image, ImageDraw, ImageFont
-    im = Image.fromarray(img)
-    d = ImageDraw.Draw(im)
+def words(text, width, size=17):
+    """The font and the lines a label needs in a picture of this width."""
+    from PIL import ImageFont
     try:
         f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", size)
     except OSError:
         f = ImageFont.load_default()
     lines = [""]
-    for w in text.split(" "):                                    # narrow pictures: as many lines as the words need
-        if lines[-1] and d.textlength(lines[-1] + " " + w, font=f) > im.width - 18:
+    for w in text.split(" "):
+        if lines[-1] and f.getlength(lines[-1] + " " + w) > width - 18:
             lines.append(w)
         else:
             lines[-1] = (lines[-1] + " " + w).lstrip() if lines[-1] else w
-    text = "\n".join(lines)
-    a, b, c, e = d.multiline_textbbox((9, 7), text, font=f, spacing=3)
-    d.rectangle((a - 4, b - 3, c + 4, e + 3), fill=(245, 245, 243))   # so that the words stay readable on hair and clothes
-    d.multiline_text((9, 7), text, fill=(25, 25, 25), font=f, spacing=3)
+    return f, lines
+
+
+def label(img, text, rows=None, size=17):
+    """The picture with its label in a strip above it, so that the label never covers anything. ``rows``: lines the strip has room for, the same for all pictures of a sheet."""
+    from PIL import Image, ImageDraw
+    f, lines = words(text, img.shape[1], size)
+    strip = 8 + (size + 4) * max(rows or 0, len(lines))
+    im = Image.fromarray(np.vstack([np.full((strip, *img.shape[1:]), (245, 245, 243), np.uint8), img]))
+    ImageDraw.Draw(im).multiline_text((9, 5), "\n".join(lines), fill=(25, 25, 25), font=f, spacing=3)
     return np.array(im)
 
 
@@ -87,8 +92,12 @@ def region_target(case, region, t, height):
 _C = {}
 
 
+def caption(k, t, view):
+    return f"{_C[k].version or _C[k].label}  {'standing' if t is None else f'frame {t:g}'}  {NAMES[view]}"
+
+
 def tile(a):
-    k, t, view, region, heat, size, equipment, cam = a
+    k, t, view, region, heat, size, equipment, cam, rows = a
     case = _C[k]
     az, el = VIEWS[view]
     if region == "body":
@@ -97,7 +106,7 @@ def tile(a):
         c, h = region_target(case, region, t, cam[2])
         cm = ra.Camera(tuple(c), h / (2 * np.tan(np.radians(6))), az, el, 12)
     col = heat_colours(case, t, heat) if heat else None
-    return label(ra.render(case.objects(t, col, equipment), cm, size, 2), f"{case.version or case.label}  {'standing' if t is None else f'frame {t:g}'}  {NAMES[view]}")
+    return label(ra.render(case.objects(t, col, equipment), cm, size, 2), caption(k, t, view), rows)
 
 
 def framing(cases):
@@ -122,7 +131,9 @@ def main(a):
     size = tuple(int(x) for x in opt.get("size", "420,620" if region == "body" else "430,430").split(","))
     cam = framing(cases)
     _C.update(enumerate(cases))
-    jobs = [(k, t, v, region, opt.get("heat"), size, "--no-equipment" not in a, cam) for t in frames for k in range(len(cases)) for v in views]
+    shown = [(k, t, v) for t in frames for k in range(len(cases)) for v in views]
+    rows = max(len(words(caption(*q), size[0])[1]) for q in shown)
+    jobs = [(*q, region, opt.get("heat"), size, "--no-equipment" not in a, cam, rows) for q in shown]
     with Workers(4) as ex:
         im = list(ex.map(tile, jobs))
     n = len(views)

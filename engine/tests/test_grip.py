@@ -37,7 +37,7 @@ def tube(centres, radii, across):
 
 
 def build(side):
-    """Flat palm and five digits on the synthetic skeleton; digits begin just outside the palm, so nothing crosses at rest.
+    """Flat palm and five digits on the synthetic skeleton; the fingers begin just outside the palm, the root of the thumb lies in it.
 
     The left hand is the exact mirror image of the right one."""
     sk = synthetic.calibrated()
@@ -138,6 +138,36 @@ def test_turning_a_finger_joint_moves_that_finger_only(grips):
     X = m.positions(m.motions({**zero, "ring_2": 40.0}))
     moved = np.linalg.norm(X - m.P, axis=1) > 1e-9
     assert set(np.unique(m.dom[moved])) == {m.names.index("ring_2") + 1, m.names.index("ring_3") + 1}
+
+
+def test_a_finger_inside_its_neighbour_is_found():
+    """Good: the open hand, and one finger bent on its own. Bad: between two frames the index finger swings sideways through the middle finger."""
+    from hgpt_engine import mesh_checks as mc
+    from hgpt_engine.coverage import FULL
+    h = build("R")
+    m, rest = h.hand, h.hand.to_hand(h.V)
+    n, on = len(rest), np.isin(np.arange(len(rest)), h.hand.index)
+    areas = types.SimpleNamespace(keys=["forearm", "hand"], label=on.astype(int), side=np.full(n, "R"), v02_shoulder=np.ones(n, bool), v02_hand=on)
+    ctx = mc.SurfaceContext(rest, h.T, synthetic.edges_of(h.T), areas, "hand")
+    zero = {k: ((0, 0, 0) if k == "thumb_1" else (0, 0)) if k.endswith("_1") else 0.0 for k in m.names}
+
+    def at(**turned):
+        X = rest.copy()
+        X[m.index] = m.positions(m.motions({**zero, **turned}))
+        return X
+
+    def crossings(X, when):
+        cl = mc.check_surface(ctx, lambda t: X if t == when else rest, 8, None, mode=FULL, workers=1)[0]
+        return [r for r in cl.rows if r["id"].startswith("skin.cuts_through_itself") and not r["id"].endswith(".source")]      # the thumb's root is wired into the palm
+    assert all(r["level"] == "ok" for r in crossings(at(index_1=(50.0, 0.0), index_2=50.0), 3.5)), "a finger that bends beside its neighbour is no fault"
+    middle = rest[m.index][m.dom == m.names.index("middle_2") + 1].mean(0)
+    X = min((at(index_1=(0.0, a)) for a in (-25.0, 25.0)), key=lambda q: np.linalg.norm(q[m.index][m.dom == m.names.index("index_2") + 1].mean(0) - middle))
+    bad = [r for r in crossings(X, 3.5) if r["level"] != "ok"]
+    assert [(r["id"], r["level"], r["frame"]) for r in bad] == [("skin.cuts_through_itself.hand", "fail", 3.5)] and bad[0]["value"] > 10, bad
+    dom = np.zeros(n, int)
+    dom[m.index] = m.dom
+    fingers = {m.names[d - 1].split("_")[0] for d in dom[h.T[np.ravel(bad[0]["highlight"]["triangles"])]].ravel()}
+    assert fingers == {"index", "middle"}, fingers
 
 
 @pytest.fixture(scope="module")

@@ -34,6 +34,7 @@ What still fails, what became worse and what is not modelled is written down in 
 | How is it built, and how do I add an exercise, a character or a dumbbell? | `docs/ARCHITECTURE.md` |
 | What changed since v0.2? | `docs/COMPARISON_V02_V03.md` |
 | What does not work yet? What comes next? | `docs/LIMITATIONS.md` |
+| What was asked for v0.3, and what became of each point? | `docs/REQUEST_V03.md` |
 | Where are joints and landmarks, and which bone belongs to whom? | `docs/LANDMARKS_AND_ADAPTERS.md` |
 | How does the shoulder blade glide on the ribs? | `docs/SCAPULAR_CONTACT.md` |
 | Elbow, forearm, wrist, hand and the path of the dumbbell | `docs/ELBOW_AND_PRESS.md` |

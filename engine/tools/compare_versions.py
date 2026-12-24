@@ -8,7 +8,7 @@ A document says where a table belongs with two lines, and everything between the
     <!-- table: elbow -->
     <!-- end of table -->
 
-No number is typed by hand: every value comes from the reports of tools/verify.py. The json file holds the same rows for all versions without
+No number is typed by hand: every value comes from the reports of tools/verify.py and tools/check_export.py. The json file holds the same rows for all versions without
 any coordinates, so it can be published. **Bold** = fails, *slanted* = warning, plain = in order; right / left side.
 """
 from __future__ import annotations
@@ -26,6 +26,7 @@ FORMAT = "hgpt.comparison/1"
 KEEP = ("id", "title", "side", "region", "level", "value", "unit", "expected", "frame", "layer", "provisional", "problem", "source")
 PUBLIC = ("id", "title", "side", "level", "value", "unit", "expected", "frame", "layer", "provisional", "complete")
 PARTS = {"skeleton": "skeleton and movement", "muscles": "muscle lines", "skin": "skin", "armpit": "armpits", "clothes": "clothes", "equipment": "hands and dumbbells"}
+CHAIN = {"export": "the file and the source", "viewer": "the viewer and the source", "blender": "a Blender copy and the source", "viewer_blender": "the viewer and the Blender copy"}      # reports of tools/check_export.py
 TABLES = {
     "joints": ["joint.gap.SC", "joint.gap.AC", "joint.gap.GH", "joint.gap.EJ", "joint.gap.WJ"],
     "shoulder_blade": ["scapula.into_ribs", "scapula.off_ribs", "scapula.absolute_gap", "ownership.shoulder_blade_once"],
@@ -50,6 +51,17 @@ def span(expected):
     return f"{expected[0]} to {expected[1]}".replace("-", "−") if isinstance(expected, (list, tuple)) else str(expected or "")
 
 
+def far(report):
+    """The largest difference of every kind in one report about the file, over everything it looked at."""
+    kind = lambda r: {"export.positions": "skin" if r["region"] == "whole body" else "clothes", "export.normals": "direction", "export.joints": "joints", "export.equipment": "dumbbells"}.get(r["id"])
+    out = {"summary": {k: report["summary"][k] for k in ("ok", "warn", "fail", "coverage")}}
+    for r in report["rows"]:
+        if kind(r) and r["value"] is not None:
+            q = out.setdefault(kind(r), {"value": 0.0, "expected": r["expected"]})
+            q["value"] = max(q["value"], abs(r["value"]))
+    return out
+
+
 def load(folder):
     """Report of one version, with the summary of every part."""
     d = Path(folder)
@@ -59,7 +71,8 @@ def load(folder):
         if (d / f"{p}.json").exists():
             q = json.loads((d / f"{p}.json").read_text())["rows"]
             parts[p] = {k: sum(x["level"] == k for x in q) for k in ("ok", "warn", "fail")}
-    return {"label": r["label"], "summary": r["summary"], "parts": parts, "equipment": r.get("equipment_dimensions"), "rows": [{k: q.get(k) for k in KEEP} | {"expected": span(q["expected"]), "complete": q["coverage"]["complete"]} for q in r["rows"]]}
+    chain = {p: json.loads((d / f"{p}.json").read_text()) for p in CHAIN if (d / f"{p}.json").exists()}
+    return {"chain": {p: far(q) for p, q in chain.items()}, "label": r["label"], "summary": r["summary"], "parts": parts, "equipment": r.get("equipment_dimensions"), "rows": [{k: q.get(k) for k in KEEP} | {"expected": span(q["expected"]), "complete": q["coverage"]["complete"]} for q in r["rows"]]}
 
 
 def number(v, unit=""):
@@ -154,9 +167,22 @@ def worse(versions, pairs):
     return "\n".join(out)
 
 
+def playback(versions):
+    """The file, the viewer and a Blender copy against what the engine made. Small numbers are written out in full, because a rounded zero would hide them."""
+    cols = {"skin": ("Skin, mm", 4), "clothes": ("Clothes, shoes, hair, mm", 4), "direction": ("Surface direction, °", 2), "joints": ("Joints, mm", 4), "dumbbells": ("Dumbbells, mm", 4)}
+    got = [(n, p, q) for n, v in versions.items() for p, q in v["chain"].items()]
+    limit = lambda k: next((str(q[k]["expected"]) for _, _, q in got if k in q), "–")
+    out = ["| Version | Compared | In order / warning / fails | " + " | ".join(t for t, _ in cols.values()) + " | Looked at |", "|" + "---|" * (len(cols) + 4),
+           "| | *in order* | | " + " | ".join(f"*{limit(k)}*" for k in cols) + " | |"]
+    for n, p, q in got:
+        z = q["summary"]
+        out.append(f"| {n} | {CHAIN[p]} | {z['ok']} / {z['warn']} / {z['fail']} | " + " | ".join(f"{q[k]['value']:.{d}f}" if k in q else "–" for k, (_, d) in cols.items()) + f" | {'everything' if z['coverage'] == 'COMPLETE' else '**a sample only**'} |")
+    return "\n".join(out)
+
+
 def fill(text, versions, new, pairs=()):
     """Replace every marked table. Unknown names are an error, so that no old table stays unnoticed."""
-    make = {**{k: (lambda ids=v: table(ids, versions)) for k, v in TABLES.items()}, "totals": lambda: totals(versions), "change": lambda: change(versions, pairs), "worse": lambda: worse(versions, pairs),
+    make = {**{k: (lambda ids=v: table(ids, versions)) for k, v in TABLES.items()}, "totals": lambda: totals(versions), "change": lambda: change(versions, pairs), "worse": lambda: worse(versions, pairs), "playback": lambda: playback(versions),
             "failures": lambda: still_open({n: versions[n] for n in new}, "fail"), "warnings": lambda: still_open({n: versions[n] for n in new}, "warn")}
 
     def one(m):
@@ -190,7 +216,7 @@ def main(argv=None):
         blocks = []
         for n, v in versions.items():
             rows = ",\n   ".join(json.dumps({k: (round(x, 4) if isinstance(x, float) else x) for k, x in r.items() if k in PUBLIC}, ensure_ascii=False) for r in v["rows"])
-            blocks.append(f"  {json.dumps(n)}: {{\"summary\": {json.dumps(v['summary'])}, \"parts\": {json.dumps(v['parts'])}, \"rows\": [\n   {rows}]}}")
+            blocks.append(f"  {json.dumps(n)}: {{\"summary\": {json.dumps(v['summary'])}, \"parts\": {json.dumps(v['parts'])}, \"playback\": {json.dumps(v['chain'])}, \"rows\": [\n   {rows}]}}")
         Path(o.json).write_text("{" + ",\n ".join(lines) + ",\n \"versions\": {\n" + ",\n".join(blocks) + "}}\n")
         print("rows written to", o.json)
     print(totals(versions))

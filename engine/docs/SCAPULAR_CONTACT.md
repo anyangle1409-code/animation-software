@@ -80,8 +80,7 @@ The question was whether the scapula bone lying inward of and below the AC joint
 | Male 07c | 21 / 39 / 68 mm | 19 / 40 / 68 mm | 92 mm |
 | Female r78 | 5 / 38 / 14 mm | 5 / 38 / 14 mm | 108 mm |
 
-Measured from the end of the collarbone's bone instead, the male has 28 / 44 / 78 mm (right) and 26 / 45 / 78 mm (left). v0.2 reported 38 mm inward and 78 mm downward. The downward figure agrees; the inward one does not,
-and where v0.2's 38 mm came from was not traced.
+Measured from the end of the collarbone's bone instead, the male has 28 / 44 / 78 mm (right) and 26 / 45 / 78 mm (left). v0.2 reported 38 mm inward and 78 mm downward. The downward figure agrees. **The 38 mm was a subtraction error in the v0.2 notes:** the two positions written down there are 28 mm apart, as measured now. The 44 mm backward were not mentioned at all.
 
 - It is the same on both sides of one model and different between the models, so it is neither a coordinate-conversion error nor a landmark error.
 - The script that built the male rig moves the outer end of the collarbone with the shoulder joint, but the scapula bone by only 60 % of that. That explains the direction of the offset; it has not been retraced step by step.

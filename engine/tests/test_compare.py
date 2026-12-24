@@ -97,3 +97,18 @@ def test_every_check_of_the_reports_can_be_reached_by_a_table():
         for i in ids:
             head, _, tail = i.partition(".")
             assert f'"{i}"' in source or f'f"{head}.' in source or f'"{tail}"' in source or f"{head}.{tail.split('.')[0]}" in source, i
+
+
+def test_small_differences_of_the_file_are_written_out_and_the_largest_counts(tmp_path):
+    """A skin that is 0.0746 mm off must not read as 0, and a sample must not read as everything."""
+    a, b = report(tmp_path / "a", [row("elbow.sideways", "both", "ok", 0.5)]), report(tmp_path / "b", [row("elbow.sideways", "both", "ok", 0.4)])
+    place = lambda r, where: {**r, "region": where}
+    rows = [place(row("export.positions", "both", "ok", v, expected="up to 1"), w) for v, w in ((0.0746, "whole body"), (0.0007, "shoes"), (0.0215, "clothing"))]
+    rows += [row("export.normals", "both", "ok", 0.3613, unit="deg", expected="up to 3"), row("export.joints", "both", "warn", 0.2), row("export.vertex_map", "both", "ok", 113350.0)]
+    for part, cover in (("export", "COMPLETE"), ("viewer", "INCOMPLETE")):
+        (b / f"{part}.json").write_text(json.dumps({"summary": {"ok": 5, "warn": 1, "fail": 0, "checks": 6, "coverage": cover}, "rows": rows}))
+    t = run(tmp_path, a, b, "<!-- table: playback -->\n<!-- end of table -->\n")
+    assert "| New | the file and the source | 5 / 1 / 0 | 0.0746 | 0.0215 | 0.36 | 0.2000 | – | everything |" in t
+    assert "| New | the viewer and the source | 5 / 1 / 0 | 0.0746 | 0.0215 | 0.36 | 0.2000 | – | **a sample only** |" in t
+    assert "| Old |" not in t and "| *up to 1* | *up to 1* | *up to 3* |" in t
+    assert json.loads((tmp_path / "all.json").read_text())["versions"]["New"]["playback"]["export"]["skin"]["value"] == 0.0746

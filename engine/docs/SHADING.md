@@ -39,7 +39,7 @@ The surface directions inside the files say the same:
 | Flat shading | **This was it**, for the man. The woman's model is stored smooth; her v0.2 picture is rough because the armpit was torn, not because of shading |
 | Missing surface directions | No. Both files contain them for every point |
 | Wrong interpolation in the viewer | No. The viewer interpolates between points; with smooth directions it equals Blender |
-| Surface directions not turned with the bones | No. They are turned with the skin, and compared with the evaluated surface at all 160 frames and 159 moments in between: 99 % are within 0.27° (man) and 0.38° (woman) |
+| Surface directions not turned with the bones | No. They are turned with the skin, and compared with the evaluated surface at all 160 frames and 159 moments in between: 99 % are within 0.27° (man) and 0.37° (woman) |
 | Corrective shapes without their own directions | Checked. v0.3 stores the change of direction for every shape, so the light is right while a shape acts |
 | Points stored several times | A consequence of the flat flag, not a cause: v0.2 stored the male skin four times over |
 | Export | The exporter did what the flag said. v0.3 ignores the flag for skin and cloth and calculates smooth directions |

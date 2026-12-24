@@ -10,7 +10,7 @@ so that a fault can be traced to the step that makes it. Everything here covers 
 3. **Better skin weights alone do not solve it.** Weights that change as gradually as possible still leave 4.9 times on the man and 2.7 on the woman, and the body loses 12 % and 8 % of its volume.
 4. **The models' own corrective shapes do not repair it.** On the man they touch about 50 points of one armpit only. On the woman they help a little at the start of the press and create new faults at the top.
 5. **The engine's flesh and skin repair it** (layer 8): 6.07 → 1.85 on the man, 9.20 → 1.69 on the woman (limits: warning 1.6, failure 2.2, both unchanged since v0.2). The skin no longer crosses itself.
-6. **Nothing is lost afterwards.** The played form, the exported file, Blender and the viewer show the same surface to about a thousandth of a millimetre.
+6. **Nothing is lost afterwards.** The played form, the exported file, Blender and the viewer show the same surface: on whole frames to about a thousandth of a millimetre, half-way between two frames within 0.08 mm (`COMPARISON_V02_V03.md`, section 6).
 7. **The price:** the strain is spread out. Places that were quiet before, the man's waist and forearms above all, now stretch about two times. That is a warning, not a failure, and it is listed in `LIMITATIONS.md`.
 
 ## 2. The ruler first
@@ -23,6 +23,15 @@ Before any number was believed, the ruler was tried on the real meshes with a kn
 | body turned and moved, not deformed | 1.0 everywhere | largest error 0.00000013 |
 | rest and posed mesh have the same points in the same order | yes | yes |
 | edges of no length left out | – | none exist |
+
+Then v0.2's own numbers for the man were calculated again with this ruler. They agree to the last digit reported:
+
+| At frame 44 of v0.2, man | v0.2 said | Measured again |
+|---|---|---|
+| shoulder, 99.9 % of edges stay under: stretch, squeeze | 6.006, 4.51 | 6.006, 4.51 |
+| shoulder, longest single edge | 6.76 | 6.76 |
+| edges over 1.6 times | 2,594 | 2,594 on the whole body: 1,883 at the shoulder, 11 at the hands, 700 on the trunk (points led by the spine and neck bones) |
+| shoulder, most squeezed single edge, worst frame | 9.65, every fourth frame | 9.65 at the same frames; 10.35 when every frame is looked at |
 
 The same tests run on small synthetic meshes in `tests/test_meshops.py`. All layers are compared in the same space: positions of the model's own points, metres, standing pose as reference.
 

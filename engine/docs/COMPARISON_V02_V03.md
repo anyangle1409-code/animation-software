@@ -81,7 +81,8 @@ The muscle-line checks exist only for v0.3, because v0.2 had no muscle lines tha
 | elbow skin and sideways bending: nothing reported | 228 and 199 crossings; elbows bent sideways by up to 27.9° (man) and 7.9° (woman) | never looked at |
 | hand more than 4 mm inside the handle: 120 / 93 points (man), 323 / 315 (woman) | 195 / 156 and 430 / 456 | the dumbbell's heads are now counted too |
 | body in a plate: 36 points (man, left) | 1 point | the invented plates were much larger than the real heads |
-| stretch 6.01, squeeze 4.51 (man) | 6.01 and 4.51 | **confirmed**: this was a real fault, not a measuring error |
+| stretch 6.01, squeeze 4.51, single edges 6.76 and 9.65, 2,594 edges over the limit (man) | the same at the same frames | **confirmed**: this was a real fault, not a measuring error (`LAYERS_AND_STRETCH.md`, section 2) |
+| shoulder-blade bone starts 38 mm inward of and 78 mm below the joint (man) | 28 mm inward, 44 mm backward, 78 mm below | a subtraction error in the notes of v0.2; the backward part was not mentioned |
 | stretch 4.18, squeeze 17.2 (woman) | 11.3 and 24.9 | **wrong reference**: the skin was compared with the bare mesh of the old body, which has a press pose baked in and lies up to 55 mm away from her standing shape. Against the bare mesh the same frames give 4.21 |
 | shoulder rhythm close to its table | warnings and failures against independent studies | it was judged by the same table that produced it |
 | file checked: 0.02 mm | not repeated for the old file: its points carry no numbers | every 7th point, nearest neighbour, 17 frames |
@@ -151,7 +152,31 @@ The body volume of the man falls by 2.87 % at the top, because solved flesh is n
 
 Because of these the animations stay DRAFT. The reasons, and what could be done, are in `LIMITATIONS.md`.
 
-## 6. All tables
+## 6. The file, the viewer and Blender
+
+Is what people see what the engine calculated? Every point of the files carries the number of its source point, so nothing is matched by nearness. Four comparisons, each on all 160 frames and the 159 moments half-way between them;
+the numbers are the largest difference found anywhere.
+
+<!-- table: playback -->
+| Version | Compared | In order / warning / fails | Skin, mm | Clothes, shoes, hair, mm | Surface direction, ° | Joints, mm | Dumbbells, mm | Looked at |
+|---|---|---|---|---|---|---|---|---|
+| | *in order* | | *up to 1* | *up to 1* | *up to 3* | *up to 0.1* | *up to 0.1* | |
+| Man v0.3 | the file and the source | 9 / 0 / 0 | 0.0008 | – | 0.26 | 0.0004 | 0.0002 | everything |
+| Man v0.3 | the viewer and the source | 8 / 0 / 0 | 0.0008 | – | 0.26 | 0.0004 | 0.0002 | everything |
+| Man v0.3 | a Blender copy and the source | 8 / 0 / 0 | 0.0012 | – | 0.01 | 0.0008 | 0.0002 | everything |
+| Man v0.3 | the viewer and the Blender copy | 8 / 0 / 0 | 0.0012 | – | 0.26 | 0.0004 | 0.0002 | everything |
+| Woman v0.3 | the file and the source | 26 / 0 / 0 | 0.0746 | 0.0215 | 0.36 | 0.0005 | 0.0002 | everything |
+| Woman v0.3 | the viewer and the source | 23 / 0 / 0 | 0.0746 | 0.0215 | 0.36 | 0.0005 | 0.0002 | everything |
+| Woman v0.3 | a Blender copy and the source | 23 / 0 / 0 | 0.0010 | 0.0007 | 1.17 | 0.0004 | 0.0001 | everything |
+| Woman v0.3 | the viewer and the Blender copy | 23 / 0 / 0 | 0.0747 | 0.0214 | 0.36 | 0.0005 | 0.0002 | everything |
+<!-- end of table -->
+
+- **The rows about the viewer** are measured in the running viewer page itself, not in a copy of its rules.
+- **The Blender copy** is an independent witness: Blender plays the same movement on a copy of the source file.
+- The woman's 0.07 mm appears only half-way between two frames. There the engine works out her shoulder's helper bones anew, while the file blends their positions. On whole frames all skins and clothes are within 0.001 mm.
+- The v0.2 files as delivered could not be tested this way, because their points carry no numbers. The two files with the v0.2 movement in the pack were written by the new exporter for the comparison. They pass the same file check, with one warning for the woman: half-way between two frames a bone is turned 0.14° differently (0.1° allowed).
+
+## 7. All tables
 
 ### Shoulder blade and joints
 
@@ -358,7 +383,7 @@ The published range depends on how high the arm is at the worst moment. It is th
 | Muscles pull the arm the right way (mm lever arm) | at least 3 in the published direction | – | 14.1 / 14.2 | – | – | 4.40 / 4.30 |
 <!-- end of table -->
 
-## 7. Repeating it
+## 8. Repeating it
 
 ```
 python3 tools/verify.py CASE.json REPORT_DIR                                  # once for every version

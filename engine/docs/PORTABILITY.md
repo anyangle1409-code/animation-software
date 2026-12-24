@@ -85,7 +85,7 @@ It was developed and run on Linux. **It has not been run on Windows yet.** What 
    Nothing was changed in the app; that step needs the owner's approval.
 2. **Playback is light enough to be plausible.** See the measurements below. They were made in a desktop browser with the processor slowed down. That says how much work a frame is; it is not a test on an iPhone.
 3. **Inspection** (layers, colourings, checks, comparison) is computed by the page itself and needs nothing else.
-4. **Adjusting a movement on the phone** is possible in principle for the light parts. Exercise generation and the skeletal checks are small-matrix arithmetic without scipy, about 1,900 lines, and could be translated to JavaScript.
+4. **Adjusting a movement on the phone does not exist yet.** It is possible in principle for the light parts. Exercise generation and the skeletal checks are small-matrix arithmetic without scipy, about 1,900 lines, and could be translated to JavaScript.
    The flesh, skin and fabric solvers take minutes on a desktop processor and should stay there.
 
 <!-- load: viewer/measure_load.cjs -->

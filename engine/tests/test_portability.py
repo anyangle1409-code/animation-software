@@ -89,6 +89,13 @@ def test_the_list_of_sources_in_the_document_is_current():
     assert evidence_table.main(["--check"]) == 0, "run tools/evidence_table.py"
 
 
+def test_every_test_named_in_the_documents_exists():
+    named = {m for f in [ROOT / "README.md", *(ROOT / "docs").glob("*.md")] for m in re.findall(r"`(test_\w+)::(test_\w+)`", f.read_text())}
+    assert len(named) >= 30
+    missing = [f"{f}::{n}" for f, n in sorted(named) if not (ROOT / "tests" / f"{f}.py").exists() or not re.search(rf"^\s*def {n}\(", (ROOT / "tests" / f"{f}.py").read_text(), re.M)]
+    assert missing == []
+
+
 def test_the_viewer_page_contains_no_way_out():
     t = (ROOT / "viewer" / "hgpt_viewer.html").read_text()
     for bad in (r"https?://(?!www\.w3\.org/)", r"\bfetch\s*\(", r"XMLHttpRequest", r"WebSocket", r"sendBeacon", r"<script[^>]+src", r"<link\b", r"@import", r"\bimport\s*\("):

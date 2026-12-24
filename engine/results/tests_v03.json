@@ -1,14 +1,14 @@
 {
  "format": "hgpt.test_results/1",
  "summary": {
-  "passed": 288,
+  "passed": 301,
   "failed": 0,
   "skipped": 0
  },
  "files": [
   {
    "file": "test_a41.py",
-   "seconds": 1.0,
+   "seconds": 1.2,
    "passed": 22,
    "failed": 0,
    "skipped": 0,
@@ -40,7 +40,7 @@
   },
   {
    "file": "test_adapter.py",
-   "seconds": 0.6,
+   "seconds": 0.9,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -58,7 +58,7 @@
   },
   {
    "file": "test_axilla.py",
-   "seconds": 35.7,
+   "seconds": 35.6,
    "passed": 17,
    "failed": 0,
    "skipped": 0,
@@ -85,7 +85,7 @@
   },
   {
    "file": "test_blender.py",
-   "seconds": 6.4,
+   "seconds": 7.9,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -99,7 +99,7 @@
   },
   {
    "file": "test_cloth.py",
-   "seconds": 5.0,
+   "seconds": 5.6,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -138,7 +138,7 @@
   },
   {
    "file": "test_correctives.py",
-   "seconds": 1.7,
+   "seconds": 1.6,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -186,7 +186,7 @@
   },
   {
    "file": "test_diagnosis.py",
-   "seconds": 1.9,
+   "seconds": 2.1,
    "passed": 13,
    "failed": 0,
    "skipped": 0,
@@ -209,7 +209,7 @@
   },
   {
    "file": "test_engine.py",
-   "seconds": 27.5,
+   "seconds": 28.0,
    "passed": 24,
    "failed": 0,
    "skipped": 0,
@@ -243,17 +243,20 @@
   },
   {
    "file": "test_equipment.py",
-   "seconds": 0.9,
-   "passed": 8,
+   "seconds": 1.9,
+   "passed": 11,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_closed_hand_on_the_handle_passes",
     "test_a_finger_in_the_metal_is_found_in_one_unsampled_frame",
+    "test_a_thumb_that_stands_away_and_a_hand_that_does_not_close_are_found",
     "test_contact_classes",
+    "test_distance_of_a_triangle_counts_everywhere_and_not_only_at_its_corners",
     "test_equipment_that_runs_late_is_found",
     "test_half_frames_interpolate_rotation_on_the_sphere",
     "test_hand_in_the_head_and_body_in_the_head_are_told_apart",
+    "test_metal_between_the_skin_points_is_found_at_the_hand_and_at_the_body",
     "test_open_hand_slipping_handle_and_touching_dumbbells_are_found",
     "test_solid_distance_is_exact_outside_and_negative_inside"
    ],
@@ -261,7 +264,7 @@
   },
   {
    "file": "test_export.py",
-   "seconds": 3.1,
+   "seconds": 2.4,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -283,12 +286,13 @@
   },
   {
    "file": "test_grip.py",
-   "seconds": 15.1,
-   "passed": 7,
+   "seconds": 26.9,
+   "passed": 8,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_mirrored_hand_gets_the_mirrored_grip",
+    "test_a_thumb_that_stops_short_is_closed_by_what_the_skins_leave_open",
     "test_elastic_hand_flesh_rests_exactly_and_follows_one_finger",
     "test_joints_stay_within_human_limits",
     "test_skin_of_the_closed_hand_lies_on_the_handle_and_not_in_itself",
@@ -300,12 +304,14 @@
   },
   {
    "file": "test_inspection.py",
-   "seconds": 2.6,
-   "passed": 10,
+   "seconds": 2.8,
+   "passed": 13,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_finding_on_both_sides_opens_where_it_is",
+    "test_a_finding_opens_on_an_angle_from_which_its_place_can_be_seen",
+    "test_a_place_is_seen_only_from_the_side_where_nothing_stands_in_front",
     "test_a_reader_sees_everyday_names",
     "test_contact_points_are_measured_against_the_real_solid",
     "test_every_finding_opens_a_view_that_shows_the_place",
@@ -314,13 +320,14 @@
     "test_joint_axes_are_perpendicular_unit_directions_that_turn_with_the_bone",
     "test_muscle_lines_are_the_solvers_own_and_are_labelled_as_geometry",
     "test_rib_cage_rings_lie_on_the_rib_model",
-    "test_rows_keep_their_coverage_and_turn_points_into_file_axes"
+    "test_rows_keep_their_coverage_and_turn_points_into_file_axes",
+    "test_the_viewers_own_angles_are_used"
    ],
    "not_passed": []
   },
   {
    "file": "test_mesh_checks.py",
-   "seconds": 1.9,
+   "seconds": 1.8,
    "passed": 10,
    "failed": 0,
    "skipped": 0,
@@ -340,8 +347,8 @@
   },
   {
    "file": "test_meshops.py",
-   "seconds": 0.7,
-   "passed": 20,
+   "seconds": 0.9,
+   "passed": 21,
    "failed": 0,
    "skipped": 0,
    "tests": [
@@ -350,6 +357,7 @@
     "test_curvature_of_sphere",
     "test_degenerate_rest_edges_are_excluded_not_clamped",
     "test_dihedral_sign",
+    "test_gap_between_two_pieces_of_surface",
     "test_marked_patches_are_told_apart",
     "test_mismatched_arrays_are_refused",
     "test_neighbours_do_not_count",
@@ -370,7 +378,7 @@
   },
   {
    "file": "test_muscles.py",
-   "seconds": 52.2,
+   "seconds": 55.2,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -395,7 +403,7 @@
   },
   {
    "file": "test_portability.py",
-   "seconds": 4.1,
+   "seconds": 5.0,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -413,7 +421,7 @@
   },
   {
    "file": "test_regions.py",
-   "seconds": 2.8,
+   "seconds": 3.2,
    "passed": 6,
    "failed": 0,
    "skipped": 0,
@@ -424,6 +432,19 @@
     "test_the_arm_is_never_taken_for_the_trunk[slim]",
     "test_the_arm_is_never_taken_for_the_trunk[strong]",
     "test_the_trunk_is_never_taken_for_the_arm"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_report_page.py",
+   "seconds": 0.3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_sampled_check_is_named_as_such",
+    "test_every_check_is_there_worst_first_without_scripts",
+    "test_only_the_chosen_parts_are_counted"
    ],
    "not_passed": []
   },
@@ -443,7 +464,7 @@
   },
   {
    "file": "test_shoulder.py",
-   "seconds": 46.5,
+   "seconds": 49.4,
    "passed": 19,
    "failed": 0,
    "skipped": 0,
@@ -472,7 +493,7 @@
   },
   {
    "file": "test_skin_layer.py",
-   "seconds": 15.2,
+   "seconds": 17.6,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -497,7 +518,7 @@
   },
   {
    "file": "test_smoothing.py",
-   "seconds": 0.7,
+   "seconds": 0.9,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -511,7 +532,7 @@
   },
   {
    "file": "test_tissue.py",
-   "seconds": 2.6,
+   "seconds": 2.7,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -529,13 +550,15 @@
   },
   {
    "file": "test_viewer.py",
-   "seconds": 26.0,
-   "passed": 7,
+   "seconds": 44.4,
+   "passed": 9,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_camera_that_stands_too_close_is_caught",
+    "test_a_close_up_side_by_side_keeps_to_the_same_region_of_both_figures",
     "test_a_viewer_that_jumps_from_frame_to_frame_is_caught",
+    "test_every_finding_opens_with_its_place_in_the_picture_and_leaves_no_layer_on",
     "test_no_distance_is_shown_when_the_points_cannot_be_matched",
     "test_nothing_is_cropped_and_nothing_leaves_the_device",
     "test_the_committed_viewer_is_the_one_built_from_its_source",

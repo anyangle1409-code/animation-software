@@ -9,7 +9,7 @@ from hgpt_engine.coverage import FAST, FULL
 from hgpt_engine.equipment_checks import check_equipment, equipment_pose
 from hgpt_engine.press import dumbbell_axes
 from hgpt_engine.rotations import axis_angle, to_quat_wxyz
-from hgpt_engine.solids import DumbbellSolid, classify
+from hgpt_engine.solids import DumbbellSolid, classify, surface_distance
 
 REAL = {"shape": "hex", "handle_radius": 0.016, "clear_length": 0.135, "head_length": 0.083, "head_circumradius": 0.0694}
 N = 24
@@ -104,8 +104,41 @@ def test_a_finger_in_the_metal_is_found_in_one_unsampled_frame():
     full, _ = check_equipment(st, m, mode=FULL)
     assert level(fast, "grip.too_deep")["level"] == "ok" and not level(fast, "grip.too_deep")["coverage"]["complete"]      # missed, and says so
     r = level(full, "grip.too_deep", "right")
-    assert r["level"] == "fail" and r["frame"] == 9 and r["value"] == 8
+    assert r["level"] == "fail" and r["frame"] == 9 and r["value"] == pytest.approx(6.1) and "8 skin points more than 4 mm inside" in r["note"]
     assert level(full, "grip.too_deep", "left")["level"] == "ok"
+
+
+def test_distance_of_a_triangle_counts_everywhere_and_not_only_at_its_corners():
+    s = DumbbellSolid(REAL)
+    a = np.radians([0, 45, 90])
+    ring = 0.0165 * np.column_stack([np.cos(a), np.sin(a), 0 * a])                            # three corners half a millimetre outside the handle
+    X = np.vstack([ring, ring + [0, 0, 0.004], [[0.5, 0, 0], [0.5, 0.01, 0], [0.5, 0, 0.01]]])
+    T = np.array([[0, 1, 2], [3, 4, 5], [6, 7, 8]])
+    d, at = surface_distance(s.sdf, X, T, place=True)
+    deep = 0.016 - 0.0165 * math.cos(math.pi / 4)                                             # the middle of the long edge
+    assert s.sdf(X).min() == pytest.approx(0.0005) and d[:2] == pytest.approx([-deep, -deep], abs=5e-5)
+    assert at[0] == pytest.approx([0.5, 0, 0.5], abs=0.03) and d[2] == pytest.approx(s.sdf(X[6:]).min())
+
+
+def test_metal_between_the_skin_points_is_found_at_the_hand_and_at_the_body():
+    """No point is inside in either example; v0.2 and the first v0.3 check looked at points only and would have passed both."""
+    st, m = stage()
+    st.body.tris = np.zeros((0, 3), int)
+    X = st.positions(0)
+    k = np.where(st.body.w_bone[:, 0] == st.pkg.bone_index["middle_02_l"])[0]
+    st.body.tris = k[[0, 1, 2]][None]
+    r = level(check_equipment(st, m)[0], "grip.too_deep", "right")
+    assert r["level"] == "fail" and r["value"] == pytest.approx(16 - 16.5 * math.cos(math.pi / 4), abs=0.05) and "0 skin points more than 4 mm inside" in r["note"]
+    st.body.tris = k[[0, 1, 1]][None]                                                          # a short edge: 0.8 mm, soft skin
+    assert level(check_equipment(st, m)[0], "grip.too_deep", "right")["level"] == "ok"
+
+    # hair or cloth as one large triangle right through a dumbbell head
+    c = X[k].mean(0) + [0.10, 0, 0]
+    veil = types.SimpleNamespace(name="veil", n=3, tris=np.array([[0, 1, 2]]), at=c + 0.12 * np.array([[0, 1.0, 0], [0, -0.5, 0.87], [0, -0.5, -0.87]]))
+    body = st.positions
+    st.positions = lambda t, mesh=None: veil.at if mesh is veil else body(t)
+    r = level(check_equipment(st, m, extra=[veil])[0], "equipment.body", "right")
+    assert DumbbellSolid(REAL).sdf(np.roll(veil.at - X[k].mean(0), -1, axis=1)).min() > 0.04 and r["level"] == "fail" and r["value"] < -20
 
 
 def test_hand_in_the_head_and_body_in_the_head_are_told_apart():
@@ -135,6 +168,53 @@ def test_open_hand_slipping_handle_and_touching_dumbbells_are_found():
             q["centre"][0] = x
     cl, _ = check_equipment(st, m)
     assert level(cl, "equipment.pair")["level"] == "fail"
+
+
+def test_a_thumb_that_stands_away_and_a_hand_that_does_not_close_are_found():
+    good, _ = check_equipment(*stage())
+    assert level(good, "grip.closed")["value"] == pytest.approx(45) and level(good, "grip.thumb")["value"] == pytest.approx(0.5, abs=1e-6)
+
+    def away(by):
+        def f(X, B, index):
+            X = X.copy()
+            m = np.isin(B, [index["thumb_02_l"], index["thumb_03_l"]])
+            X[m, 1:] = [0, 1.5] + (X[m, 1:] - [0, 1.5]) * (0.016 + by) / 0.0165
+            return X
+        return f
+    for by, lv in ((0.012, "warn"), (0.020, "fail")):
+        cl, _ = check_equipment(*stage(bad_frame=7, bad=away(by)))
+        r = level(cl, "grip.thumb", "right")
+        assert r["level"] == lv and r["frame"] == 7 and r["value"] == pytest.approx(1000 * by) and level(cl, "grip.thumb", "left")["level"] == "ok"
+        assert level(cl, "grip.contact")["level"] == "ok"                                   # the older check looks at the four fingers only
+
+    st, m = stage(bad_frame=7, bad=away(0.020))                                              # 20 mm from the handle, but its end lies on the index finger: a closed fist
+    i, k = (np.where(st.body.w_bone[:, 0] == st.pkg.bone_index[b])[0] for b in ("thumb_03_l", "index_02_l"))
+    X0 = st.positions(7)
+    st.body.tris = np.array([[a, b, c] for q in (i, k) for a, b, c in zip(q, np.roll(q, 1), np.roll(q, 2))])
+    old = st.positions
+
+    def resting(t, mesh=None):
+        X = old(t).copy()
+        X[k, 0] = X[i, 0] - 0.001                                                             # finger ring 1 mm beside the thumb's ring, same radius
+        X[k, 1:] = X[i, 1:]
+        return X
+    st.positions = resting
+    r = level(check_equipment(st, m)[0], "grip.thumb", "right")
+    assert np.abs(X0[i, 1:] - [0, 1.5]).max() > 0.03 and r["level"] == "ok" and r["value"] == pytest.approx(1.0, abs=0.01)
+    # the same hand from a source in which three bones share the skin of the thumb and none has half of it: nothing may be overlooked
+    n, one = len(st.body.w), st.body.w_bone
+    st.body.w_bone, st.body.w = np.repeat(one, 3, 1), np.tile([1.0, 0, 0], (n, 1))
+    st.body.w_bone[i], st.body.w[i] = [st.pkg.bone_index[f"thumb_0{j}_l"] for j in (1, 2, 3)], [0.44, 0.10, 0.46]
+    assert level(check_equipment(st, m)[0], "grip.thumb", "right")["value"] == pytest.approx(1.0, abs=0.01)
+
+    def hook(X, B, index):                                                                   # everything on the upper half: the handle would fall out
+        X = X.copy()
+        m = B != index["torso"]
+        a = np.radians(10) + np.abs(np.arctan2(X[m, 2] - 1.5, X[m, 1])) * 160 / 180
+        X[m, 1:] = 0.0165 * np.column_stack([np.cos(a), np.sin(a)]) + [0, 1.5]
+        return X
+    cl, _ = check_equipment(*stage(bad_frame=3, bad=hook))
+    assert level(cl, "grip.closed")["level"] == "fail" and level(cl, "grip.closed")["value"] == pytest.approx(200) and level(cl, "grip.contact")["level"] == "ok"
 
 
 def test_equipment_that_runs_late_is_found():

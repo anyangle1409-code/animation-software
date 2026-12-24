@@ -178,6 +178,68 @@ def view_for(region, side):
     return {"area": area, "angle": "front" if area.startswith("hand") else ("back34" if back else "front34") + (s or "R")}
 
 
+ANGLES = {"front34R": (-40, 6), "front34L": (40, 6), "front": (0, 4), "sideR": (-90, 4), "sideL": (90, 4), "back34R": (-140, 6), "back34L": (140, 6), "back": (180, 4)}      # the viewer's own angles: turn and height of the camera, deg
+
+
+class Sight:
+    """What can be seen of a posed surface from the viewer's angles. ``parts``: (points, triangles) in file axes, everything that can stand in the way."""
+
+    def __init__(self, parts):
+        n = np.cumsum([0] + [len(P) for P, _ in parts])
+        self.P = np.concatenate([np.asarray(P, float) for P, _ in parts])
+        self.T = np.concatenate([np.asarray(T, int) + a for (_, T), a in zip(parts, n)])
+        self._from = {}
+
+    def _seen_from(self, angle):
+        if angle not in self._from:
+            (y, p) = np.radians(ANGLES[angle])
+            r, u, f = (np.cos(y), 0, -np.sin(y)), (-np.sin(y) * np.sin(p), np.cos(p), -np.cos(y) * np.sin(p)), (-np.sin(y) * np.cos(p), -np.sin(p), -np.cos(y) * np.cos(p))
+            R = np.array([r, u, f]).T                                                       # right, up, into the picture
+            t = (self.P @ R)[self.T]
+            self._from[angle] = R, t, t.min(axis=1), t.max(axis=1)
+        return self._from[angle]
+
+    def seen(self, Q, angle, gap=0.004):
+        """For every place: True unless some part of the surface lies more than ``gap`` metres in front of it."""
+        R, t, lo, hi = self._seen_from(angle)
+        out = np.ones(len(Q), bool)
+        for i, q in enumerate(np.asarray(Q, float) @ R):
+            k = np.where((lo[:, 0] <= q[0]) & (hi[:, 0] >= q[0]) & (lo[:, 1] <= q[1]) & (hi[:, 1] >= q[1]) & (lo[:, 2] < q[2] - gap))[0]
+            a, b, c = t[k, 0], t[k, 1], t[k, 2]
+            cross = lambda s, e: (e[:, 0] - s[:, 0]) * (q[1] - s[:, 1]) - (e[:, 1] - s[:, 1]) * (q[0] - s[:, 0])
+            w = np.stack([cross(b, c), cross(c, a), cross(a, b)], axis=1)
+            area = w.sum(axis=1)
+            inside = (np.all(w >= 0, axis=1) | np.all(w <= 0, axis=1)) & (np.abs(area) > 1e-14)
+            depth = (w[inside] * np.stack([a, b, c], axis=1)[inside, :, 2]).sum(axis=1) / area[inside]
+            out[i] = not np.any(depth < q[2] - gap)
+        return out
+
+
+def clearest_angle(sight, Q, first, enough=0.6):
+    """The usual angle of a region, unless another one shows clearly more of the marked places; among equals the one closest to the usual angle."""
+    share = {a: float(sight.seen(Q, a).mean()) for a in ANGLES}
+    best = max(share.values())
+    if best < 0.1 or share[first] >= enough * best:
+        return first
+    return min((a for a in ANGLES if share[a] >= best - 0.05), key=lambda a: abs((ANGLES[a][0] - ANGLES[first][0] + 180) % 360 - 180))
+
+
+def marked_places(r, P, near=0.025, most=40):
+    """Where a finding is, as places on the posed skin ``P`` (file axes): its own skin points, or the skin within ``near`` metres of its single marks."""
+    h = r.get("highlight") or {}
+    if h.get("vertices") is not None and len(h["vertices"]):
+        v = np.asarray(h["vertices"], int)
+        return P[v[np.linspace(0, len(v) - 1, min(most, len(v))).astype(int)]]
+    if h.get("points") is None or not len(h["points"]):
+        return None
+    q = np.asarray(h["points"], float)[:most] @ C.T
+    if len(q) > 3:
+        return q
+    d = np.min([np.linalg.norm(P - a, axis=1) for a in q], axis=0)
+    k = np.argsort(d)[:most]
+    return P[k[d[k] <= near]] if d.min() <= near else q
+
+
 PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "export", "viewer", "blender", "viewer_blender")      # every report a finding can come from
 COMPARED = {"export": "exported file", "viewer": "viewer page", "blender": "copy in Blender", "viewer_blender": "viewer page against Blender"}
 WORDS = (("bra", "sports bra"), ("short", "shorts"), ("shoe", "shoe"), ("trainer", "shoe"), ("ponytail", "ponytail"), ("hair", "hair"))
@@ -201,7 +263,8 @@ def side_shown(r, rest=None):
     return r["side"] if r["side"] in ("right", "left") or not len(x) else "right" if 2 * sum(v < 0 for v in x) >= len(x) else "left"
 
 
-def rows_for_viewer(rows, names=None, rest=None):
+def rows_for_viewer(rows, names=None, rest=None, scene=None):
+    """``scene``: frame -> (posed skin in file axes, its ``Sight``); with it every finding opens on an angle from which its place can be seen."""
     out = []
     for r in rows:
         h, q = r.get("highlight") or {}, {k: v for k, v in r.items() if k not in ("highlight", "source")}
@@ -219,7 +282,26 @@ def rows_for_viewer(rows, names=None, rest=None):
         if some("points"):
             q["points"] = [_r(C @ np.asarray(p, float), 4) for p in h["points"][:40]]
         out.append(q)
+    marked = [i for i, q in enumerate(out) if q.get("frame") is not None and ("points" in q or "vertices" in q)] if scene else []
+    for i in sorted(marked, key=lambda i: out[i]["frame"]):                                 # in order of time: only one pose is kept
+        P, sight = scene(out[i]["frame"])
+        out[i]["view"]["angle"] = clearest_angle(sight, marked_places(rows[i], P), out[i]["view"]["angle"])
     return out
+
+
+def scenes(case):
+    """The posed model at any frame, for ``Sight``: skin, hair, shoes and dumbbells. Clothes lie on the skin and cannot hide a place on it from one side only."""
+    st = case.stage
+    last = []
+
+    def scene(f):
+        key = np.concatenate([np.asarray(M)[:3].ravel() for _, M in sorted(st.pose(f).items())])
+        if not last or not np.array_equal(last[0], key):
+            P = st.positions(f) @ C.T
+            parts = [(P, st.body.tris)] + [(st.positions(f, m) @ C.T, m.tris) for m in case.others if m.role != "garment"] + [(p @ C.T, T) for p, T in (case.dumbbell(s, f) for s in case.solids)]
+            last[:] = [key, P, Sight(parts)]
+        return last[1:]
+    return scene
 
 
 def build(case, reports=(), solved=None, fps=20.0, spec=None, timeline=()):
@@ -235,7 +317,7 @@ def build(case, reports=(), solved=None, fps=20.0, spec=None, timeline=()):
         name = p["phase"] if "phase" in p else p["name"]
         base, rep = name.rsplit("_", 1) if name[-1].isdigit() else (name, "")
         ph.append({"id": name, "plain": PHASES.get(base, base) + (f", repetition {rep}" if rep else ""), "from": int(p["from"]), "to": int(p["to"])})
-    rows = rows_for_viewer([{**r, **({"where": COMPARED[q["part"]]} if q.get("part") in COMPARED else {})} for q in reports for r in q["rows"]], plain_names(case), case.stage.body.co)
+    rows = rows_for_viewer([{**r, **({"where": COMPARED[q["part"]]} if q.get("part") in COMPARED else {})} for q in reports for r in q["rows"]], plain_names(case), case.stage.body.co, scenes(case))
     order = {"fail": 0, "warn": 1, "ok": 2}
     rows.sort(key=lambda r: order[r["level"]])
     count = {k: sum(r["level"] == k for r in rows) for k in order}

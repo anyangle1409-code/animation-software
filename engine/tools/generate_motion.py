@@ -58,6 +58,19 @@ def solve_hand(args):
         f.write_text(json.dumps(rep))
     K = HandSkin(pkg, ev, h, solid, rest)
     y, w, rec = K.solve(rep)
+    rec["thumb_gap_mm"], total = round(1000 * K.thumb_gap(y, rep), 2), 0.0
+    for _ in range(3):                                           # an irregular thumb stops short of the finger it should rest on: close it by what the real skins leave open
+        if rec["thumb_gap_mm"] <= 1.0:
+            break
+        total += rec["thumb_gap_mm"] / 1000
+        r = GripSolver(h, solid).close_thumb(rep, total)
+        a = K.solve(r)
+        a[2]["thumb_gap_mm"], a[2]["thumb_closed_by_mm"] = round(1000 * K.thumb_gap(a[0], r), 2), r["thumb_closed_by_mm"]
+        bad = lambda q: (q["crossings"], q["too_deep"], q["thumb_gap_mm"])
+        if bad(a[2]) >= bad(rec):
+            break
+        (y, w, rec), new = a, r
+        f.write_text(json.dumps(new))
     rec["seconds"] = round(time.time() - t, 1)
     np.savez_compressed(Path(out) / f"hand_{side}.npz", idx=K.idx, w=w, P=y, meta=json.dumps(rec))
     return side, rec

@@ -32,7 +32,16 @@ def label(img, text, size=17):
         f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", size)
     except OSError:
         f = ImageFont.load_default()
-    d.text((9, 7), text, fill=(25, 25, 25), font=f)
+    lines = [""]
+    for w in text.split(" "):                                    # narrow pictures: as many lines as the words need
+        if lines[-1] and d.textlength(lines[-1] + " " + w, font=f) > im.width - 18:
+            lines.append(w)
+        else:
+            lines[-1] = (lines[-1] + " " + w).lstrip() if lines[-1] else w
+    text = "\n".join(lines)
+    a, b, c, e = d.multiline_textbbox((9, 7), text, font=f, spacing=3)
+    d.rectangle((a - 4, b - 3, c + 4, e + 3), fill=(245, 245, 243))   # so that the words stay readable on hair and clothes
+    d.multiline_text((9, 7), text, fill=(25, 25, 25), font=f, spacing=3)
     return np.array(im)
 
 

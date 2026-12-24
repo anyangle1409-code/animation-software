@@ -105,6 +105,31 @@ class DumbbellSolid:
 CONTACT = {"touch": 0.002, "tolerance": 0.004}
 
 
+def surface_distance(sdf, X, tris, d=None, below=0.0, step=0.001, place=False):
+    """Smallest signed distance of every triangle, over its whole area and not only at its corners.
+
+    A distance changes by at most one metre per metre, and no place in a triangle is further than its longest edge / sqrt(3)
+    from a corner. So triangles that cannot reach ``below`` need no closer look; the others are sampled on a grid no wider
+    than ``step``. ``d``: the distances of the points X, when they are known already. ``place``: also return where in each
+    triangle that smallest distance was found, as shares of its three corners."""
+    d = sdf(X) if d is None else d
+    V = X[tris]
+    low, at = d[tris].min(1), np.eye(3)[d[tris].argmin(1)]
+    e = np.sqrt(((V - np.roll(V, 1, axis=1)) ** 2).sum(2).max(1))
+    look = np.where(low - e / math.sqrt(3) < below)[0]
+    k = np.clip(np.ceil(e[look] / step), 2, 60).astype(int)
+    for n in np.unique(k):
+        q = look[k == n]
+        i, j = (a.ravel() for a in np.meshgrid(np.arange(n + 1), np.arange(n + 1)))
+        m = i + j <= n
+        B = np.column_stack([i[m], j[m], n - i[m] - j[m]]) / n
+        s = sdf(np.einsum("bk,tkx->tbx", B, V[q]).reshape(-1, 3)).reshape(len(q), -1)
+        a = s.argmin(1)
+        new = s[np.arange(len(q)), a] < low[q]
+        low[q[new]], at[q[new]] = s[new, a[new]], B[a[new]]
+    return (low, at) if place else low
+
+
 def classify(d, touch=CONTACT["touch"], tolerance=CONTACT["tolerance"]):
     """Per point: 0 clear, 1 touching (within 2 mm), 2 pressed in up to 4 mm (soft tissue gives), 3 invalid penetration."""
     d = np.asarray(d, float)

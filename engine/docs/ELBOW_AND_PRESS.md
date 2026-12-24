@@ -1,4 +1,4 @@
-# Elbow, forearm and the path of the press
+# Elbow, forearm, hand and the path of the press
 
 What was wrong with the arms in v0.2, how v0.3 moves them, and how that is checked. All values are worst cases over all 160 frames, right / left. **Bold** = fails, *slanted* = warning.
 
@@ -85,10 +85,44 @@ With the new timing the ratio is 0.31 and the highest speed 123° per second.
 | forearm turn, wrist back and forward, wrist sideways | against published ranges; normal range = narrowest published figure, hard limit = widest | provisional |
 | joint gaps | distance between the joint centre carried by one bone and the same centre carried by the other | 1 mm warning, 3 mm fail |
 | forearm upright | angle of the forearm to the vertical | 9° warning, 15° fail |
+| hand in the metal | deepest place of the whole skin surface in handle or heads | 2 mm warning, 4 mm fail |
+| thumb | distance to the handle or to a finger, whichever is nearer | 2 mm warning, 15 mm fail, provisional |
+| hand closed | largest part of the handle, in degrees round its axis, with no skin within 5 mm | 120° warning, 180° fail, provisional |
 
 Tests plant each fault on purpose: a sideways bend in one frame that looking at every fourth frame misses, a twist in a single frame, a fault in the second repetition only, a forearm turned too far, a folded wrist.
 
-## 5. What is not certain
+## 5. Hand and dumbbell (`grip.py`, `hand_tissue.py`, `equipment_checks.py`)
+
+**How the hand closes.** The handle keeps its measured size and is rigid with the hand. A solver bends every finger joint within its normal range until fingers, palm and thumb lie on the handle, and it finds the place of the handle in the hand at the same time. Then the skin is closed over the bones: creases press flat, fingers do not enter each other, and the skin stops at the metal. Soft skin may give way by up to 2 mm.
+The hand has this one shape for the whole exercise.
+
+**Corrected at the end of v0.3.** Close-ups of the hands showed three gaps in our own checks:
+
+- **Skin between its points.** The check looked at the points of the skin only. Where the skin is coarse, the metal can cut through *between* them. At the base of the man's left ring finger it went 4.5 mm deep, hidden under the finger, and the check had passed it. Now the whole surface is measured, of hand and body, and the solver holds the whole surface out.
+- **The thumb.** No check looked at it. The solver takes digits for round, so the woman's flat thumbs stopped 3.7 mm (right) and 2.1 mm (left) short of the index finger. The gap between the real skins is measured now, and the thumb alone is closed by that amount. 0.3 mm and 1.0 mm are left. On her left hand three bones share the skin of the thumb and none has half of it; each point therefore counts for the bone that pulls it most, so that none is overlooked.
+- **A hand that does not close.** Four touching fingers do not prove a grip. The check now also measures the largest part of the handle that no skin covers.
+
+<!-- table: equipment -->
+| Check | In order | Man v0.2 | Man v0.3 | Woman v0.2 as delivered | Woman, v0.2 movement on the right body | Woman v0.3 |
+|---|---|---|---|---|---|---|
+| Fingers lie on the handle (of 4 fingers touching) | 4 | 4 | 4 | 4 | 4 | 4 |
+| The hand closes round the handle (degrees of the handle left open) | up to 120 | 3.08 / 4.46 | 23.1 / 41.0 | 1.80 / 1.45 | 1.75 / 1.73 | 54.7 / 4.49 |
+| Thumb rests on the handle or on a finger (mm away from both) | up to 2 | 0 | 0 | 0 | 0 | 1.96 / 0.96 |
+| Hand sinking into the dumbbell (mm inside at the deepest place) | up to 2, soft skin gives (fails above 4) | **41.5** / **36.9** | 1.89 / *2.12* | **21.9** / **23.6** | **22.8** / **24.6** | 1.87 / *2.23* |
+| Hand against the dumbbell heads (mm clearance) | 0 mm or more | **−41.5** / **−36.9** | 13.2 / 15.5 | **−21.9** / **−23.6** | **−22.8** / **−24.6** | 13.4 / 17.4 |
+| Handle is held level (degrees from level) | up to 8 | **16.1** / **24.9** | 0 | **17.0** | **17.0** | 0 |
+| Handle does not slip in the hand (mm) | up to 0.5 | **2.76** / **3.62** | 0.47 / 0.46 | **4.80** / **4.04** | **4.80** / **4.04** | 0.46 / 0.47 |
+| Dumbbell against the body (skin points inside the dumbbell) | none inside, 10 mm clearance | 10.4 / **1** | 26.4 / 32.6 | 18.0 / 23.8 | 17.8 / 24.0 | 21.9 / 25.1 |
+| The two dumbbells stay apart (mm between them) | at least 10 | 389 | 155 | 247 | 247 | 42.6 |
+<!-- end of table -->
+
+**Tried and not adopted:** pressing the handle 5, 9 and 13 mm into the man's palm (right hand), so that his fingers reach further round. At 5 mm they reached 7 to 21° further, but the thumb lifted 4 mm off the handle. At 13 mm the skin of the hand crossed itself.
+
+**What still does not look like a real fist**
+- The man's fingertips end at the front of the handle instead of curling back towards the palm. One cause is in the source: the bones of his ring and little fingers lie close to the back of the hand, with 33 to 41 mm of flesh between them and the palm (woman: 6 to 20 mm). The knuckle joint of the little finger lies outside the skin altogether, by about 17 mm on the right and 12 mm on the left. A finger that turns about such a point swings too wide. The cure is a corrected turning point in the model adapter, as the shoulder already has; the source stays as it is. That is not done yet.
+- The woman's left thumb stays a short stump below the handle. In the source it grows from the back of the wrist.
+
+## 6. What is not certain
 
 - The turn of the forearm is measured with wrist landmarks that are estimates riding on the hand bone. It is certain to about 10°.
 - The published ranges for forearm and wrist were read in tables that quote other papers, not in the papers themselves.

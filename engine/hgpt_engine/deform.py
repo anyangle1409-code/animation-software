@@ -487,6 +487,13 @@ def bone_share(mesh: MeshData, pkg: ModelPackage, names) -> np.ndarray:
     return np.where(np.isin(mesh.w_bone, ids), mesh.w, 0).sum(1)
 
 
+def led_by(mesh: MeshData, pkg: ModelPackage, names) -> np.ndarray:
+    """Per vertex: is the bone that pulls it most one of the named ones? Every vertex belongs to exactly one bone this way, also where several share it."""
+    ids = [pkg.bone_index[n] for n in names if n in pkg.bone_index]
+    w = np.asarray(mesh.w)
+    return np.isin(np.asarray(mesh.w_bone)[np.arange(len(w)), w.argmax(1)], ids) & (w.max(1) > 0)
+
+
 def apply(B: np.ndarray, co: np.ndarray) -> np.ndarray:
     return np.einsum("vij,vj->vi", B[:, :, :3], co) + B[:, :, 3]
 

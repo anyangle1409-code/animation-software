@@ -76,7 +76,7 @@ Stretch and squeeze are the values that 99.9 % of all edges stay under, worst fr
 | | crossings shoulder / elbow / hand | 171 / 234 / 384 | 201 / 234 / 384 | 211 / 234 / 384 | **0 / 0 / 0** | 0 / 0 / 0 |
 | | body volume | −1.3 % | +0.9 % | −2.0 % | −1.0 % | −1.0 % |
 
-Each number is the worst frame for that measure alone, so the numbers of one row need not come from the same frame. On the woman 53 more pairs remain; they cross in her source file while she stands.
+Each number is the worst frame for that measure alone, so the numbers of one row need not come from the same frame. On the woman 54 more pairs remain, at places where her source file already crosses while she stands.
 
 "Woman v0.2, body as delivered" used a body that already had a press shape baked into its resting form. That was a mistake of v0.2 (it also made her shoulders look raised). Her middle row removes it, so that movements are compared on the same body.
 
@@ -106,11 +106,11 @@ Largest stretch of either side. "Before" is layer 7 (everything the model itself
 | back of the shoulder | 1.58 | 1.75 | **3.31** | 1.24 |
 | front of the shoulder | 1.32 | 1.77 | 1.66 | 1.61 |
 | elbow | 1.94 | 1.77 | **3.32** | 1.56 |
-| hand and fingers | 1.72 | 1.40 | **6.10** | 1.99 |
-| forearm | 1.30 | 2.11 | 1.40 | 1.41 |
+| hand and fingers | 1.72 | 1.73 | **6.10** | 1.76 |
+| forearm | 1.30 | 2.11 | 1.40 | 1.42 |
 | belly and waist | 1.12 | 2.01 | 1.42 | 1.64 |
 
-Squeeze tells the same story. Before: man's elbow 17.1, broad back muscle 15.8, chest 14.0; woman's upper back 23.4, elbow 20.3, shoulder-blade area 14.2. After: at most 3.06 on the man (shoulder-blade area) and 2.53 on the woman (hand); failure starts at 4.0.
+Squeeze tells the same story. Before: man's elbow 17.1, broad back muscle 15.8, chest 14.0; woman's upper back 23.4, elbow 20.3, shoulder-blade area 14.2. After: at most 3.06 on the man (shoulder-blade area) and 2.21 on the woman (armpit, chest-wall side); failure starts at 4.0.
 On the man a few places are squeezed more than before (shoulder-blade area 1.5 → 3.1), because loose skin now has to go somewhere instead of being pulled apart.
 
 ## 6. The suspects, one by one

@@ -30,12 +30,12 @@ Number of checks in order / with a warning / that fail:
 |---|---|---|---|---|---|
 | skeleton and movement | 37 / 14 / 35 | 79 / 7 / 0 | 50 / 8 / 26 | 50 / 8 / 26 | 80 / 4 / 0 |
 | muscle lines | – | 6 / 0 / 0 | – | – | 6 / 0 / 0 |
-| skin | 37 / 33 / 39 | 49 / 60 / 0 | 31 / 20 / 58 | 44 / 20 / 45 | 73 / 35 / 1 |
+| skin | 37 / 33 / 39 | 48 / 61 / 0 | 31 / 20 / 58 | 44 / 20 / 45 | 75 / 33 / 1 |
 | armpits | 24 / 12 / 6 | 28 / 12 / 2 | 21 / 3 / 18 | 29 / 3 / 12 | 39 / 3 / 2 |
 | clothes | – | – | 12 / 4 / 4 | 12 / 4 / 4 | 15 / 5 / 0 |
-| hands and dumbbells | 4 / 0 / 9 | 13 / 0 / 0 | 5 / 0 / 8 | 5 / 0 / 8 | 13 / 0 / 0 |
-| **all checks: in order / warning / fails** | **102 / 59 / 89** | **175 / 79 / 2** | **119 / 35 / 114** | **140 / 35 / 95** | **226 / 47 / 3** |
-| number of checks | 250 | 256 | 268 | 270 | 276 |
+| hands and dumbbells | 8 / 0 / 9 | 16 / 1 / 0 | 9 / 0 / 8 | 9 / 0 / 8 | 16 / 1 / 0 |
+| **all checks: in order / warning / fails** | **106 / 59 / 89** | **177 / 81 / 2** | **123 / 35 / 114** | **144 / 35 / 95** | **231 / 46 / 3** |
+| number of checks | 254 | 260 | 272 | 274 | 280 |
 | looked at | everything | everything | everything | everything | everything |
 <!-- end of table -->
 
@@ -44,13 +44,13 @@ What became of every single check:
 <!-- table: change -->
 | From → to | was | in order now | warning now | fails now |
 |---|---|---|---|---|
-| Man v0.2 → Man v0.3 | failed: 89 | 53 | 35 | 1 |
-| Man v0.2 → Man v0.3 | warning: 59 | 28 | 30 | 1 |
-| Man v0.2 → Man v0.3 | in order: 102 | 88 | 14 | 0 |
+| Man v0.2 → Man v0.3 | failed: 89 | 52 | 36 | 1 |
+| Man v0.2 → Man v0.3 | warning: 59 | 27 | 31 | 1 |
+| Man v0.2 → Man v0.3 | in order: 106 | 92 | 14 | 0 |
 | | only in one of the two: 0 old, 6 new | | | |
 | Woman, v0.2 movement on the right body → Woman v0.3 | failed: 95 | 61 | 31 | 3 |
-| Woman, v0.2 movement on the right body → Woman v0.3 | warning: 35 | 26 | 9 | 0 |
-| Woman, v0.2 movement on the right body → Woman v0.3 | in order: 140 | 133 | 7 | 0 |
+| Woman, v0.2 movement on the right body → Woman v0.3 | warning: 35 | 27 | 8 | 0 |
+| Woman, v0.2 movement on the right body → Woman v0.3 | in order: 144 | 137 | 7 | 0 |
 | | only in one of the two: 0 old, 6 new | | | |
 <!-- end of table -->
 
@@ -60,7 +60,7 @@ The muscle-line checks exist only for v0.3, because v0.2 had no muscle lines tha
 
 **Software improvements** (they work for any model and any arm exercise)
 - Flesh and skin of shoulder and arm are solved instead of only following the bones. This removes the tearing and all crossings that the movement causes.
-- The hand is fitted to the real handle by distance to its surface. The dumbbell is rigid with the hand.
+- The hand is fitted to the real handle by distance to its surface, over the whole skin and not only at its points. The thumb is closed by the gap measured between the real skins. The dumbbell is rigid with the hand.
 - Clothes are fitted to the skin that is really played.
 - Every bone has exactly one owner. The male's `scap_glide` bones, which in v0.2 slid but did not turn with the shoulder blade, now follow it exactly once.
 - Every finding names the step that caused it, found by measuring each layer.
@@ -87,6 +87,8 @@ The muscle-line checks exist only for v0.3, because v0.2 had no muscle lines tha
 | file checked: 0.02 mm | not repeated for the old file: its points carry no numbers | every 7th point, nearest neighbour, 17 frames |
 
 Looking only at every fourth frame, as v0.2 did, happened to hide almost nothing in these two movements, because the worst moments lie in the pauses. A fault in a single frame would have been missed; tests now prove that the full check finds it.
+
+**One correction hit v0.3 itself.** Until the last days the hand was measured at the points of its skin only, in both versions. Between the points the metal can cut deeper: 4.5 mm at the base of the man's left ring finger in v0.3, which the check had passed. The check now covers the whole skin surface, both versions were measured again, and the hands were closed anew. The thumb and the closing of the hand are checked since then as well.
 
 **Corrections of the picture** (`SHADING.md`)
 - The faceted look of the man was a shading flag in his source file. v0.3 writes smooth surface directions; his shape was not touched.
@@ -122,7 +124,7 @@ These checks have a worse mark in v0.3 than in v0.2. None of them is hidden in a
 | Man v0.2 → Man v0.3 | Skin stretch: forearm (x) | left | forearm | 1.37 | *2.10* | up to 1.6x (fails above 2.2x) |
 | Man v0.2 → Man v0.3 | Skin stretch: forearm (x) | right | forearm | 1.31 | *2.11* | up to 1.6x (fails above 2.2x) |
 | Man v0.2 → Man v0.3 | Skin stretch: front of the shoulder (front deltoid) (x) | left | front of the shoulder (front deltoid) | 1.30 | *1.77* | up to 1.6x (fails above 2.2x) |
-| Man v0.2 → Man v0.3 | Body volume stays the same (% change) | both | whole body | 1.36 | *2.85* | up to 2 |
+| Man v0.2 → Man v0.3 | Body volume stays the same (% change) | both | whole body | 1.36 | *2.87* | up to 2 |
 | Woman, v0.2 movement on the right body → Woman v0.3 | Shoulder blade stays on the ribs (no winging) (mm) | left | upper back | 6.83 | *11.5* | up to 8 |
 | Woman, v0.2 movement on the right body → Woman v0.3 | Skin squeezing: armpit, chest-wall side (x) | left | armpit, chest-wall side | 1.29 | *2.20* | up to 2x (fails above 4x) |
 | Woman, v0.2 movement on the right body → Woman v0.3 | Skin squeezing: armpit, chest-wall side (x) | right | armpit, chest-wall side | 1.29 | *2.21* | up to 2x (fails above 4x) |
@@ -133,7 +135,7 @@ These checks have a worse mark in v0.3 than in v0.2. None of them is hidden in a
 <!-- end of table -->
 
 Why: v0.2 tore the skin in a narrow ring round the shoulder and left everything outside it alone. v0.3 spreads the same pull over a larger area. The ring is no longer torn, but belly, waist, forearm and shoulder-blade area now give a little.
-The body volume of the man falls by 2.85 % at the top, because solved flesh is not perfectly incompressible.
+The body volume of the man falls by 2.87 % at the top, because solved flesh is not perfectly incompressible.
 
 ## 5. What still fails in v0.3
 
@@ -144,7 +146,7 @@ The body volume of the man falls by 2.85 % at the top, because solved flesh is n
 | Man v0.3 | Armpit skin stretched like a web: the skin spans from arm to trunk like a web instead of following the joint | right | armpit hollow | 0 | 2.20 x arm radius | up to 1.7 (fails above 2.2) | layer 8: the engine's flesh, skin and hands |
 | Woman v0.3 | Armpit hollow is open: the hollow between the two folds has filled in or collapsed | right | armpit hollow | 25.5 | 1.45 mm deep | at least 8 (fails below 3) | layer 8: the engine's flesh, skin and hands |
 | Woman v0.3 | Armpit hollow is open: the hollow between the two folds has filled in or collapsed | left | armpit hollow | 20 | 2.15 mm deep | at least 8 (fails below 3) | layer 8: the engine's flesh, skin and hands |
-| Woman v0.3 | Skin that already crosses in the source model: the source mesh is wired so that skin runs through skin before anything moves | both | forearm, hand and fingers | 0 | 130 crossing triangle pairs | none | source mesh |
+| Woman v0.3 | Skin that already crosses in the source model: the source mesh is wired so that skin runs through skin before anything moves | both | forearm, hand and fingers | 0 | 131 crossing triangle pairs | none | source mesh |
 <!-- end of table -->
 
 Because of these the animations stay DRAFT. The reasons, and what could be done, are in `LIMITATIONS.md`.
@@ -232,8 +234,8 @@ The published range depends on how high the arm is at the worst moment. It is th
 | Skin cutting through itself: shoulder, chest, back or armpit (crossing triangle pairs) | none | **25** | 0 | **178** | **42** | 0 |
 | Skin cutting through itself: elbow and forearm (crossing triangle pairs) | none | **228** | 0 | **199** | **224** | 0 |
 | Skin cutting through itself: hand and fingers (crossing triangle pairs) | none | **413** | 0 | **819** | **821** | 0 |
-| Skin that already crosses in the source model (crossing triangle pairs) | none | 0 | 0 | **1,290** | **139** | **130** |
-| Body volume stays the same (% change) | up to 2 | 1.36 | *2.85* | 1.90 | 1.87 | 1.02 |
+| Skin that already crosses in the source model (crossing triangle pairs) | none | 0 | 0 | **1,290** | **139** | **131** |
+| Body volume stays the same (% change) | up to 2 | 1.36 | *2.87* | 1.90 | 1.87 | 1.03 |
 | The approved standing shape is untouched | up to 0.01 mm | 0 | 0 | 0 | 0 | 0 |
 <!-- end of table -->
 
@@ -249,8 +251,8 @@ The published range depends on how high the arm is at the worst moment. It is th
 | Skin stretch: front of the upper arm (biceps) | up to 1.6x (fails above 2.2x) | *1.96* / *1.98* | *1.75* / *1.92* | **3.82** / **5.64** | **4.89** / **4.59** | *1.62* |
 | Skin stretch: back of the upper arm (triceps) | up to 1.6x (fails above 2.2x) | *2.08* / *2.14* | *1.78* / *1.81* | **2.89** / **3.49** | **9.64** / **8.75** | *1.62* / 1.59 |
 | Skin stretch: elbow | up to 1.6x (fails above 2.2x) | *1.80* / *1.69* | *1.76* / *1.77* | *2.05* / *1.87* | **2.24** / **3.32** | 1.50 / 1.56 |
-| Skin stretch: forearm | up to 1.6x (fails above 2.2x) | 1.31 / 1.37 | *2.11* / *2.10* | 1.57 / 1.48 | 1.57 / 1.45 | 1.41 / 1.40 |
-| Skin stretch: hand and fingers | up to 1.6x (fails above 2.2x) | *1.74* / *1.84* | 1.40 / 1.37 | **5.47** / **6.12** | **5.47** / **6.10** | *1.99* / *1.96* |
+| Skin stretch: forearm | up to 1.6x (fails above 2.2x) | 1.31 / 1.37 | *2.11* / *2.10* | 1.57 / 1.48 | 1.57 / 1.45 | 1.37 / 1.42 |
+| Skin stretch: hand and fingers | up to 1.6x (fails above 2.2x) | *1.74* / *1.84* | 1.44 / *1.73* | **5.47** / **6.12** | **5.47** / **6.10** | *1.74* / *1.76* |
 | Skin stretch: front armpit fold | up to 1.6x (fails above 2.2x) | **2.63** / **2.52** | *1.72* / *1.79* | **6.15** / **4.32** | **6.80** / **8.93** | *1.61* / 1.57 |
 | Skin stretch: back armpit fold | up to 1.6x (fails above 2.2x) | **5.61** / **5.63** | *1.67* / *1.71* | **3.68** / **2.87** | **4.24** / **3.15** | *1.69* / *1.67* |
 | Skin stretch: armpit hollow | up to 1.6x (fails above 2.2x) | **6.39** / **6.70** | *1.95* / *1.78* | **4.02** / **5.42** | **7.40** / **10.7** | *1.94* / *1.78* |
@@ -280,8 +282,8 @@ The published range depends on how high the arm is at the worst moment. It is th
 | Skin squeezing: front of the upper arm (biceps) | up to 2x (fails above 4x) | *2.84* / *2.90* | 1.92 / 2.00 | **5.76** / **5.16** | *3.24* / **4.62** | 1.76 / 1.75 |
 | Skin squeezing: back of the upper arm (triceps) | up to 2x (fails above 4x) | 1.49 / 1.55 | 1.78 / 1.71 | **5.24** / **5.72** | *2.43* / *3.74* | 1.67 / 1.70 |
 | Skin squeezing: elbow | up to 2x (fails above 4x) | **5.14** / *2.72* | 1.93 / 1.82 | **59.2** / **98.4** | **23.3** / **23.6** | 1.78 / 1.86 |
-| Skin squeezing: forearm | up to 2x (fails above 4x) | 1.29 / 1.35 | 1.66 / 1.68 | 1.70 / 1.52 | 1.64 / 1.54 | 1.70 |
-| Skin squeezing: hand and fingers | up to 2x (fails above 4x) | **8.84** / **9.52** | *2.24* / *2.29* | **5.07** / **4.67** | **4.27** / *3.65* | *2.53* / *2.35* |
+| Skin squeezing: forearm | up to 2x (fails above 4x) | 1.29 / 1.35 | 1.66 / 1.68 | 1.70 / 1.52 | 1.64 / 1.54 | 1.63 / 1.70 |
+| Skin squeezing: hand and fingers | up to 2x (fails above 4x) | **8.84** / **9.52** | *2.17* / *2.16* | **5.07** / **4.67** | **4.27** / *3.65* | 1.88 / 1.82 |
 | Skin squeezing: front armpit fold | up to 2x (fails above 4x) | **4.41** / **8.26** | 1.96 / *2.04* | **5.99** / **6.73** | *2.16* / *2.04* | 1.68 / 1.64 |
 | Skin squeezing: back armpit fold | up to 2x (fails above 4x) | *2.69* / *2.97* | *2.88* / *2.71* | **4.40** / **5.36** | 1.51 / 1.38 | 1.72 / 1.71 |
 | Skin squeezing: armpit hollow | up to 2x (fails above 4x) | *2.61* / *2.73* | *2.90* / *2.06* | *3.85* / *3.79* | *2.37* / **7.13** | 1.86 / 1.76 |
@@ -325,11 +327,13 @@ The published range depends on how high the arm is at the worst moment. It is th
 | Check | In order | Man v0.2 | Man v0.3 | Woman v0.2 as delivered | Woman, v0.2 movement on the right body | Woman v0.3 |
 |---|---|---|---|---|---|---|
 | Fingers lie on the handle (of 4 fingers touching) | 4 | 4 | 4 | 4 | 4 | 4 |
-| Hand sinking into the dumbbell (skin points more than 4 mm inside) | none | **195** / **156** | 0 | **430** / **456** | **453** / **471** | 0 |
-| Hand against the dumbbell heads (mm clearance) | 0 mm or more | **−41.5** / **−36.9** | 12.7 / 15.6 | **−21.9** / **−23.6** | **−22.8** / **−24.6** | 13.4 / 17.4 |
+| The hand closes round the handle (degrees of the handle left open) | up to 120 | 3.08 / 4.46 | 23.1 / 41.0 | 1.80 / 1.45 | 1.75 / 1.73 | 54.7 / 4.49 |
+| Thumb rests on the handle or on a finger (mm away from both) | up to 2 | 0 | 0 | 0 | 0 | 1.96 / 0.96 |
+| Hand sinking into the dumbbell (mm inside at the deepest place) | up to 2, soft skin gives (fails above 4) | **41.5** / **36.9** | 1.89 / *2.12* | **21.9** / **23.6** | **22.8** / **24.6** | 1.87 / *2.23* |
+| Hand against the dumbbell heads (mm clearance) | 0 mm or more | **−41.5** / **−36.9** | 13.2 / 15.5 | **−21.9** / **−23.6** | **−22.8** / **−24.6** | 13.4 / 17.4 |
 | Handle is held level (degrees from level) | up to 8 | **16.1** / **24.9** | 0 | **17.0** | **17.0** | 0 |
 | Handle does not slip in the hand (mm) | up to 0.5 | **2.76** / **3.62** | 0.47 / 0.46 | **4.80** / **4.04** | **4.80** / **4.04** | 0.46 / 0.47 |
-| Dumbbell against the body (skin points inside the dumbbell) | none inside, 10 mm clearance | 10.4 / **1** | 26.4 / 32.6 | 18.0 / 23.8 | 17.8 / 24.0 | 22.0 / 25.1 |
+| Dumbbell against the body (skin points inside the dumbbell) | none inside, 10 mm clearance | 10.4 / **1** | 26.4 / 32.6 | 18.0 / 23.8 | 17.8 / 24.0 | 21.9 / 25.1 |
 | The two dumbbells stay apart (mm between them) | at least 10 | 389 | 155 | 247 | 247 | 42.6 |
 <!-- end of table -->
 

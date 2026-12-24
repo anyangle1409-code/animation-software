@@ -98,6 +98,45 @@ def test_every_finding_opens_a_view_that_shows_the_place():
     assert whole == {NAMES[k] for k in ("belly", "lower_back", "legs", "other")}                                 # everything else gets a closer look
 
 
+def wall(x, y, z, axis):
+    """A square plate of 40 cm around (x, y, z) in file axes, facing along ``axis`` ("x" or "z")."""
+    a, b = ((0, 1, 0), (0, 0, 1)) if axis == "x" else ((1, 0, 0), (0, 1, 0))
+    c, a, b = np.array([x, y, z], float), 0.2 * np.array(a, float), 0.2 * np.array(b, float)
+    return np.array([c - a - b, c + a - b, c + a + b, c - a + b]), np.array([[0, 1, 2], [0, 2, 3]])
+
+
+def test_a_place_is_seen_only_from_the_side_where_nothing_stands_in_front():
+    place = np.array([[0.0, 1.0, 0.0]])                                                     # the figure faces +Z; its right side is -X
+    front, right = wall(0, 1, 0.3, "z"), wall(-0.3, 1, 0, "x")
+    sees = lambda *parts: {a for a in ins.ANGLES if ins.Sight(parts).seen(place, a)[0]}
+    assert sees(front) == set(ins.ANGLES) - {"front"} and sees(right) == set(ins.ANGLES) - {"sideR"}
+    assert "front34R" not in sees(wall(-0.193, 1, 0.23, "z"), wall(-0.193, 1, 0.23, "x")) and "back34L" in sees(front, right)
+    assert ins.Sight([wall(0, 1, 0.002, "z")]).seen(place, "front")[0]                      # two millimetres are the surface itself, not something in front of it
+
+
+def test_the_viewers_own_angles_are_used():
+    import re
+    app = (ROOT / "viewer/src/app.js").read_text()
+    row = app[app.index("const ANGLES = {"):app.index("};", app.index("const ANGLES = {"))]
+    assert {k: (int(a), int(b)) for k, a, b in re.findall(r"(\w+): \[\"[^\"]*\", (-?\d+), (-?\d+)\]", row)} == ins.ANGLES
+
+
+def test_a_finding_opens_on_an_angle_from_which_its_place_can_be_seen():
+    skin = np.array([[0.0, 1.0, 0.0], [0.01, 1.0, 0.0], [0.0, 1.01, 0.0], [0.6, 1.0, 0.0]])
+    row = {"id": "x", "title": "t", "level": "fail", "side": "right", "region": "armpit hollow", "frame": 3, "highlight": {"vertices": [0, 1, 2]}, "coverage": {"label": "", "complete": True}}
+    angle = lambda row, *parts: ins.rows_for_viewer([row], scene=lambda f: (skin, ins.Sight(parts)))[0]["view"]["angle"]
+    far = wall(0, 5, 0, "z")
+    assert angle(row, far) == "front34R"                                                    # nothing in the way: the usual angle stays
+    arm = wall(-0.193, 1, 0.23, "z")
+    seen = angle(row, arm)
+    assert seen != "front34R" and ins.Sight([arm]).seen(skin[:3], seen).all()               # an arm in front of it: another angle, and it does show the place
+    single = {**row, "highlight": {"points": [ins.C.T @ skin[0]]}}
+    assert angle(single, arm) == seen and np.allclose(np.sort(ins.marked_places(single, skin), axis=0), np.sort(skin[:3], axis=0))
+    box = [wall(0, 1, z, "z") for z in (0.1, -0.1)] + [wall(x, 1, 0, "x") for x in (0.1, -0.1)]
+    assert angle(row, *box) == "front34R"                                                   # hidden from everywhere: the usual angle
+    assert angle({**row, "highlight": {}}, arm) == "front34R"
+
+
 def test_rows_keep_their_coverage_and_turn_points_into_file_axes():
     row = {"id": "x", "title": "t", "level": "fail", "side": "left", "region": "back armpit fold", "frame": 7, "source": "internal", "highlight": {"points": [[1.0, 2.0, 3.0]], "vertices": np.array([4, 5])},
            "coverage": {"label": "SAMPLED", "complete": False, "subframes": 0, "dims": {}}}

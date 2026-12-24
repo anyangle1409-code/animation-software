@@ -52,7 +52,7 @@
       }
     }
     if (on.has("normals")) for (const d of model.meshes) { if (!d.N || !d.skin) continue; const st = Math.max(1, Math.round(d.count / 4500)); for (let v = 0; v < d.count; v += st) { const a = [d.P[v * 3], d.P[v * 3 + 1], d.P[v * 3 + 2]], n = [d.N[v * 3], d.N[v * 3 + 1], d.N[v * 3 + 2]]; line(L, a, add(a, n, 0.012), C.hair, 0.9); } }
-    for (const p of extra.highlight || []) point(P, p, C.fail, 15);
+    const chosen = extra.highlight || []; for (const p of chosen) point(P, p, C.fail, chosen.length > 6 ? 8 : 15);
     return { lines: L, points: P };
   }
   // Skin colours for one question. Returns {mesh, rgba, text, scale, worst} or null.

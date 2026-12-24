@@ -16,7 +16,7 @@ import numpy as np
 
 from .isb import isb_basis
 from .rotations import axis_angle, unit
-from .solids import classify
+from .solids import CONTACT, classify, surface_distance
 
 FINGERS = ("index", "middle", "ring", "pinky")
 DIGITS = ("thumb",) + FINGERS
@@ -184,7 +184,7 @@ class GripSolver:
 
     def __init__(self, hand: HandModel, solid, options=None):
         self.h, self.solid = hand, solid
-        self.o = {"skin_give": 0.0008, "palm_give": 0.0015, "head_clearance": 0.004, "handle_place": 0.70, "tilt_prior": 8.0,
+        self.o = {"skin_give": 0.0008, "palm_give": 0.0015, "palm_press": 0.0008, "head_clearance": 0.004, "handle_place": 0.70, "tilt_prior": 8.0,
                   "inflate": {}, "thumb_over": "index", **(options or {})}
         f = hand
         self.keys = ["c0", "c1", "c2", "e_x", "e_z"] + [f"{d}_{q}" for d in FINGERS for q in ("mcp", "spread", "pip", "dip")] + \
@@ -257,7 +257,7 @@ class GripSolver:
                 i = h.pad[f"{d}_{j}"]
                 if len(i):
                     r.append([w * (_softmin(dh[i]) + 0.0003) * 1000])
-        r.append([3.0 * (_softmin(dh[h.palm]) + 0.0008) * 1000])
+        r.append([3.0 * (_softmin(dh[h.palm]) + o["palm_press"]) * 1000])
         # neighbours do not overlap
         sp = {d: self._spheres(D, d) for d in DIGITS}
         rest = getattr(self, "_rest_gap", None)
@@ -381,22 +381,38 @@ class GripSolver:
         self.cost = best[0]
         return best[1]
 
-    def _descend(self, q, stages, iterations):
+    def close_thumb(self, rep, gap, iterations=25):
+        """The same grip with only the thumb closed further by ``gap`` (m): the distance that was left between the real skins.
+
+        The solver takes digits for round; a flat or irregular thumb then stops too early."""
+        q = np.array([float(rep["joint_angles"][k]) for k in self.keys])
+        old = self.o
+        self.o = {**old, "inflate": {**old["inflate"], **{f"thumb/{d}": old["inflate"].get(f"thumb/{d}", 0.0) - gap for d in ("index", "middle", "ring")}}}
+        q = self._descend(q, (1,), iterations, [self.at[k] for k in self.THUMB])
+        self.o = old
+        new = self.result(q)[0]
+        return {**new, "handle_centre_hand": rep["handle_centre_hand"], "handle_axis_hand": rep["handle_axis_hand"],
+                "finger_basis": {n: (B if "thumb" in n else rep["finger_basis"][n]) for n, B in new["finger_basis"].items()}, "thumb_closed_by_mm": round(1000 * gap, 2)}
+
+    def _descend(self, q, stages, iterations, only=None):
         lam = 1e-2
+        free = np.arange(len(q)) if only is None else np.asarray(only)
         for stage in stages:
             r = self.residual(q, stage)
             f = r @ r
             for _ in range(iterations):
-                J = np.empty((len(r), len(q)))
-                for i in range(len(q)):
+                J = np.empty((len(r), len(free)))
+                for j, i in enumerate(free):
                     st = 0.02 * self.scale[i]
                     p = q.copy()
                     p[i] += st
-                    J[:, i] = (self.residual(p, stage) - r) / st
+                    J[:, j] = (self.residual(p, stage) - r) / st
                 A, g = J.T @ J, J.T @ r
                 for _ in range(7):
                     s = np.linalg.solve(A + lam * np.diag(np.diag(A) + 1e-3), -g)
-                    p = self.bounds(q + np.clip(s, -6 * self.scale, 6 * self.scale))
+                    p = q.copy()
+                    p[free] += np.clip(s, -6 * self.scale[free], 6 * self.scale[free])
+                    p = self.bounds(p)
                     rp = self.residual(p, stage)
                     fp = rp @ rp
                     if fp < f:
@@ -425,6 +441,7 @@ class GripSolver:
 HAND_SKIN = {"bend_mm": 1.6, "bend_open_mm": 3.0, "membrane_mm": 1.5, "slide_mm": 14.0, "fold_reach_m": 0.010, "fold_open_m": (0.003, 0.012),
              "smooth_field": 3, "limit_mm": 2.5, "limit": (0.60, 1.60), "contact_reach_mm": 9.0, "contact_gap_mm": 0.15,
              "contact_rounds": 16, "crease_mm": 4.0, "crease_max_mm": 5.0, "iterations": 40}
+SURFACE_GIVE = 0.0017                   # m, how far soft skin may lie in the metal between its points
 FLESH = ("weights", "elastic")          # how the hand's flesh follows its bones: the rig's skin weights, or solid cells around the bones
 
 
@@ -474,6 +491,21 @@ class HandSkin:
         M = blend_matrices(self.pkg.body, skin_matrices(self.pkg, self.ev.pose(basis)))[self.idx]
         return np.einsum("cij,cj->ci", M[:, :3, :3], self.rest[self.idx]) + M[:, :3, 3], M[:, :3, :3], {}
 
+    def thumb_gap(self, y, grip):
+        """How far the real skin of the thumb stays away from the handle and from the fingers, whichever is nearer (m)."""
+        from .meshops import gap
+        h = self.hand
+        back = np.full(len(self.rest), 0)
+        back[h.index] = h.dom
+        dom, T = back[self.idx], self.layer.T
+        at = lambda *n: np.isin(dom, [h.names.index(k) + 1 for k in n])
+        end, fingers = at("thumb_3"), at(*(f"{d}_{j}" for d in FINGERS for j in (1, 2, 3)))
+        c, e = np.array(grip["handle_centre_hand"]), np.array(grip["handle_axis_hand"])
+        L = self.solid.local(h.to_hand(y), c, e)
+        m = at("thumb_2", "thumb_3")
+        metal = surface_distance(self.solid.handle.sdf, L, T[m[T].any(1)], below=0.02).min()
+        return max(0.0, min(float(metal), gap(y, np.where(end)[0], T[end[T].all(1)], np.where(fingers)[0], T[fingers[T].all(1)])))
+
     def solve(self, grip, how="auto"):
         """(posed positions of ``idx`` with the arm at rest, hand-over weights, record). ``grip`` from GripSolver.result.
 
@@ -481,9 +513,10 @@ class HandSkin:
         out = None
         for m in (FLESH if how == "auto" else (how,)):
             y, w, rec = self._solve(grip, m)
-            if out is None or (rec["crossings"], rec["too_deep"]) < (out[2]["crossings"], out[2]["too_deep"]):
+            faults = lambda r: (r["crossings"], r["too_deep"], max(r["deepest_between_points_mm"] - 1000 * CONTACT["touch"], 0))
+            if out is None or faults(rec) < faults(out[2]):
                 out = y, w, rec
-            if not rec["crossings"] and not rec["too_deep"]:
+            if not any(faults(rec)):
                 break
         return out
 
@@ -510,8 +543,22 @@ class HandSkin:
                     g[near, k] = dist(q + s) - dist(q - s)
                 g[near] /= np.maximum(np.linalg.norm(g[near], axis=1), 1e-12)[:, None]
             return d, g, give
-        y, rec = self.layer.relax(X, F, obstacle=obstacle)
-        rec.pop("state")
+        T, best, state = self.layer.T, None, None
+        for k in range(14):                                      # the points stay out of the metal by themselves; between them a coarse skin can still cut through it
+            y, rec = self.layer.relax(X, F, state, obstacle=obstacle)
+            state = rec.pop("state")
+            far, at = surface_distance(self.solid.sdf, y @ A.T + b, T, below=-SURFACE_GIVE, place=True)
+            rec["deepest_between_points_mm"], rec["rounds_for_the_surface"] = round(float(-min(far.min(), 0) * 1000), 2), k
+            score = rec["crossings"], max(float(-far.min()), SURFACE_GIVE + 1e-4)
+            if best is None or score < best[0]:
+                best = score, y, rec
+            over = np.maximum(-far - SURFACE_GIVE, 0)
+            if over.max() < 1e-4:
+                break
+            lift = np.zeros(len(y))
+            np.maximum.at(lift, T.ravel(), (over[:, None] * at / np.sum(at ** 2, 1)[:, None]).ravel())
+            give = give - 0.5 * lift                             # the corners nearest to the spot are held a little further out, from the present shape on
+        _, y, rec = best
         rec["flesh"], rec["flesh_from"] = info, how
         d = dist(y)
         k = classify(d)

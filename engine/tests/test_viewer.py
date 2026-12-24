@@ -85,6 +85,34 @@ def test_a_camera_that_stands_too_close_is_caught(setup):
     assert look(d, "-", "0.75")["cropped"]
 
 
+def inspection(path, n, checks=()):
+    """A small companion file for the synthetic arm: places along its axis, named like the landmarks of a body, so that every region of the viewer exists."""
+    along = {"GH": 0.05, "LB2": 0.10, "TS": 0.12, "AI": 0.12, "EJC": 0.15, "WJC": 0.20}
+    marks = [{"id": f"{k}_{s}", "plain": k, "side": "", "bone": "arm", "at": [0, y, 0]} for k, y in along.items() for s in "RL"]
+    path.write_text(json.dumps({"format": "hgpt.inspection/1", "title": "synthetic arm", "version": "", "approval": "Not approved.", "frames": n, "fps": 20, "pose_of_frame": list(range(n)), "phases": [], "landmarks": marks, "outlines": [], "axes": [],
+                                "contacts": [[] for _ in range(n)], "checks": list(checks), "summary": {"fail": 0, "warn": len(checks), "ok": 0, "checks": len(checks), "coverage": "COMPLETE"}}))
+    return path
+
+
+def test_every_finding_opens_with_its_place_in_the_picture_and_leaves_no_layer_on(setup):
+    from hgpt_engine.gltf import C
+    case, d = setup
+    skin = case.stage.positions(5) @ C.T
+    row = lambda i, area, **k: {"id": i, "title": i, "level": "warn", "side": "right", "region": "", "frame": 5, "value": 1.0, "unit": "mm", "expected": "", "problem": "", "layer": "", "note": "", "provisional": False,
+                                "coverage": {"label": "", "complete": True, "between": 0}, "view": {"area": area, "angle": "front34R"}, **k}
+    rows = [row("grip.x", "armpitR", points=[skin[3].tolist()]), row("skin.y", "elbowR", points=skin[:8].tolist()), row("skin.z", "body", points=[skin[-1].tolist()]), row("other", "body")]
+    inspection(d / "small.json", case.stage.n, rows)
+    r = look(d, str(d / "small.json"))
+    assert r["errors"] == [] and r["findings"] == {"tried": 3, "outside": [], "layers_left_on": []}
+    fixed = broken(d, "fixed_middle.html", "S.shift = d.map(x => x * k)", "S.shift = null")                     # known-bad: a close-up that ignores where the finding is
+    good = (d / "page.html").read_text()
+    try:
+        (d / "page.html").write_text(fixed.read_text())
+        assert {q["id"] for q in look(d, str(d / "small.json"))["findings"]["outside"]} == {"grip.x", "skin.y"}
+    finally:
+        (d / "page.html").write_text(good)
+
+
 # ------------------------------------------------------------------ two exercises, and a reference picture or video
 @pytest.fixture(scope="module")
 def pair(setup):
@@ -113,8 +141,8 @@ def pair(setup):
     if ffmpeg and subprocess.run([ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=48x64:rate=30:duration=3", "-c:v", "libvpx", str(d / "ref.webm")]).returncode:
         ffmpeg = None
 
-    def run(second, *ref):
-        r = subprocess.run(["node", str(HERE / "viewer/check_compare.cjs"), str(d / "page.html"), str(d / "a.glb"), "-", str(d / second), "-", *map(str, ref)], check=True, capture_output=True, text=True, timeout=100)
+    def run(second, *ref, page="page.html", first="a.glb", marks=("-", "-")):
+        r = subprocess.run(["node", str(HERE / "viewer/check_compare.cjs"), str(d / page), str(d / first), str(marks[0]), str(d / second), str(marks[1]), *map(str, ref)], check=True, capture_output=True, text=True, timeout=100)
         return json.loads(r.stdout)
     return run, d, bool(ffmpeg)
 
@@ -133,6 +161,16 @@ def test_two_exercises_side_by_side_wiped_and_laid_over_each_other(pair):
     if video:
         assert all(abs(v["shown"] - v["wanted"]) < 0.02 and v["paused"] for v in r["video"])      # stopped: exactly the moment of the exercise
         assert r["video_while_playing"] < 0.25
+
+
+def test_a_close_up_side_by_side_keeps_to_the_same_region_of_both_figures(pair):
+    run, d, _ = pair
+    marks, every = (inspection(d / "a_marks.json", 13), inspection(d / "b_marks.json", 19)), {"shoulders", "armpitR", "armpitL", "back", "elbowR", "elbowL", "handR", "handL"}
+    q = [run("b.glb", "--parts", "close", marks=marks), run("b.glb", "--parts", "close", marks=(marks[0], "-")), run("b.glb", "--parts", "close")]
+    assert [{k: set(v) for k, v in r["close_ups"].items()} for r in q] == [{"first": every, "second": every}, {"first": every, "second": {"handR"}}, {"first": {"handR"}, "second": {"handR"}}]
+    assert all(r["errors"] == [] and r["off_centre"] == [] for r in q)                                          # also where one or both figures lack the region: shown whole
+    broken(d, "one_camera.html", "R.draw(q, null, camB(), FOV", "R.draw(q, null, S.cam, FOV")                    # known-bad: both halves share the first figure's camera
+    assert {(x["figure"], x["area"]) for x in run("b.glb", "--parts", "close", page="one_camera.html", marks=marks)["off_centre"]} == {("second", "handR")}       # nearer to the joint the small arm hardly leaves the middle
 
 
 def test_no_distance_is_shown_when_the_points_cannot_be_matched(pair):

@@ -314,7 +314,8 @@
   "elbow joint bone origin is medial of the middle of the elbow section; use the EJC landmark",
   "clavicle bone tail lies at the skin surface, above the anatomical AC joint",
   "every polygon is stored flat-shaded; smooth normals must be generated for display",
-  "shoulder breadth is well above the stature average, so the scapula template is scaled up and still cannot be verified by imaging"
+  "shoulder breadth is well above the stature average, so the scapula template is scaled up and still cannot be verified by imaging",
+  "the knuckle joint of the little finger lies outside the skin, about 17 mm (right) and 12 mm (left) behind the back of the hand, that of the right ring finger about 4 mm; used as delivered, which limits how far these fingers can close (found 24 Dec 2026)"
  ],
  "landmark_depth_exceptions_mm": {
   "EL": [

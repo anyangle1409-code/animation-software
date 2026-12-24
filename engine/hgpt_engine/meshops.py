@@ -455,6 +455,24 @@ class _BruteKNN:
         return D, I
 
 
+def gap(X, a, ta, b, tb):
+    """Smallest distance between two pieces of surface in the same positions X: points ``a`` with triangles ``ta``, points ``b`` with triangles ``tb``."""
+    best = float("inf")
+    for p, t in ((a, tb), (b, ta)):
+        if not len(p) or not len(t):
+            continue
+        V, P = X[t], X[p]
+        size = np.sqrt(((V - np.roll(V, 1, axis=1)) ** 2).sum(2).max()) / np.sqrt(3)     # no place in a triangle is further from a corner
+        d = nearest_index(X[np.unique(t)]).query(P)[0]
+        best = min(best, float(d.min()))
+        P = P[d - size <= best]
+        near = nearest_index(P).query(V.reshape(-1, 3))[0].reshape(-1, 3).min(1) <= best + size
+        V = V[near]
+        for q in P:
+            best = min(best, float(np.linalg.norm(closest_on_triangles(np.broadcast_to(q, V[:, 0].shape), V[:, 0], V[:, 1], V[:, 2]) - q, axis=1).min()))
+    return best
+
+
 def nearest_index(P):
     """scipy's cKDTree when available, otherwise an exact numpy search."""
     try:

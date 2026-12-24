@@ -16,12 +16,12 @@ Checks in order / with a warning / that fail, always on all 160 frames and half-
 |---|---|---|---|---|---|
 | skeleton and movement | 37 / 14 / 35 | 79 / 7 / 0 | 50 / 8 / 26 | 50 / 8 / 26 | 80 / 4 / 0 |
 | muscle lines | – | 6 / 0 / 0 | – | – | 6 / 0 / 0 |
-| skin | 37 / 33 / 39 | 49 / 60 / 0 | 31 / 20 / 58 | 44 / 20 / 45 | 73 / 35 / 1 |
+| skin | 37 / 33 / 39 | 48 / 61 / 0 | 31 / 20 / 58 | 44 / 20 / 45 | 75 / 33 / 1 |
 | armpits | 24 / 12 / 6 | 28 / 12 / 2 | 21 / 3 / 18 | 29 / 3 / 12 | 39 / 3 / 2 |
 | clothes | – | – | 12 / 4 / 4 | 12 / 4 / 4 | 15 / 5 / 0 |
-| hands and dumbbells | 4 / 0 / 9 | 13 / 0 / 0 | 5 / 0 / 8 | 5 / 0 / 8 | 13 / 0 / 0 |
-| **all checks: in order / warning / fails** | **102 / 59 / 89** | **175 / 79 / 2** | **119 / 35 / 114** | **140 / 35 / 95** | **226 / 47 / 3** |
-| number of checks | 250 | 256 | 268 | 270 | 276 |
+| hands and dumbbells | 8 / 0 / 9 | 16 / 1 / 0 | 9 / 0 / 8 | 9 / 0 / 8 | 16 / 1 / 0 |
+| **all checks: in order / warning / fails** | **106 / 59 / 89** | **177 / 81 / 2** | **123 / 35 / 114** | **144 / 35 / 95** | **231 / 46 / 3** |
+| number of checks | 254 | 260 | 272 | 274 | 280 |
 | looked at | everything | everything | everything | everything | everything |
 <!-- end of table -->
 
@@ -36,7 +36,7 @@ What still fails, what became worse and what is not modelled is written down in 
 | What does not work yet? What comes next? | `docs/LIMITATIONS.md` |
 | Where are joints and landmarks, and which bone belongs to whom? | `docs/LANDMARKS_AND_ADAPTERS.md` |
 | How does the shoulder blade glide on the ribs? | `docs/SCAPULAR_CONTACT.md` |
-| Elbow, forearm, wrist and the path of the dumbbell | `docs/ELBOW_AND_PRESS.md` |
+| Elbow, forearm, wrist, hand and the path of the dumbbell | `docs/ELBOW_AND_PRESS.md` |
 | Muscles, flesh, skin and armpit | `docs/MUSCLES_AND_SKIN.md` |
 | Where does stretched skin come from, layer by layer? | `docs/LAYERS_AND_STRETCH.md` |
 | What does the smoothing in the female source do? | `docs/SMOOTHING_STUDY.md` |
@@ -79,6 +79,8 @@ python3 tools/export_inspection.py CASE.json OUT.json --reports REPORT_DIR      
 python3 tools/diagnose_layers.py CASE.json REPORT_DIR                            # which layer spoils the skin first
 python3 tools/render_review.py SHEET.png CASE.json [CASE2.json] --frames 0,20,45
 python3 tools/compare_versions.py --report "Old=DIR" --report "New=DIR" --fill docs/COMPARISON_V02_V03.md
+python3 tools/report_page.py PAGE.html REPORT_DIR/report.json                      # a report as a plain page that needs no scripts
+node viewer/movie.cjs viewer/hgpt_viewer.html PLAN.json OUT.mp4                  # film of one or two versions; needs Node, Playwright and ffmpeg
 ```
 
 Each tool explains itself at the top of its file. A *case* is a small private file that names one model, one version and one motion; `hgpt_engine/case.py` describes it.

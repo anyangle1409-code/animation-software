@@ -8,7 +8,7 @@
   const TOGGLES = { skeleton: ["Skeleton", "Collarbones, shoulder blades, arm bones"], landmarks: ["Landmarks", "Tap one to read its name"], axes: ["Joint axes", "Red forward, green up or along, blue sideways, yellow hinge"], ribs: ["Rib cage", "Calculated surface used for the shoulder blades"],
     muscles: ["Muscle paths", "Orange shorter, blue longer than standing"], contacts: ["Contact points", "Green touching, yellow pressed in, red too deep or crossing"], normals: ["Surface directions", "Fine lines standing on the skin"], rig: ["Model bones", "All bones in the file"] };
   const HEATS = { none: ["Natural colour", ""], stretch: ["Stretch", "Against the standing shape"], squeeze: ["Squeezing", "Against the standing shape"], shapes: ["Corrective shapes", "How far they move the skin now"], regions: ["Body regions", "Tap to read the name"], apart: ["Difference to the second", "Needs a second exercise of the same model"] };
-  const S = { A: null, B: null, inspA: null, inspB: null, frame: 0, playing: false, speed: 1, angle: "front34R", area: "body", cam: { yaw: -40 * D, pitch: 6 * D, dist: 4, target: [0, 0.95, 0] }, free: false, on: new Set(), heat: "none", skin: "solid", flat: false, mode: "a", wipe: 0.5, ref: "side", filter: "fail", pick: null, highlight: null, dirty: true, floor: true };
+  const S = { A: null, B: null, inspA: null, inspB: null, frame: 0, playing: false, speed: 1, angle: "front34R", area: "body", cam: { yaw: -40 * D, pitch: 6 * D, dist: 4, target: [0, 0.95, 0] }, free: false, on: new Set(), heat: "none", skin: "solid", flat: false, mode: "a", wipe: 0.5, ref: "side", filter: "fail", pick: null, highlight: null, shift: null, chosen: false, lent: [], dirty: true, floor: true };
   let R, last = 0, tasks = 0;
   try { R = new H.Renderer($("gl")); } catch (e) { $("drop").innerHTML = "<b>This browser cannot show 3D</b><p>" + e.message + "</p>"; return; }
 
@@ -16,7 +16,7 @@
   const say = t => { $("info").textContent = t; };
   async function openModel(buf, name, second) {
     const m = new H.Model(buf, name); m.points = H.outline(m); await R.add(m);
-    const k = second ? "B" : "A"; if (S[k]) R.remove(S[k]); S[k] = m; if (k === "A") { S.inspA = null; S.frame = 0; S.pick = null; S.highlight = null; }
+    const k = second ? "B" : "A"; if (S[k]) R.remove(S[k]); S[k] = m; if (k === "A") { S.inspA = null; S.frame = 0; S.pick = null; S.highlight = S.shift = null; }
     if (second && S.mode === "a") S.mode = "side";
     $("drop").style.display = "none"; describe(); refresh(true); return m;
   }
@@ -42,25 +42,34 @@
   }
 
   // ------------------------------------------------------------------ camera
-  const side = (stem, s) => { const m = S.A, c = m.nodeNames.map((n, i) => [n, i]).filter(([n]) => n === stem + "_l" || n === stem + "_r").map(([, i]) => i); return c.sort((a, b) => m.at(a, [0, 0, 0])[0] - m.at(b, [0, 0, 0])[0])[s === "R" ? 0 : 1]; };
-  const joint = (stem, s) => { const n = side(stem, s); return n === undefined ? [0, 1, 0] : S.A.at(n, [0, 0, 0]); };
+  const side = (stem, s, m = S.A) => { const c = m.nodeNames.map((n, i) => [n, i]).filter(([n]) => n === stem + "_l" || n === stem + "_r").map(([, i]) => i); return c.sort((a, b) => m.at(a, [0, 0, 0])[0] - m.at(b, [0, 0, 0])[0])[s === "R" ? 0 : 1]; };
+  const joint = (stem, s, m = S.A) => { const n = side(stem, s, m); return n === undefined ? null : m.at(n, [0, 0, 0]); };
   const mean = P => [0, 1, 2].map(k => P.reduce((s, p) => s + p[k], 0) / P.length);
-  function area(k) {
-    const m = (id, stem) => H.mark(S.A, S.inspA, id) || joint(stem, id.slice(-1)), s = k.slice(-1);
-    if (k === "shoulders") { const a = m("GH_R", "upperarm"), b = m("GH_L", "upperarm"); return { c: mean([a, b]), r: Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2 + 0.13 }; }
-    if (k.startsWith("armpit")) { const g = m("GH_" + s, "upperarm"), q = H.mark(S.A, S.inspA, "LB2_" + s) || [g[0], g[1] - 0.1, g[2]]; return { c: mean([g, g, q]), r: 0.17 }; }
-    if (k === "back") { const q = ["TS_R", "TS_L", "AI_R", "AI_L"].map(x => m(x, "scapula")); return { c: mean(q), r: 0.25 }; }
-    if (k.startsWith("elbow")) return { c: m("EJC_" + s, "forearm"), r: 0.15 };
-    if (k.startsWith("hand")) { const n = S.A.id["HGPT_Dumbbell_" + s]; return { c: n !== undefined ? S.A.at(n, [0, 0, 0]) : m("WJC_" + s, "hand"), r: 0.16 }; }
+  function area(k, M = S.A, I = S.inspA) {                          // middle and size of a region of one figure; null for the whole body, or if the figure has neither the landmarks nor the bones for it
+    const m = (id, stem) => H.mark(M, I, id) || joint(stem, id.slice(-1), M), s = k.slice(-1);
+    if (k === "shoulders") { const a = m("GH_R", "upperarm"), b = m("GH_L", "upperarm"); return a && b && { c: mean([a, b]), r: Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2 + 0.13 }; }
+    if (k.startsWith("armpit")) { const g = m("GH_" + s, "upperarm"), q = g && (H.mark(M, I, "LB2_" + s) || [g[0], g[1] - 0.1, g[2]]); return g && { c: mean([g, g, q]), r: 0.17 }; }
+    if (k === "back") { const q = ["TS_R", "TS_L", "AI_R", "AI_L"].map(x => m(x, "scapula")); return q.every(Boolean) ? { c: mean(q), r: 0.25 } : null; }
+    if (k.startsWith("elbow")) { const c = m("EJC_" + s, "forearm"); return c && { c, r: 0.15 }; }
+    if (k.startsWith("hand")) { const n = M.id["HGPT_Dumbbell_" + s], c = n !== undefined ? M.at(n, [0, 0, 0]) : m("WJC_" + s, "hand"); return c && { c, r: 0.16 }; }
     return null;
   }
   const parts = () => { const c = $("gl"), w = c.width, h = c.height, g = Math.round(w / 2); return S.B && S.mode === "side" ? [{ x: 0, y: 0, w: g, h }, { x: g, y: 0, w: w - g, h }] : [{ x: 0, y: 0, w, h }, { x: 0, y: 0, w, h }]; };
   function aim() {
-    if (!S.A || S.free) return; const p = parts()[0], asp = Math.max(p.w, 1) / Math.max(p.h, 1), [, y, t] = ANGLES[S.angle];
-    if (S.area === "body") { const pts = S.B && S.mode !== "a" ? S.A.points.concat(S.B.points) : S.A.points; S.cam = H.fit(pts, y * D, t * D, FOV, asp, 0.05); return; }
-    const a = area(S.area); S.cam = { yaw: y * D, pitch: t * D, target: a.c, dist: a.r / Math.tan(FOV / 2) / Math.min(1, asp) };
+    if (!S.A || S.free) return; const p = parts()[0], asp = Math.max(p.w, 1) / Math.max(p.h, 1), [, y, t] = ANGLES[S.angle], a = area(S.area);
+    if (!a) { const pts = S.B && S.mode !== "a" ? S.A.points.concat(S.B.points) : S.A.points; S.cam = H.fit(pts, y * D, t * D, FOV, asp, 0.05); return; }
+    S.cam = { yaw: y * D, pitch: t * D, target: middle(a), dist: a.r / Math.tan(FOV / 2) / Math.min(1, asp) };
   }
-  function follow() { if (S.A && !S.free && S.area !== "body") S.cam.target = area(S.area).c; }
+  const middle = a => S.shift ? a.c.map((x, i) => x + S.shift[i]) : a.c;
+  function shift() {                                                // a chosen finding pulls the middle of its close-up half-way towards itself, further if it would still lie near the edge
+    const a = area(S.area), h = a && S.highlight ? S.highlight() : []; if (!h.length) { S.shift = null; return; }
+    const d = mean(h).map((x, i) => x - a.c[i]), k = Math.max(0.5, 1 - 0.6 * a.r / Math.hypot(...d, 1e-9)); S.shift = d.map(x => x * k);
+  }
+  function follow() { const a = S.A && !S.free && area(S.area); if (a) S.cam.target = middle(a); }
+  function camB() {                                                 // side by side, a close-up keeps to the same region of each figure: same angle, same distance, its own middle. A figure without that region is shown whole
+    const a = S.mode === "side" && area(S.area); if (!a) return S.cam;
+    const b = area(S.area, S.B, S.inspB), q = parts()[1]; return b ? { ...S.cam, target: S.cam.target.map((x, i) => x + b.c[i] - a.c[i]) } : H.fit(S.B.points, S.cam.yaw, S.cam.pitch, FOV, q.w / q.h, 0.05);
+  }
 
   // ------------------------------------------------------------------ drawing
   const FLOOR = (() => { const L = [], c = [0.42, 0.45, 0.5]; for (let i = -5; i <= 5; i++) { const x = i * 0.2; L.push(x, 0, -1, x, 0, 1, ...c, 0.5, -1, 0, x, 1, 0, x, ...c, 0.5); } return L; })();
@@ -72,7 +81,7 @@
     const extra = { highlight: S.highlight ? S.highlight() : [] }, ovA = H.overlays(A, S.inspA, S.on, extra), o = (ov) => ({ overlay: ov, flat: S.flat, floor: S.floor ? FLOOR : null });
     const only = S.on.has("rig") || S.on.size === 0 ? S.on : S.on, ovB = two ? H.overlays(B, S.inspB, only, {}) : null;
     if (S.mode === "b" && B) R.draw(p, null, S.cam, FOV, [{ model: B, alpha }], o(ovB));
-    else if (S.mode === "side" && B) { R.draw(p, null, S.cam, FOV, [{ model: A, alpha, heat: heatA }], o(ovA)); R.draw(q, null, S.cam, FOV, [{ model: B, alpha, heat: S.nowB && S.nowB.mesh }], o(ovB)); }
+    else if (S.mode === "side" && B) { R.draw(p, null, S.cam, FOV, [{ model: A, alpha, heat: heatA }], o(ovA)); R.draw(q, null, camB(), FOV, [{ model: B, alpha, heat: S.nowB && S.nowB.mesh }], o(ovB)); }
     else if (S.mode === "wipe" && B) { const x = Math.round(w * S.wipe); R.draw(p, { x: 0, y: 0, w: x, h }, S.cam, FOV, [{ model: A, alpha, heat: heatA }], o(ovA)); R.draw(p, { x, y: 0, w: w - x, h }, S.cam, FOV, [{ model: B, alpha, heat: S.nowB && S.nowB.mesh }], o(ovB)); }
     else if (S.mode === "ghost" && B) R.draw(p, null, S.cam, FOV, [{ model: A, alpha, heat: heatA }, { model: B, alpha: 0.4, tint: [0.15, 0.45, 1] }], o(ovA));
     else R.draw(p, null, S.cam, FOV, [{ model: A, alpha, heat: heatA }], o(ovA));
@@ -80,7 +89,7 @@
   function refresh(reaim) {                                         // everything that depends on the moment shown
     S.dirty = true; if (!S.A) return;
     const A = S.A, B = S.B; A.evaluate(S.frame); R.update(A); if (B) { B.evaluate(Math.min(S.frame * B.fps / A.fps, B.last)); R.update(B); }
-    if (reaim) aim(); else follow();
+    if (S.chosen) { shift(); S.chosen = false; } if (reaim) aim(); else follow();
     S.now = S.nowB = null;
     if (S.heat !== "none") { S.now = H.heat(S.heat, A, S.inspA, B); if (S.now) R.colours(A.gpu.find(b => b.d === S.now.mesh), S.now.rgba); if (B && S.mode !== "a" && S.heat !== "apart" && S.heat !== "regions") { S.nowB = H.heat(S.heat, B, S.inspB, A); if (S.nowB) R.colours(B.gpu.find(b => b.d === S.nowB.mesh), S.nowB.rgba); } }
     texts();
@@ -91,8 +100,9 @@
     const ph = i && i.phase(S.frame); $("when").textContent = `${Math.round(S.frame)} / ${A.last}`; $("when").title = ph ? ph.plain : "";
     const L = $("legend"), h = S.now; L.style.display = h || ph ? "block" : "none"; let t = ph ? `<div>${ph.plain}</div>` : "";
     if (h && h.scale) t += `<div><b>${h.title}</b></div><div class="bar" style="background:linear-gradient(90deg,${h.scale.stops.map(([, c], k, a) => c + " " + Math.round(100 * k / (a.length - 1)) + "%").join(",")})"></div><div class="ends"><span>${h.scale.ends[0]}</span><span>${h.scale.ends[1]}</span></div><div>Largest now: ${h.worst.toFixed(h.worst < 10 ? 2 : 0)} ${h.scale.unit}</div>`;
-    else if (h) t += `<div><b>${h.title}</b></div><div>${S.note || h.text}</div>`; if (S.note && !(h && !h.scale)) t += `<div>${S.note}</div>`; if (L.innerHTML !== t) L.innerHTML = t;
-    if (S.note) L.style.display = "block";
+    else if (h) t += `<div><b>${h.title}</b></div><div>${S.note || h.text}</div>`; if (S.note && !(h && !h.scale)) t += `<div>${S.note}</div>`;
+    if ((S.highlight || S.on.has("contacts")) && S.skin === "solid") t += "<div>Dot: on the surface you see. Ring: behind it.</div>"; if (L.innerHTML !== t) L.innerHTML = t;
+    if (S.note || S.highlight) L.style.display = "block";
     const two = S.B && S.mode !== "a"; $("split").style.display = two && (S.mode === "side" || S.mode === "wipe") ? "block" : "none"; $("split").style.left = (S.mode === "side" ? 50 : S.wipe * 100) + "%";
     const na = version(A, i, "first"), nb = S.B ? version(S.B, S.inspB, "second") : ""; $("tagA").style.display = two && S.mode !== "b" ? "block" : "none"; $("tagB").style.display = two ? "block" : "none"; $("tagA").textContent = na; $("tagB").textContent = nb; $("tagA").style.left = "10px"; $("tagB").style.right = "10px";
     if ($("panel").querySelector('[data-page="compare"].on')) { const q = H.source(A, i); $("sourceInfo").textContent = !q ? "Open the inspection file to compare the shown surface with the source." : !q.whole ? "Stop on a whole frame to compare." : `${q.points} of ${q.of} source points compared at this frame. Largest difference to the exported source: ${q.exported.toFixed(4)} mm.` + (q.solved === null ? "" : ` To the solved surface before it was simplified for playing: ${q.solved.toFixed(2)} mm.`); }
@@ -111,12 +121,13 @@
   const num = r => r.value === null || r.value === undefined ? "" : (Math.abs(r.value) >= 100 || Number.isInteger(r.value) ? r.value.toFixed(0) : r.value.toFixed(2)) + (r.unit === "x" ? "\u00d7" : /^[a-z%]{1,4}$/i.test(r.unit) ? " " + r.unit : "");
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
   function showRow(r) {
-    S.pick = r; S.playing = false; S.free = false; S.angle = r.view.angle; S.area = r.view.area; S.highlight = null; S.note = "";
+    S.pick = r; S.playing = false; S.free = false; S.angle = r.view.angle; S.area = r.view.area; S.highlight = null; S.note = ""; S.chosen = true;
     if (/stretch/.test(r.id)) S.heat = "stretch"; else if (/squeeze/.test(r.id)) S.heat = "squeeze"; else if (S.heat !== "none") S.heat = "none";
-    if (r.points || /equipment|grip/.test(r.id)) S.on.add("contacts"); if (r.landmark || /scapula|girdle|joint|elbow\.|reference/.test(r.id)) S.on.add("skeleton");
+    for (const k of S.lent) S.on.delete(k); S.lent = [/equipment|grip/.test(r.id) && "contacts", (r.landmark || /scapula|girdle|joint|elbow\.|reference/.test(r.id)) && "skeleton"].filter(k => k && !S.on.has(k)); for (const k of S.lent) S.on.add(k);     // layers a finding needs are switched on for it alone
     const d = S.A && S.A.meshes.find(q => S.inspA.source && q.name === S.inspA.source.mesh);
     if (r.vertices && d) { const rep = H.links(d).rep; S.highlight = () => r.vertices.map(v => rep[v]).filter(i => i >= 0).map(i => [d.P[i * 3], d.P[i * 3 + 1], d.P[i * 3 + 2]]); }
     if (r.landmark) S.highlight = () => [H.mark(S.A, S.inspA, r.landmark)].filter(Boolean);
+    else if (r.points && !S.highlight) S.highlight = () => Math.abs(S.frame - r.frame) < 0.51 ? r.points : [];      // places in the room are true at their own frame only
     if (r.frame !== null && S.A) S.frame = Math.min(r.frame, S.A.last);
     checks(); buttons(); refresh(true); syncVideo(); $("panel").querySelector('[data-page="checks"]').scrollTop = 0;
   }
@@ -147,7 +158,7 @@
     $("play").textContent = S.playing ? "Pause" : "Play"; $("speed").textContent = { 1: "1\u00d7", 0.5: "\u00bd\u00d7", 0.25: "\u00bc\u00d7" }[S.speed]; placeRef();
   }
   function tab(k) { document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === k)); document.querySelectorAll("[data-page]").forEach(p => p.classList.toggle("on", p.dataset.page === k)); if (k === "checks") checks(); if (S.A) texts(); }
-  group("angles", ANGLES, "angle", 0, k => { S.angle = k; S.free = false; }); group("areas", AREAS, "area", 0, k => { S.area = k; S.free = false; S.highlight = null; if (BEST[k]) S.angle = BEST[k]; });
+  group("angles", ANGLES, "angle", 0, k => { S.angle = k; S.free = false; }); group("areas", AREAS, "area", 0, k => { S.area = k; S.free = false; S.highlight = S.shift = null; const has = !S.A || k === "body" || area(k); S.note = has ? "" : "This figure has no joints or landmarks for that region, so all of it is shown."; if (has && BEST[k]) S.angle = BEST[k]; });
   options("toggles", TOGGLES, true); options("heats", HEATS, false);
   document.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => tab(b.dataset.tab); });
   document.querySelectorAll("[data-skin]").forEach(b => { b.onclick = () => { S.skin = b.dataset.skin; buttons(); S.dirty = true; }; });
@@ -196,7 +207,7 @@
   buttons(); requestAnimationFrame(tick);
 
   // ------------------------------------------------------------------ files packed into this page, and a handle for the tests
-  window.__hgpt = { state: S, H, ready: false, renderer: R, openModel, openInspection, openReference, setFrame, refresh: r => refresh(r), draw: k => { aim(); if (k && k !== 1) S.cam = { ...S.cam, dist: S.cam.dist * k }; draw(); }, buttons, tab, showRow, busy: () => tasks > 0, ANGLES, AREAS, parts, FOV,
+  window.__hgpt = { state: S, H, ready: false, renderer: R, openModel, openInspection, openReference, setFrame, refresh: r => refresh(r), draw: k => { aim(); if (k && k !== 1) S.cam = { ...S.cam, dist: S.cam.dist * k }; draw(); }, buttons, tab, showRow, busy: () => tasks > 0, ANGLES, AREAS, area, parts, FOV,
     // Everything the viewer draws at a moment, read back from the graphics memory.
     shown(f) { S.frame = f; S.A.evaluate(f); R.update(S.A); return S.A.gpu.map(b => ({ name: b.d.name, vid: b.d.vid, idx: b.d.idx, numbered: b.d.numbered, ...R.shown(b) })); } };
   (async () => {

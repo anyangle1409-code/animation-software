@@ -40,7 +40,7 @@ TABLES = {
     "armpit": ["armpit.hollow", "armpit.web", "armpit.pinch", "armpit.hook", "armpit.gap", "armpit.ridge", "armpit.crease", "armpit.fold_front", "armpit.fold_back", "armpit.break_front", "armpit.break_back",
                "armpit.cover", "armpit.jump"],
     "clothes": ["clothes.skin_through", "clothes.cuts_through_itself", "clothes.stretch", "clothes.squeeze"],
-    "equipment": ["grip.contact", "grip.too_deep", "grip.heads", "equipment.level", "equipment.slip", "equipment.body", "equipment.pair"],
+    "equipment": ["grip.contact", "grip.closed", "grip.thumb", "grip.too_deep", "grip.heads", "equipment.level", "equipment.slip", "equipment.body", "equipment.pair"],
     "muscles": ["muscle.bone", "muscle.jump", "muscle.pull"],
 }
 

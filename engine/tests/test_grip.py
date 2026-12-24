@@ -152,7 +152,7 @@ def skins(grips):
 def test_skin_of_the_closed_hand_lies_on_the_handle_and_not_in_itself(skins):
     h, K = skins
     y, w, rec = K.solve(h.rep, how="weights")
-    assert rec["too_deep"] == 0 and rec["crossings"] == 0 and rec["touching"] > 40, rec
+    assert rec["too_deep"] == 0 and rec["crossings"] == 0 and rec["touching"] > 40 and rec["deepest_between_points_mm"] <= 2.0, rec
     x = h.hand.to_hand(h.V[K.idx])[:, 0]
     assert w[x < 0].max(initial=0) == 0 and w[x > 0.4 * h.hand.head["middle_1"][0]].min() == 1                    # the arm keeps its own skin
     assert np.abs(y - h.V[K.idx])[x < -0.005].max(initial=0) < 1e-4
@@ -172,3 +172,19 @@ def test_elastic_hand_flesh_rests_exactly_and_follows_one_finger(skins):
     tip, others = dom == m.names.index("index_3") + 1, np.isin(dom, [m.names.index(f"{d}_3") + 1 for d in ("middle", "ring", "pinky")])
     L = sum(m.length[f"index_{j}"] for j in (1, 2, 3))
     assert move[tip].max() > 0.45 * L and move[others].max() < 0.1 * move[tip].max()
+
+
+def test_a_thumb_that_stops_short_is_closed_by_what_the_skins_leave_open(skins):
+    h, K = skins
+    m, G = h.hand, GripSolver(h.hand, h.solid)
+    assert K.thumb_gap(K._carried(h.rep, "weights")[0], h.rep) < 0.001
+    q = {**h.rep["joint_angles"], "thumb_out": h.rep["joint_angles"]["thumb_out"] - 12}                                     # turned away from the fingers by hand
+    basis = {n: B.tolist() for n, B in m.basis(GripSolver.angles(m, q)).items()}
+    loose = {**h.rep, "joint_angles": q, "finger_basis": basis}
+    g = K.thumb_gap(K._carried(loose, "weights")[0], loose)
+    assert 0.004 < g < 0.010
+    new = G.close_thumb(loose, g)
+    after = K.thumb_gap(K._carried(new, "weights")[0], new)
+    assert after < 0.001 and new["thumb_closed_by_mm"] == pytest.approx(1000 * g, abs=0.01)
+    assert new["handle_centre_hand"] == loose["handle_centre_hand"] and all(new["finger_basis"][n] == B for n, B in basis.items() if "thumb" not in n)
+    assert any(new["finger_basis"][n] != B for n, B in basis.items() if "thumb" in n)

@@ -4,7 +4,7 @@
 const { chromium } = require("playwright"), path = require("path");
 const SIZES = { phone: [390, 844], "phone on its side": [844, 390], computer: [1280, 800] };
 (async () => {
-  const [page, glb, insp, factor] = process.argv.slice(2), out = { requests: [], errors: [], cropped: [], drawn: 0, seen: [], layers: {} };
+  const [page, glb, insp, factor] = process.argv.slice(2), out = { requests: [], errors: [], cropped: [], drawn: 0, seen: [], layers: {}, findings: null };
   const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
   const p = await (await b.newContext({ deviceScaleFactor: 1 })).newPage(); p.on("pageerror", e => out.errors.push(e.message)); p.on("request", r => { if (!/^(file|data|blob):/.test(r.url())) out.requests.push(r.url()); });
   await p.goto("file://" + path.resolve(page)); await p.waitForFunction("window.__hgpt && __hgpt.ready", null, { timeout: 15000 });
@@ -26,5 +26,15 @@ const SIZES = { phone: [390, 844], "phone on its side": [844, 390], computer: [1
     for (const k of ["stretch", "squeeze", "shapes", "regions"]) { s.heat = k; h.refresh(); h.draw(); r["colour " + k] = !!s.now; } s.heat = "none";
     for (const a of Object.keys(h.AREAS)) { s.area = a; s.free = false; h.refresh(true); h.draw(); } s.area = "body"; for (const t of ["look", "layers", "compare", "checks", "files"]) h.tab(t); return r;
   });
+  if (insp && insp !== "-") {                                                  // does every finding open with its place inside the picture?
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(60);
+    out.findings = await p.evaluate(() => {
+      const h = __hgpt, s = h.state, bad = []; let n = 0; s.on.clear(); s.mode = "a";
+      for (const r of s.inspA.checks) { h.showRow(r); const m = s.highlight ? s.highlight() : []; if (!m.length) continue; n++;
+        const q = h.parts()[0], V = h.H.viewProjection(s.cam, h.FOV, q.w / q.h), at = (p, k) => V[k] * p[0] + V[4 + k] * p[1] + V[8 + k] * p[2] + V[12 + k];
+        const c = [0, 1, 2].map(k => m.reduce((t, p) => t + p[k], 0) / m.length), w = at(c, 3), x = at(c, 0) / w, y = at(c, 1) / w, e = s.area === "body" ? 0.97 : 0.9; if (!(w > 0 && Math.abs(x) < e && Math.abs(y) < e)) bad.push({ id: r.id, side: r.side, frame: r.frame, x: +x.toFixed(2), y: +y.toFixed(2) }); }
+      return { tried: n, outside: bad, layers_left_on: [...s.on].filter(k => !s.lent.includes(k)) };
+    });
+  }
   console.log(JSON.stringify(out)); await b.close();
 })().catch(e => { console.error("failed:", e.message); process.exit(1); });

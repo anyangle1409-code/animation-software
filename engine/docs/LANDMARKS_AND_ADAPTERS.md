@@ -36,10 +36,12 @@ They are found from the standing surface: heights as shares of the body height, 
 | Check | Male 07c | Female r78 |
 |---|---|---|
 | Length of the shoulder-blade spine against the published average | +1.0 standard deviations | −0.6 |
-| Joint centres inside the body at a believable depth | yes, all | **no:** the shoulder joint is about 26 mm under the skin, at least 28 expected |
+| Joint centres of trunk and arm inside the body at a believable depth | yes, all | **no:** the shoulder joint is about 26 mm under the skin, at least 28 expected |
+| Finger joints of the rig inside the skin | **no:** the knuckle and the middle joint of both little fingers and the right ring finger's knuckle lie outside | yes, all |
 | Carrying angle of the elbow when standing (right / left) | 16.4° / 19.6° | 10.4° / 10.7° |
 
 Distances between the rig's bone and the joint it stands for, on the male: collarbone's inner end 39 mm, elbow 21 / 27 mm, wrist 24 / 22 mm. Moving the bone instead of the joint was the reason why joints came apart in v0.2.
+The finger joints are still taken from the rig as they are. For the man's little finger that is wrong by 12 to 17 mm at the knuckle (`ELBOW_AND_PRESS.md`, section 5); corrected turning points in his adapter are a next step.
 The offset of the shoulder-blade bone is discussed in `SCAPULAR_CONTACT.md`, section 6.
 
 **To look at them:** open an exercise with its inspection file in the viewer and switch on "Landmarks", "Joint axes", "Skeleton" and "Shoulder blade and ribs".

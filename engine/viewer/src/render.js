@@ -33,6 +33,7 @@ void main(){ vCol = aCol; gl_Position = uVP * vec4(aA, 1.0); gl_PointSize = aSiz
 precision highp float; in vec4 vCol; uniform float uFade; out vec4 o; void main(){ o = vec4(vCol.rgb, vCol.a * uFade); }`;
   const POINT_FS = `#version 300 es
 precision highp float; in vec4 vCol; uniform float uFade; out vec4 o; void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard;
+  if (uFade < 1.0) { if (r < 0.4) discard; o = vec4(vCol.rgb, vCol.a * 0.9); return; }                                                      // a ring: the place lies behind the surface
   o = vec4(r > 0.62 ? vec3(0.05) : vCol.rgb, vCol.a * uFade); }`;
   const NAMES = ["uVP", "uCol", "uEye", "uKey", "uTint", "uRough", "uAlpha", "uHeat", "uTintMix", "uPic", "uFlat", "uTex", "uHalf", "uWide", "uDpr", "uFade"];
 

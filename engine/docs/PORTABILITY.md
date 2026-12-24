@@ -14,7 +14,7 @@ The table is written by `tools/dependency_map.py` from the source code itself an
 | Anatomical solving | skeleton, landmarks, rib cage, shoulder girdle, arm | numpy | – | skeleton, rotations, isb, adapt, adapter, thorax, girdle, arm, biomech, contact, ik, muscle_layer, ownership | build_adapter |
 | Deformation solving | flesh, skin, fabric, hand flesh; authoring only | numpy | scipy | lattice, tissue, skin_layer, hand_tissue, grip, garment, repair, layers, runtime | solve_tissue, fit_garments, build_runtime, repair_model |
 | Deformation evaluation | posing the model's own rig, measuring surfaces, finding causes | numpy | scipy | deform, stage, case, meshops, regions, diagnosis, axilla, correctives, smoothing, solids | diagnose_layers, audit_correctives, attribute_girdle |
-| Verification | checks, coverage, independent references | numpy | scipy | coverage, checks, parallel, skeleton_checks, reference, mesh_checks, cloth_checks, equipment_checks, export_checks, muscle_checks | verify, check_export, run_tests, compare_versions, evidence_table |
+| Verification | checks, coverage, independent references | numpy | scipy | coverage, checks, parallel, skeleton_checks, reference, mesh_checks, cloth_checks, equipment_checks, export_checks, muscle_checks | verify, check_export, run_tests, compare_versions, report_page, evidence_table |
 | Export | glTF file, inspection file, viewer page | numpy | scipy | gltf, export, inspection | export_glb, export_inspection, build_viewer |
 | Runtime playback | what a phone or the app has to do | numpy | – | player | – |
 | Pictures for reviews | software renderer and sheets | PIL, numpy | bpy, scipy | raster | render_review, heat_sheet, compare_shading |
@@ -89,6 +89,25 @@ It was developed and run on Linux. **It has not been run on Windows yet.** What 
    The flesh, skin and fabric solvers take minutes on a desktop processor and should stay there.
 
 <!-- load: viewer/measure_load.cjs -->
+
+### How heavy the final files are
+
+Measured with `node viewer/measure_load.cjs`, four runs each on an otherwise idle computer (4 cores, 2.1 GHz, no graphics card, phone-sized window). A range is the lowest and highest of the four runs.
+
+| File | Processor | Opening | One pose, typical | One pose, slowest | Memory of the page |
+|---|---|---|---|---|---|
+| Man v0.3: 9.5 MB, 91,367 points, 181,902 triangles | full speed | 0.8–1.1 s | 7–10 ms | 13 ms | 31 MB |
+| | slowed 4 times | 4.0–6.5 s | 38–62 ms | 70 ms | 31 MB |
+| | slowed 6 times | 6.4–7.2 s | 55–65 ms | 84 ms | 31 MB |
+| Woman v0.3: 19.5 MB, 139,321 points, 221,587 triangles | full speed | 1.3–2.0 s | 11–15 ms | 37 ms | 52 MB |
+| | slowed 4 times | 7.2–7.8 s | 68–73 ms | 126 ms | 52 MB |
+| | slowed 6 times | 8.4–12.1 s | 91–139 ms | 206 ms | 52 MB |
+
+- "One pose" is the work for one moment of the movement: bones, shapes and skin directions of every point. Drawing it comes on top and was not timed, because this computer has no graphics card.
+- The movement has 20 frames a second, so a pose should take less than 50 ms. With the processor slowed 4 times the man's file is right at that limit. **The woman's is beyond it**: about 14 poses a second, which would look jerky.
+- Her body is the largest part (50,513 points with 14 shapes); the two dumbbells add 34,690 points and the shoes 28,290. If a real phone turns out to be that slow, the file needs fewer points or the posing has to move to the graphics chip. Neither has been done.
+- None of this is a test on an iPhone. That still has to be made on a real one.
+
 <!-- end of load -->
 
 ## 5. Next steps, in order

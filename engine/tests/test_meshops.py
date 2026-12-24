@@ -5,6 +5,7 @@ import sys
 import unittest
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from hgpt_engine import meshops as mo  # noqa: E402
@@ -244,3 +245,23 @@ def test_marked_patches_are_told_apart():
     lab = mo.pieces(m, E)
     assert (lab[:30] == 0).all() and (lab[32:70] == 32).all() and (lab[71:] == 71).all() and (lab[[30, 31, 70]] == -1).all()
     assert (mo.pieces(np.zeros(100, bool), E) == -1).all()
+
+
+def test_gap_between_two_pieces_of_surface():
+    # two flat patches 7 mm apart whose corners never face each other: only the inside of the triangles is that near
+    a = np.array([[-0.05, -0.03, 0], [0.05, -0.03, 0], [0, 0.06, 0]])
+    b = np.array([[0, -0.004, 0.007], [0.002, 0.004, 0.02], [-0.002, 0.004, 0.02]])
+    X, ta, tb = np.vstack([a, b]), np.array([[0, 1, 2]]), np.array([[3, 4, 5]])
+    ia, ib = np.arange(3), np.arange(3, 6)
+    corners = np.linalg.norm(a[:, None] - b[None], axis=2).min()
+    assert corners > 0.03 and mo.gap(X, ia, ta, ib, tb) == pytest.approx(0.007) == mo.gap(X, ib, tb, ia, ta)
+    # against brute force on two random bodies
+    rng = np.random.default_rng(3)
+    P, T = rng.normal(size=(60, 3)) * 0.02, rng.integers(0, 60, (90, 3))
+    T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]
+    Q = P + [0.11, 0.01, 0]
+    Y, i, j = np.vstack([P, Q]), np.arange(60), np.arange(60, 120)
+    slow = min(np.linalg.norm(mo.closest_on_triangles(np.repeat(p[None], len(t), 0), *(Y[t[:, k]] for k in range(3))) - p, axis=1).min()
+               for pts, t in ((P, T + 60), (Q, T)) for p in pts)
+    assert mo.gap(Y, i, T, j, T + 60) == pytest.approx(slow, rel=1e-9)
+    assert mo.gap(X, ia, ta, ib[:0], tb[:0]) == float("inf")

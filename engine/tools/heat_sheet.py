@@ -51,12 +51,16 @@ def font(size):
         return ImageFont.load_default()
 
 
-def text(img, lines, xy, size=17, colour=(25, 25, 25)):
+def text(img, lines, xy, size=17, colour=(25, 25, 25), backing=None):
     from PIL import Image, ImageDraw
     im = Image.fromarray(img)
     d = ImageDraw.Draw(im)
     for k, q in enumerate(lines):
-        d.text((xy[0], xy[1] + k * (size + 6)), q, fill=colour, font=font(size))
+        at = (xy[0], xy[1] + k * (size + 6))
+        if backing is not None:                                   # so that words stay readable on dark hair and clothes
+            a, b, c, e = d.textbbox(at, q, font=font(size))
+            d.rectangle((a - 4, b - 3, c + 4, e + 3), fill=backing)
+        d.text(at, q, fill=colour, font=font(size))
     return np.array(im)
 
 
@@ -129,7 +133,7 @@ def shapes(case, out, opt):
     sheet.append(text(np.full((10 + 21 * len(note), W, 3), 255, np.uint8), note, (18, 4), 15))
     for i, (k, f, v, d) in enumerate(rows):
         sheet.append(text(np.full((36, W, 3), 245, np.uint8), [f"{k}   strongest in frame {f} (strength {v:.2f}), moves the skin up to {d:.1f} mm"], (18, 8), 18))
-        sheet.append(np.hstack([text(q, [NAMES[w]], (9, 7), 14, (90, 90, 90)) for q, w in zip(im[i * n:i * n + n], views)]))
+        sheet.append(np.hstack([text(q, [NAMES[w]], (9, 7), 14, (70, 70, 70), (245, 245, 243)) for q, w in zip(im[i * n:i * n + n], views)]))
     ra.write_png(out, np.vstack(sheet))
     print("saved", out, *(f"{k} f{f} {v:.2f} {d:.1f}mm" for k, f, v, d in rows + left), sep="\n  ")
 
@@ -155,7 +159,7 @@ def main(a):
         rows.append(text(np.full((30, W, 3), 255, np.uint8), ["Clothes as in the finished animation: fitted to the finished skin, so they do not fit the skin of the layers before 8."], (18, 4), 15))
     for i, k in enumerate(ks):
         rows.append(text(np.full((36, W, 3), 245, np.uint8), [f"{L[k]['number']}  {L[k]['title']}"], (18, 8), 18))
-        rows.append(np.hstack([text(q, [NAMES[v]], (9, 7), 14, (90, 90, 90)) for q, v in zip(im[i * n:i * n + n], views)]))
+        rows.append(np.hstack([text(q, [NAMES[v]], (9, 7), 14, (70, 70, 70), (245, 245, 243)) for q, v in zip(im[i * n:i * n + n], views)]))
     ra.write_png(out, np.vstack(rows))
     print("saved", out)
 

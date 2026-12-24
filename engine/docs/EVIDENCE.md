@@ -376,4 +376,25 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 | What it says about a standing dumbbell press | upper bound for the top position |
 | Confidence | low |
 
+### Normal active range of forearm rotation and of the wrist
+
+`forearm_wrist_range` · **LIMIT: normal range of a joint, a movement beyond it is reported**
+
+| | |
+|---|---|
+| Authors | American Academy of Orthopaedic Surgeons, as reproduced in secondary tables; abstract PubMed 7184689 (authors not shown); Ryu et al. (functional range), as quoted in a literature table |
+| Year | 1965 (AAOS); others not recorded in the excerpts |
+| Where | pubmed.ncbi.nlm.nih.gov/7184689; cdn-links.lww.com (Hendriks 2020, supplement 1); physio-pedia.com Range of Motion Normative Values; mayoclinic.elsevierpure.com functional ranges of motion of the wrist joint |
+| How it was measured | goniometry |
+| Who | healthy adults |
+| Movement | active range, no load |
+| Load | none |
+| Zero position | forearm: thumb towards the shoulder at a right-angled elbow; wrist: hand in line with the forearm |
+| Angle convention | clinical neutral-zero method |
+| Kind of number | absolute |
+| Values | `pronation` `at_the_wrist` 75; `other_tables` 80; `with_a_hand_grip` 65; `supination` `at_the_wrist` 80; `other_tables` 80; `with_a_hand_grip` 95; `wrist_extension` `tables` 60 / 70; `needed_in_daily_life` 60; `wrist_flexion` `tables` 60 / 80; `needed_in_daily_life` 54; `towards_the_thumb` `tables` 20; `needed_in_daily_life` 17; `towards_the_little_finger` `tables` 20 / 30; `needed_in_daily_life` 40 |
+| Spread | not given in the excerpts |
+| What it says about a standing dumbbell press | outer range only; says nothing about the best grip in a press |
+| Confidence | medium |
+
 <!-- end of sources -->

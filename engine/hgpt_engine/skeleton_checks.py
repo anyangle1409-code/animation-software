@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from .biomech import JointLimits
+from .biomech import DATA, JointLimits
 from .checks import CheckList
 from .coverage import FULL, Coverage, frame_list
 from .exercise import poses_from_motion
@@ -23,6 +23,11 @@ CONTACT_NAME = {"TS": "inner end of the spine of the shoulder blade", "MB1": "in
 JOINTS = {"SC": ("SC", "SCT", "collarbone and breastbone"), "AC": ("AC", "ACC", "collarbone and shoulder blade"),
           "GH": ("GH", "GHS", "upper arm and shoulder blade"), "EJ": ("EJC", "EJCF", "upper arm and forearm"),
           "WJ": ("WJC", "WJCF", "forearm and hand")}
+LIMITS = {"HT.elevation": ("HT_elevation", "Arm is raised within the normal range", "shoulders"), "EL.flexion": ("flexion", "Elbow bends within the normal range", "elbows"),
+          "ST.upward_rotation": ("ST_upward_rotation", "Shoulder blade turns up within the normal range", "shoulders"),
+          "SC.retraction": ("SC_retraction", "Collarbone moves back within the normal range", "shoulders"), "SC.elevation": ("SC_elevation", "Collarbone rises within the normal range", "shoulders"),
+          "FA.rotation": ("rotation", "Forearm turns within the normal range", "elbows"), "WR.back": ("wrist_back", "Wrist bends back and forward within the normal range", "hands"),
+          "WR.side": ("wrist_side", "Wrist bends sideways within the normal range", "hands")}
 REGION = {"SC": "chest", "AC": "shoulders", "GH": "shoulders", "EJ": "elbows", "WJ": "hands"}
 
 
@@ -44,9 +49,24 @@ def motion_bases(motion):
 
 
 def elbow_series(sk, poses, s):
-    """Landmark-based elbow angles (no arm solver involved), one dict per frame."""
+    """Landmark-based elbow, forearm and wrist angles (no arm solver involved), one dict per frame.
+
+    ``rotation``: forearm from neutral, + palm inwards; ``wrist_back``: + back of the hand towards the forearm; ``wrist_side``: + towards the thumb.
+    """
     rest = sk.fk({})
     out = []
+    knuckles = [sk.side_bone(f"{f}_01", s) for f in ("middle", "index", "pinky")]
+    hand = sk.side_bone("hand", s)
+    if hand in rest and all(k in rest for k in knuckles):
+        M0 = Frames(sk, rest, s).M
+        a, b, c = (M0 @ rest[k][:3, 3] for k in knuckles)
+        long = unit(a - M0 @ sk.landmark_world(rest, f"WJC_{s}"))
+        thumb = unit((b - c) - ((b - c) @ long) * long)
+        back = np.cross(long, thumb)
+        B0 = M0 @ rest[hand][:3, :3]
+        own = [B0.T @ v for v in (long, back)]                   # directions of the hand, carried by the hand bone
+    else:
+        own = None
 
     def measure(P):
         F = Frames(sk, P, s)
@@ -55,7 +75,13 @@ def elbow_series(sk, poses, s):
         H = F.humerus
         f = unit(W("WJCF") - W("EJCF"))
         h = unit(W("EL") - W("EM"))
-        return {"flexion": math.degrees(math.atan2(f @ H[:, 0], -(f @ H[:, 1]))),
+        hp, r = unit(h - (h @ f) * f), W("RS") - W("US")
+        r = unit(r - (r @ f) * f)                                # thumb side of the forearm
+        more = {"rotation": math.degrees(math.atan2(-(r @ hp), r @ unit(np.cross(h, f))))}
+        if own is not None:
+            long, back = (M @ P[hand][:3, :3] @ v for v in own)
+            more.update(wrist_back=math.degrees(math.atan2(-(f @ back), f @ long)), wrist_side=math.degrees(math.asin(float(np.clip(long @ r, -1, 1)))))
+        return {**more, "flexion": math.degrees(math.atan2(f @ H[:, 0], -(f @ H[:, 1]))),
                 "carrying": math.degrees(math.asin(float(np.clip(f @ H[:, 2], -1, 1)))),
                 "to_hinge": math.degrees(math.asin(float(np.clip(f @ h, -1, 1)))),
                 "forearm_vertical": math.degrees(math.acos(float(np.clip(f[1], -1, 1)))),
@@ -144,6 +170,23 @@ def check_skeleton(sk, motion, definition, thorax, mode=FULL, step=4, subframes=
             out.series("elbow.sideways_between_frames", "Elbow stays a hinge between frames", [abs(q["sideways"]) for q in h], 2.0, 5.0,
                        cov(subframes=len(half)), frames=[f + 0.5 for f in fr if f + 1 < n], side=s, region="elbows", unit="deg",
                        problem="the elbow bends sideways while the player blends two frames", layer="runtime interpolation")
+        if mode == FULL:
+            reps = {}
+            for p in definition["timeline"]:
+                if p["name"].rsplit("_", 1)[-1].isdigit():
+                    reps.setdefault(p["name"].rsplit("_", 1)[-1], []).extend(range(p["from"], p["to"] + 1))
+            if len(reps) > 1:
+                w = {k: max(v, key=lambda f: abs(E[s][f]["sideways"])) for k, v in reps.items()}
+                b = max(w.values(), key=lambda f: abs(E[s][f]["sideways"]))
+                x = abs(E[s][b]["sideways"])
+                out.add("elbow.each_repetition", "Elbow stays a hinge in each repetition on its own", "ok" if x <= 2 else ("warn" if x <= 5 else "fail"),
+                        cov(dims={"repetitions": (len(reps), len(reps))}), side=s, region="elbows", frame=b, value=x, unit="deg", expected="up to 2 in every repetition",
+                        problem="the forearm leaves the plane of the elbow hinge", layer="bone transforms (elbow)",
+                        note="; ".join(f"repetition {k}: {abs(E[s][f]['sideways']):.2f} deg at frame {f}" for k, f in sorted(w.items())))
+            hinge = np.array([unit(sk.landmark_world(P, f"EL_{s}") - sk.landmark_world(P, f"EM_{s}")) for P in allp])
+            out.series("elbow.plane_smooth", "The plane of the elbow turns smoothly", np.degrees(np.linalg.norm(np.diff(hinge, 2, axis=0), axis=1)), 2.0, 5.0, cov(),
+                       frames=list(range(1, n - 1)), side=s, region="elbows", unit="deg from frame to frame", problem="the upper arm twists with a jerk", layer="timing / bone transforms (upper arm)",
+                       provisional=True, note="change of the turning of the elbow's hinge axis from one frame to the next")
 
     # ---- published measurements, independent of the generator
     for r in validate_girdle(sk, poses, evidence) + validate_carrying(sk, E, evidence):
@@ -157,20 +200,21 @@ def check_skeleton(sk, motion, definition, thorax, mode=FULL, step=4, subframes=
         series[f"girdle.{s}"] = [{k: round(v, 2) for k, v in q.items()} for q in G[s]["frames"]]
 
     # ---- limits
-    lim, over = JointLimits(), definition.get("limits_override", {})
+    lim, over = JointLimits(DATA / "joint_limits_v2.json"), definition.get("limits_override", {})
+    rank = {"ok": 0, "warn": 1, "fail": 2}
     for s in ("R", "L"):
-        rows = {"HT.elevation": [q["HT_elevation"] for q in G[s]["frames"]], "EL.flexion": [q["flexion"] for q in E[s]],
-                "ST.upward_rotation": [q["ST_upward_rotation"] for q in G[s]["frames"]],
-                "SC.retraction": [q["SC_retraction"] for q in G[s]["frames"]], "SC.elevation": [q["SC_elevation"] for q in G[s]["frames"]]}
-        for key, vals in rows.items():
-            rank = {"ok": 0, "warn": 1, "fail": 2}
-            lv = [lim.check(key, v, over) for v in vals]
-            i = int(np.argmax([rank[a[0]] for a in lv]))
-            i = i if lv[i][0] != "ok" else int(np.argmax(np.abs(vals)))
-            b = lv[i][1]
-            out.add(f"limits.{key}", f"{key.replace('.', ' ').replace('_', ' ')} is inside the normal range", lv[i][0], cov(), side=s,
-                    region="elbows" if key.startswith("EL") else "shoulders", frame=fr[i], value=vals[i], unit="deg",
-                    expected=b if isinstance(b, (list, dict)) else str(b), problem="outside the normal joint range", layer="exercise definition")
+        for key, (name, title, region) in LIMITS.items():
+            vals = [q[name] for q in (G[s]["frames"] if name in G[s]["frames"][0] else E[s]) if name in q]
+            if not vals:
+                continue
+            lv = [rank[lim.check(key, v, over)[0]] for v in vals]
+            lo, hi = lim.limits[key]["comfortable"]
+            i = int(np.argmax(lv)) if not max(lv) else max((k for k in range(len(vals)) if lv[k] == max(lv)), key=lambda k: max(lo - vals[k], vals[k] - hi))
+            i = i if max(lv) else int(np.argmax(np.abs(vals)))
+            out.add(f"limits.{key}", title, ("ok", "warn", "fail")[lv[i]], cov(), side=s, region=region, frame=fr[i], value=vals[i], unit="deg",
+                    expected="{:g} to {:g} (never beyond {:g} to {:g})".format(lo, hi, *(over.get(key) or lim.limits[key]["hard"])), problem="outside the normal joint range",
+                    layer="exercise definition", provisional=key[:2] in ("FA", "WR"),
+                    note="measured with wrist landmarks that are estimates riding on the hand bone, so it is only certain to about 10 degrees" if key == "FA.rotation" else "")
 
     # ---- symmetry, smoothness, repetitions
     tol = chk.get("symmetry_tolerance_deg", 3)

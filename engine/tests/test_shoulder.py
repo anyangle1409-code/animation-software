@@ -112,6 +112,72 @@ def test_sideways_elbow_is_detected(model, press):
     assert r["level"] == "ok" and not r["coverage"]["complete"] and "SAMPLED" in r["coverage"]["label"]
 
 
+def test_forearm_and_wrist_angles_are_the_ones_asked_for(model):
+    sk, _, c = model
+    for s in "RL":
+        for want in (0.0, 25.0, -30.0):
+            w, h, info = c.pose(s, flexion=90, flare=0, palm_yaw=want, wrist_extension=want, level_handle=False)
+            _, P = solve_pose(sk, w, h)
+            q = sc.elbow_series(sk, [P], s)[0][0]
+            assert q["wrist_back"] == pytest.approx(want, abs=0.5) and abs(q["wrist_side"]) < 1.5
+            assert q["rotation"] == pytest.approx(info["pronation"], abs=3.0)           # the wrist landmarks ride on the hand, so bending the wrist adds up to 3 degrees
+
+
+def variant(press, **change):
+    d = copy.deepcopy(press[0])
+    for k in d["keyposes"].values():
+        k["both"].update(change)
+    return d
+
+
+def test_a_forearm_turned_too_far_and_a_folded_wrist_are_reported(model, press):
+    sk, g, c = model
+    level = lambda m, d: {(r["id"], r["side"]): r["level"] for r in sc.check_skeleton(sk, m, d, thorax_of(sk))[0].rows}
+    good = level(press[1], press[0])
+    assert {good[(k, s)] for k in ("limits.FA.rotation", "limits.WR.back", "limits.WR.side") for s in ("right", "left")} == {"ok"}
+    d = variant(press, palm_yaw=125.0)
+    assert level(ExerciseGenerator2(sk, d, c).generate(), d)[("limits.FA.rotation", "right")] == "fail"
+    d = variant(press, wrist_extension=75.0)
+    assert level(ExerciseGenerator2(sk, d, c).generate(), d)[("limits.WR.back", "left")] == "fail"
+
+
+def test_first_edition_limits_are_unchanged_in_the_second():
+    a, b = (json.loads((ROOT / "data" / f"joint_limits_v{k}.json").read_text())["limits"] for k in (1, 2))
+    assert all(b[k] == v for k, v in a.items()) and set(b) - set(a) == {"FA.rotation", "WR.back", "WR.side"}
+
+
+def turned(sk, m, bone, s, frames, axis, deg):
+    from hgpt_engine.rotations import from_quat_wxyz, to_quat_wxyz
+    bad, b = copy.deepcopy(m), sk.side_bone(bone, s)
+    ax = sk.fk({})[b][:3, :3].T @ axis
+    for f in frames:
+        q = from_quat_wxyz(bad["frames"][f]["rot"][b])
+        bad["frames"][f]["rot"][b] = to_quat_wxyz(q @ axis_angle(ax / np.linalg.norm(ax), deg))
+    return bad
+
+
+def test_a_fault_in_the_second_repetition_only_is_named(model, press):
+    sk, _, _ = model
+    d, m = press
+    P = sk.fk({})
+    L = lambda n: sk.landmark_world(P, n)
+    bad = turned(sk, m, "forearm", "R", [110], np.cross(L("EL_R") - L("EM_R"), L("WJC_R") - L("EJC_R")), 9.0)
+    r = next(q for q in rows(sc.check_skeleton(sk, bad, d, thorax_of(sk))[0], "elbow.each_repetition") if q["side"] == "right")
+    assert r["level"] == "fail" and r["frame"] == 110 and "repetition 1: 0.00" in r["note"] and "repetition 2: 9" in r["note"]
+    assert r["coverage"]["dims"]["repetitions"] == [2, 2] or tuple(r["coverage"]["dims"]["repetitions"]) == (2, 2)
+
+
+def test_an_upper_arm_that_twists_with_a_jerk_is_reported(model, press):
+    sk, _, _ = model
+    d, m = press
+    P = sk.fk({})
+    bad = turned(sk, m, "upperarm", "L", [27], sk.landmark_world(P, "EJC_L") - sk.landmark_world(P, "GH_L"), 12.0)          # one frame that step-4 sampling skips
+    lv = lambda x: {q["side"]: (q["level"], q["frame"]) for q in rows(sc.check_skeleton(sk, x, d, thorax_of(sk))[0], "elbow.plane_smooth")}
+    assert lv(m)["left"][0] == lv(m)["right"][0] == "ok"
+    q = lv(bad)
+    assert q["left"][0] == "fail" and q["left"][1] == 27 and q["right"][0] == "ok"
+
+
 # ------------------------------------------------------------------- press
 def test_press_passes_its_skeletal_checks_on_all_frames(model, press):
     sk, _, _ = model

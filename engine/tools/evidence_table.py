@@ -13,7 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 START, END = "<!-- sources: tools/evidence_table.py -->", "<!-- end of sources -->"
 ROLE = {"generator_prior": "GUIDE: shapes the movement, may not judge it", "validator": "JUDGE: compared with the movement, may not shape it",
-        "validator_direction_only": "JUDGE of directions only (no numbers were given)", "calibration": "SIZE: used to build the rib cage and the shoulder blade", "context": "BACKGROUND: not used by any rule"}
+        "validator_direction_only": "JUDGE of directions only (no numbers were given)", "calibration": "SIZE: used to build the rib cage and the shoulder blade", "context": "BACKGROUND: not used by any rule",
+        "limit": "LIMIT: normal range of a joint, a movement beyond it is reported"}
 FIELDS = [("authors", "Authors"), ("year", "Year"), ("location", "Where"), ("method", "How it was measured"), ("population", "Who"), ("movement", "Movement"), ("plane", "Plane of the arm"), ("loading", "Load"),
           ("reference_posture", "Zero position"), ("convention", "Angle convention"), ("angle_type", "Kind of number"), ("values", "Values"), ("variability", "Spread"), ("applicability", "What it says about a standing dumbbell press"),
           ("confidence", "Confidence")]

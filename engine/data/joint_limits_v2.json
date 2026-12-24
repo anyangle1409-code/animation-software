@@ -1,0 +1,159 @@
+{
+ "id": "hgpt_joint_limits_v2",
+ "units": "deg; ISB conventions of hgpt_engine.isb (right-side signs, left mirrored)",
+ "note": "Active range of motion of healthy adults, rounded. Limits are hard verification bounds; the comfortable bounds are warnings. Second edition: the first one plus forearm and wrist. For the added joints the comfortable bound is the narrowest and the hard bound the widest figure found.",
+ "limits": {
+  "HT.elevation": {
+   "hard": [
+    0,
+    180
+   ],
+   "comfortable": [
+    0,
+    170
+   ]
+  },
+  "GH.elevation": {
+   "hard": [
+    0,
+    125
+   ],
+   "comfortable": [
+    0,
+    120
+   ]
+  },
+  "EL.flexion": {
+   "hard": [
+    -5,
+    150
+   ],
+   "comfortable": [
+    3,
+    145
+   ]
+  },
+  "SC.elevation": {
+   "hard": [
+    -10,
+    30
+   ],
+   "comfortable": [
+    -5,
+    15
+   ]
+  },
+  "SC.retraction": {
+   "hard": [
+    -20,
+    30
+   ],
+   "comfortable": [
+    -15,
+    25
+   ]
+  },
+  "SC.posterior_axial_rotation": {
+   "hard": [
+    -10,
+    50
+   ],
+   "comfortable": [
+    -5,
+    40
+   ]
+  },
+  "ST.upward_rotation": {
+   "hard": [
+    -10,
+    65
+   ],
+   "comfortable": [
+    -5,
+    60
+   ]
+  },
+  "ST.posterior_tilt": {
+   "hard": [
+    -20,
+    40
+   ],
+   "comfortable": [
+    -15,
+    30
+   ]
+  },
+  "ST.internal_rotation": {
+   "hard": [
+    -20,
+    20
+   ],
+   "comfortable": [
+    -15,
+    15
+   ]
+  },
+  "thorax.flexion": {
+   "hard": [
+    -15,
+    15
+   ],
+   "comfortable": [
+    -8,
+    8
+   ]
+  },
+  "thorax.lateral_bend": {
+   "hard": [
+    -10,
+    10
+   ],
+   "comfortable": [
+    -5,
+    5
+   ]
+  },
+  "FA.rotation": {
+   "hard": [
+    -95,
+    80
+   ],
+   "comfortable": [
+    -80,
+    65
+   ]
+  },
+  "WR.back": {
+   "hard": [
+    -80,
+    70
+   ],
+   "comfortable": [
+    -54,
+    60
+   ]
+  },
+  "WR.side": {
+   "hard": [
+    -40,
+    20
+   ],
+   "comfortable": [
+    -20,
+    17
+   ]
+  }
+ },
+ "sources": [
+  "American Academy of Orthopaedic Surgeons. Joint Motion: Method of Measuring and Recording (1965) - elbow 0-150",
+  "Soucie JM et al. Range of motion measurements: reference values. Haemophilia 2011;17:500-507 - elbow, shoulder",
+  "girdle_rules_v1.json sources for SC/ST ranges",
+  "evidence_v1.json record forearm_wrist_range (secondary tables and an abstract; the original publications could not be opened)"
+ ],
+ "exercise_overrides_note": "Exercise definitions can narrow (never widen) these bounds.",
+ "signs": {
+  "FA.rotation": "0 = thumb towards the shoulder at a right-angled elbow; + palm turned down or inwards (pronation), - palm turned up or outwards (supination)",
+  "WR.back": "+ back of the hand towards the forearm (extension)",
+  "WR.side": "+ towards the thumb (radial deviation)"
+ }
+}

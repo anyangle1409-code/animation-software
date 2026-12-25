@@ -21,6 +21,7 @@ import math
 import numpy as np
 
 from . import meshops as mo
+from . import timeline
 from .lattice import ElasticSolver, Lattice
 from .rotations import unit
 
@@ -40,9 +41,12 @@ DEFAULTS = {
     "taut": 0.5,                           # share of a muscle's lengthening its flesh follows freely; the rest is tension that keeps a stretched muscle flat
     "cut_fade_m": (0.015, 0.105),          # muscles fade out over this distance from the planes where the solved flesh ends: held flesh cannot change its length
     "settle": 90, "settle_tol_mm": 0.02,   # at most this many plain steps after the fast ones, until the points that carry the skin rest
+    "steady": 2.5, "steady_weight": 20.0,   # every pose is solved once more near its own path evened out over this many frames, held this many times as strongly as by the flesh around (0: no)
+    "crook_deg": (25.0, 70.0),             # the creases of the nearly straight elbow fade in its crook while the joint closes from the first to the second angle beyond standing (None: they stay)
+    "crook_reach": (0.25, 0.44),           # so far round the joint, as shares of the upper arm's length: fully within the first, not at all beyond the second
     "relief": 2.5, "relief_floor": 0.35,   # how fast the relief on the skin fades as the muscle below is pulled long, and the least share that also counts over tendons
 }
-V03 = {"bursa_side_deg": 360.0, "taut": 1.0, "cut_fade_m": None, "relief": 0.0, "settle": 0}      # what v0.3 did: gliding all round the shaft, no tension, muscles active up to the cut
+V03 = {"bursa_side_deg": 360.0, "taut": 1.0, "cut_fade_m": None, "crook_deg": None, "relief": 0.0, "settle": 0, "steady": 0.0}      # what v0.3 did: gliding all round the shaft, no tension, muscles active up to the cut
 
 
 def smoothstep(x, a, b):
@@ -357,6 +361,16 @@ class ShoulderTissue:
             kw = {"settle": self.opt["settle"], "tol": self.opt["settle_tol_mm"] / 1000, "watch": self._watch, **kw}
         return self.solver.solve(self.lattice.q if x is None else x, xf, tg, stretch=stretch, **kw)
 
+    def moves(self, poses):
+        """Movement of trunk, collarbone, blade, upper arm and forearm from the standing pose: (poses, 5, 4, 4)."""
+        bones = [self.thorax.bone, *(self.bone[b] for b in ("clavicle", "scapula", "upperarm", "forearm"))]
+        inv = [np.linalg.inv(self.sk.bones[b].rest) for b in bones]
+        return np.array([[np.asarray(P[b]) @ i for b, i in zip(bones, inv)] for P in poses])
+
+    def evened(self, xs, poses, index, loop=True):
+        """The solved states of a run of poses, evened out along the exercise's own timeline (:mod:`timeline`)."""
+        return timeline.evened(np.asarray(xs), self.moves(poses), timeline.weights(index, len(xs), self.opt["steady"], loop))
+
     def relief(self, pose, state=None):
         """1 = the skin keeps the relief of the standing model, towards 0 = flat, for every owned body vertex (None: not used).
 
@@ -368,7 +382,27 @@ class ShoulderTissue:
         d = np.maximum(np.asarray(M.adj.sum(1)).ravel(), 1)
         for _ in range(2):
             L = 0.5 * L + 0.5 * (M.adj @ L) / d
-        return np.exp(-self.opt["relief"] * np.maximum(self.body.B @ L, 0))
+        return np.exp(-self.opt["relief"] * np.maximum(self.body.B @ L, 0)) * (1 - self.crook(pose))
+
+    def crook(self, pose):
+        """0..1 for every owned body vertex: how far the closing elbow has folded this skin. What the standing model shows in the crook are the creases of a
+        nearly straight joint; once the joint has closed the skin lies in new folds, and the old ones, pushed together to a third of their length, would stand up as a rough edge."""
+        if not self.opt["crook_deg"]:
+            return np.zeros(len(self.idx))
+        sk, s, L = self.sk, self.s, self.L
+        at = {k: sk.landmark_world(pose, f"{k}_{s}") for k in ("GH", "EJC", "WJC")}
+        bend = lambda q: math.degrees(math.acos(float(np.clip(unit(q["EJC"] - q["GH"]) @ unit(q["WJC"] - q["EJC"]), -1, 1))))
+        shut = smoothstep(bend(at) - bend(L), *self.opt["crook_deg"])
+        if shut <= 0:
+            return np.zeros(len(self.idx))
+        b = self.bone["upperarm"]
+        D = (pose[b] @ np.linalg.inv(sk.bones[b].rest))[:3, :3]
+        a, d = unit(L["EJC"] - L["GH"]), D.T @ unit(at["WJC"] - at["EJC"])
+        inner = unit(d - (d @ a) * a)                            # the side the forearm closes towards, seen from the standing arm
+        v = self.body.P - L["EJC"]
+        r = np.linalg.norm(v, axis=1)
+        near = 1 - smoothstep(r / self.hum, *self.opt["crook_reach"])
+        return shut * near * smoothstep(v @ inner / np.maximum(r, 1e-9), -0.35, 0.15)
 
     def trunk(self, pose):
         b = self.thorax.bone

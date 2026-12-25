@@ -5,7 +5,9 @@ handed back to the rig too far away. Two things show it, whatever the exercise i
 against these bones. Each region has a short list of bones that may move it. While these bones keep still against each other the region has to rest;
 a region whose own bones move is not judged in that moment, and the row says in how many moments it was.
 
-The forearm is judged always, with wider limits: it may twist, but nothing at the shoulder may stretch it.
+The forearm is judged always, with wider limits: it may twist, but nothing at the shoulder may stretch it. The part of it that the closing elbow lays
+against the upper arm is folded by the elbow itself and is left to the checks of the skin; how far that part reaches follows from the bend and from how
+far the crook lies in front of the axis: depth / tan(half the angle that is left open).
 
 The limits are reasoned (see ``data/check_register_v1.json``); no measurements of real skin movement over a resting belly during a press were found.
 """
@@ -75,6 +77,24 @@ class Transfer:
                 base = np.where(w.max(1) > 0, w.argmax(1), 0)
             self.parts[name] = (I, E, L0, own, base)
         self.side = R.side
+        self.crook, along = {}, np.full(len(self.P), np.inf)     # per side: how far the crook lies in front of the axis; per point: distance along the forearm
+        for s in "RL":
+            gh, ej, wj, el, em = (np.asarray(sk.landmark_world(self.pose0, f"{q}_{s}")) for q in ("GH", "EJC", "WJC", "EL", "EM"))
+            f = (wj - ej) / np.linalg.norm(wj - ej)
+            front = np.cross(el - em, f)
+            front *= np.sign(front @ sk.forward) / np.linalg.norm(front)
+            near = R.mask("elbow", "forearm", "upper_arm_front", side=s) & (np.abs((self.P - ej) @ f) < 0.03 * h)
+            self.crook[s] = float(((self.P[near] - ej) @ front).max()) if near.any() else 0.0
+            i = R.mask("forearm", side=s)
+            along[i] = (self.P[i] - ej) @ f
+        self.along, self.sk = along, sk
+
+    def folded(self, pose, s):
+        """How far down the forearm the closed elbow folds the skin, metres from the joint."""
+        gh, ej, wj = (np.asarray(self.sk.landmark_world(pose, f"{q}_{s}")) for q in ("GH", "EJC", "WJC"))
+        u, v = ej - gh, wj - ej
+        bend = np.arccos(np.clip(u @ v / (np.linalg.norm(u) * np.linalg.norm(v)), -1, 1))
+        return self.crook[s] / np.tan(max((np.pi - bend) / 2, 0.05))
 
     def __call__(self, moment):
         t, X, pose = moment
@@ -96,6 +116,11 @@ class Transfer:
                     j = int(j[np.argmin(d[j])])
                     r["moved"] = (float(d[j]), int(I[j]), int((d > LIMITS["moved"][0]).sum()))
             if r["still"]:
+                if name == "forearm":
+                    out_of_reach = np.ones(len(E), bool)
+                    for s in "RL":
+                        out_of_reach &= (self.side[E[:, 0]] != s) | (self.along[E].min(1) > self.folded(pose, s))
+                    E, L0 = E[out_of_reach], L0[out_of_reach]
                 q = np.linalg.norm(X[E[:, 0]] - X[E[:, 1]], axis=1) / L0
                 hi, lo = np.percentile(q, 99.9), np.percentile(q, 0.1)
                 r["stretch"] = (float(hi), int(E[int(np.argmin(np.abs(q - hi)))][0]))
@@ -113,7 +138,8 @@ def check_transfer(stage, mode=FULL, step=4, subframes=1, model="", version="", 
     for name, (I, E, L0, own, base) in C.parts.items():
         still = np.array([r[name]["still"] for r in rec])
         cov = M.coverage({"points of this region": (len(I), len(I)), "edges of this region": (len(E), len(E))},
-                         includes=[f"judged while {' and '.join(own[:2])} and the region's other bones keep still: {int(still.sum())} of {len(times)} moments"] if own else [])
+                         includes=[f"judged while {' and '.join(own[:2])} and the region's other bones keep still: {int(still.sum())} of {len(times)} moments"] if own else
+                         ["beyond the part that the closing elbow folds"])
         kw = dict(region=NAMES[name], layer=layer_hint or "bone weights / hand-over of the solved tissue", provisional=True)
         if not still.any():
             cl.add(f"transfer.moved.{name}", f"Rests while the arms work: {NAMES[name]}", "ok", cov, note="the region's own bones move all the time in this exercise", **kw)

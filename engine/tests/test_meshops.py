@@ -219,6 +219,24 @@ class Distance(unittest.TestCase):
         s, *_ = sd.query(d * r[:, None])
         self.assertLess(np.abs(s - (r - 0.1)).max(), 0.0006)
 
+    def test_a_long_triangle_is_found_although_its_corners_are_far_away(self):
+        """A coarse floor under a fine ball: the nearest corner points belong to the ball, the nearest surface is the floor."""
+        v, t = sphere(0.02, 24, 12)
+        floor = np.array([[-1, -1, -.03], [1, -1, -.03], [1, 1, -.03], [-1, 1, -.03], [0, 3, -.03]], float)
+        P = np.vstack([v, floor])
+        T = np.vstack([t, np.array([[0, 1, 2], [0, 2, 3], [3, 2, 4]]) + len(v)])
+        rng = np.random.default_rng(2)
+        X = np.vstack([rng.uniform([-.05, -.05, -.05], [.05, .05, .05], (300, 3)), rng.uniform([-.9, -.9, -.04], [.9, .9, .3], (300, 3))])
+        d, q, n, tri = mo.SurfaceDistance(P, T).query(X)
+        best = np.full(len(X), np.inf)
+        for a, b, c in P[T]:
+            best = np.minimum(best, np.linalg.norm(mo.closest_on_triangles(X, *(np.repeat(k[None], len(X), 0) for k in (a, b, c))) - X, axis=1))
+        self.assertLess(np.abs(np.abs(d) - best).max(), 1e-12)
+        self.assertLess(np.abs(np.linalg.norm(q - X, axis=1) - best).max(), 1e-12)
+        near = mo.SurfaceDistance(P, T).query(X, max_dist=0.02)
+        self.assertTrue(((near[3] >= 0) == (best <= 0.02)).all())
+        self.assertTrue(np.isinf(near[0][best > 0.02]).all())
+
     def test_voxel_inside_volume(self):
         v, t = sphere(0.1, 64, 32)
         h = 0.005

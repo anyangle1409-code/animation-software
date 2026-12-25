@@ -1,0 +1,369 @@
+{
+ "what": "shoulder girdle with the published change for a heavy hand-held load (option, off) against the empty arm",
+ "models": {
+  "male07c": [
+   {
+    "side": "R",
+    "arm_raised_deg": 60,
+    "raising": {
+     "collarbone_lift_deg": 0.68,
+     "blade_upward_deg": -0.19,
+     "shoulder_joint_up_mm": 2.1,
+     "largest_gap_change_mm": 2.4,
+     "without_load_mm": 2.2
+    },
+    "lowering": {
+     "collarbone_lift_deg": 0.64,
+     "blade_upward_deg": 1.07,
+     "shoulder_joint_up_mm": 2.3,
+     "largest_gap_change_mm": 2.6,
+     "without_load_mm": 2.2
+    }
+   },
+   {
+    "side": "R",
+    "arm_raised_deg": 90,
+    "raising": {
+     "collarbone_lift_deg": 2.5,
+     "blade_upward_deg": -0.29,
+     "shoulder_joint_up_mm": 7.7,
+     "largest_gap_change_mm": 4.7,
+     "without_load_mm": 4.1
+    },
+    "lowering": {
+     "collarbone_lift_deg": 2.88,
+     "blade_upward_deg": 3.98,
+     "shoulder_joint_up_mm": 11.1,
+     "largest_gap_change_mm": 5.8,
+     "without_load_mm": 4.1
+    }
+   },
+   {
+    "side": "R",
+    "arm_raised_deg": 120,
+    "raising": {
+     "collarbone_lift_deg": 2.21,
+     "blade_upward_deg": -0.02,
+     "shoulder_joint_up_mm": 6.8,
+     "largest_gap_change_mm": 6.6,
+     "without_load_mm": 5.6
+    },
+    "lowering": {
+     "collarbone_lift_deg": 2.75,
+     "blade_upward_deg": 4.53,
+     "shoulder_joint_up_mm": 11.5,
+     "largest_gap_change_mm": 7.4,
+     "without_load_mm": 5.6
+    }
+   },
+   {
+    "side": "R",
+    "arm_raised_deg": 150,
+    "raising": {
+     "collarbone_lift_deg": 1.76,
+     "blade_upward_deg": 0.29,
+     "shoulder_joint_up_mm": 5.6,
+     "largest_gap_change_mm": 7.9,
+     "without_load_mm": 7.2
+    },
+    "lowering": {
+     "collarbone_lift_deg": 2.44,
+     "blade_upward_deg": 4.45,
+     "shoulder_joint_up_mm": 11.0,
+     "largest_gap_change_mm": 8.5,
+     "without_load_mm": 7.2
+    }
+   },
+   {
+    "side": "R",
+    "arm_raised_deg": 165,
+    "raising": {
+     "collarbone_lift_deg": 1.57,
+     "blade_upward_deg": 0.53,
+     "shoulder_joint_up_mm": 5.4,
+     "largest_gap_change_mm": 8.4,
+     "without_load_mm": 8.2
+    },
+    "lowering": {
+     "collarbone_lift_deg": 2.56,
+     "blade_upward_deg": 4.25,
+     "shoulder_joint_up_mm": 11.3,
+     "largest_gap_change_mm": 9.0,
+     "without_load_mm": 8.2
+    }
+   },
+   {
+    "side": "L",
+    "arm_raised_deg": 60,
+    "raising": {
+     "collarbone_lift_deg": 0.92,
+     "blade_upward_deg": -0.3,
+     "shoulder_joint_up_mm": 2.8,
+     "largest_gap_change_mm": 2.4,
+     "without_load_mm": 2.1
+    },
+    "lowering": {
+     "collarbone_lift_deg": 0.92,
+     "blade_upward_deg": 0.76,
+     "shoulder_joint_up_mm": 3.1,
+     "largest_gap_change_mm": 2.5,
+     "without_load_mm": 2.1
+    }
+   },
+   {
+    "side": "L",
+    "arm_raised_deg": 90,
+    "raising": {
+     "collarbone_lift_deg": 2.87,
+     "blade_upward_deg": -0.11,
+     "shoulder_joint_up_mm": 8.7,
+     "largest_gap_change_mm": 4.7,
+     "without_load_mm": 4.0
+    },
+    "lowering": {
+     "collarbone_lift_deg": 3.22,
+     "blade_upward_deg": 3.82,
+     "shoulder_joint_up_mm": 11.8,
+     "largest_gap_change_mm": 5.8,
+     "without_load_mm": 4.0
+    }
+   },
+   {
+    "side": "L",
+    "arm_raised_deg": 120,
+    "raising": {
+     "collarbone_lift_deg": 2.34,
+     "blade_upward_deg": 0.03,
+     "shoulder_joint_up_mm": 7.0,
+     "largest_gap_change_mm": 6.6,
+     "without_load_mm": 5.6
+    },
+    "lowering": {
+     "collarbone_lift_deg": 2.79,
+     "blade_upward_deg": 4.48,
+     "shoulder_joint_up_mm": 11.2,
+     "largest_gap_change_mm": 7.5,
+     "without_load_mm": 5.6
+    }
+   },
+   {
+    "side": "L",
+    "arm_raised_deg": 150,
+    "raising": {
+     "collarbone_lift_deg": 1.94,
+     "blade_upward_deg": 0.24,
+     "shoulder_joint_up_mm": 5.9,
+     "largest_gap_change_mm": 8.0,
+     "without_load_mm": 7.2
+    },
+    "lowering": {
+     "collarbone_lift_deg": 2.58,
+     "blade_upward_deg": 4.4,
+     "shoulder_joint_up_mm": 11.0,
+     "largest_gap_change_mm": 8.6,
+     "without_load_mm": 7.2
+    }
+   },
+   {
+    "side": "L",
+    "arm_raised_deg": 165,
+    "raising": {
+     "collarbone_lift_deg": 1.62,
+     "blade_upward_deg": 0.44,
+     "shoulder_joint_up_mm": 5.3,
+     "largest_gap_change_mm": 8.6,
+     "without_load_mm": 8.2
+    },
+    "lowering": {
+     "collarbone_lift_deg": 2.67,
+     "blade_upward_deg": 4.34,
+     "shoulder_joint_up_mm": 11.4,
+     "largest_gap_change_mm": 9.1,
+     "without_load_mm": 8.2
+    }
+   }
+  ],
+  "female_r78w": [
+   {
+    "side": "R",
+    "arm_raised_deg": 60,
+    "raising": {
+     "collarbone_lift_deg": 0.9,
+     "blade_upward_deg": -0.13,
+     "shoulder_joint_up_mm": 1.8,
+     "largest_gap_change_mm": 2.3,
+     "without_load_mm": 2.3
+    },
+    "lowering": {
+     "collarbone_lift_deg": 0.87,
+     "blade_upward_deg": 1.04,
+     "shoulder_joint_up_mm": 2.1,
+     "largest_gap_change_mm": 2.7,
+     "without_load_mm": 2.3
+    }
+   },
+   {
+    "side": "R",
+    "arm_raised_deg": 90,
+    "raising": {
+     "collarbone_lift_deg": 2.78,
+     "blade_upward_deg": -0.12,
+     "shoulder_joint_up_mm": 5.5,
+     "largest_gap_change_mm": 5.1,
+     "without_load_mm": 5.1
+    },
+    "lowering": {
+     "collarbone_lift_deg": 3.17,
+     "blade_upward_deg": 3.81,
+     "shoulder_joint_up_mm": 8.1,
+     "largest_gap_change_mm": 6.7,
+     "without_load_mm": 5.1
+    }
+   },
+   {
+    "side": "R",
+    "arm_raised_deg": 120,
+    "raising": {
+     "collarbone_lift_deg": 3.03,
+     "blade_upward_deg": -0.15,
+     "shoulder_joint_up_mm": 5.9,
+     "largest_gap_change_mm": 7.9,
+     "without_load_mm": 7.9
+    },
+    "lowering": {
+     "collarbone_lift_deg": 3.5,
+     "blade_upward_deg": 4.11,
+     "shoulder_joint_up_mm": 9.1,
+     "largest_gap_change_mm": 9.4,
+     "without_load_mm": 7.9
+    }
+   },
+   {
+    "side": "R",
+    "arm_raised_deg": 150,
+    "raising": {
+     "collarbone_lift_deg": 3.04,
+     "blade_upward_deg": -0.15,
+     "shoulder_joint_up_mm": 5.9,
+     "largest_gap_change_mm": 10.2,
+     "without_load_mm": 10.1
+    },
+    "lowering": {
+     "collarbone_lift_deg": 3.41,
+     "blade_upward_deg": 3.5,
+     "shoulder_joint_up_mm": 8.9,
+     "largest_gap_change_mm": 11.2,
+     "without_load_mm": 10.1
+    }
+   },
+   {
+    "side": "R",
+    "arm_raised_deg": 165,
+    "raising": {
+     "collarbone_lift_deg": 2.7,
+     "blade_upward_deg": -0.08,
+     "shoulder_joint_up_mm": 5.3,
+     "largest_gap_change_mm": 11.0,
+     "without_load_mm": 11.0
+    },
+    "lowering": {
+     "collarbone_lift_deg": 2.97,
+     "blade_upward_deg": 2.76,
+     "shoulder_joint_up_mm": 7.6,
+     "largest_gap_change_mm": 12.2,
+     "without_load_mm": 11.0
+    }
+   },
+   {
+    "side": "L",
+    "arm_raised_deg": 60,
+    "raising": {
+     "collarbone_lift_deg": 0.87,
+     "blade_upward_deg": -0.1,
+     "shoulder_joint_up_mm": 1.7,
+     "largest_gap_change_mm": 2.4,
+     "without_load_mm": 2.4
+    },
+    "lowering": {
+     "collarbone_lift_deg": 0.87,
+     "blade_upward_deg": 1.16,
+     "shoulder_joint_up_mm": 2.1,
+     "largest_gap_change_mm": 2.8,
+     "without_load_mm": 2.4
+    }
+   },
+   {
+    "side": "L",
+    "arm_raised_deg": 90,
+    "raising": {
+     "collarbone_lift_deg": 2.75,
+     "blade_upward_deg": -0.11,
+     "shoulder_joint_up_mm": 5.5,
+     "largest_gap_change_mm": 5.3,
+     "without_load_mm": 5.2
+    },
+    "lowering": {
+     "collarbone_lift_deg": 3.16,
+     "blade_upward_deg": 3.83,
+     "shoulder_joint_up_mm": 8.1,
+     "largest_gap_change_mm": 6.9,
+     "without_load_mm": 5.2
+    }
+   },
+   {
+    "side": "L",
+    "arm_raised_deg": 120,
+    "raising": {
+     "collarbone_lift_deg": 3.03,
+     "blade_upward_deg": -0.17,
+     "shoulder_joint_up_mm": 5.9,
+     "largest_gap_change_mm": 8.0,
+     "without_load_mm": 8.0
+    },
+    "lowering": {
+     "collarbone_lift_deg": 3.5,
+     "blade_upward_deg": 4.11,
+     "shoulder_joint_up_mm": 9.1,
+     "largest_gap_change_mm": 9.6,
+     "without_load_mm": 8.0
+    }
+   },
+   {
+    "side": "L",
+    "arm_raised_deg": 150,
+    "raising": {
+     "collarbone_lift_deg": 3.03,
+     "blade_upward_deg": -0.1,
+     "shoulder_joint_up_mm": 5.9,
+     "largest_gap_change_mm": 10.3,
+     "without_load_mm": 10.3
+    },
+    "lowering": {
+     "collarbone_lift_deg": 3.46,
+     "blade_upward_deg": 3.56,
+     "shoulder_joint_up_mm": 9.0,
+     "largest_gap_change_mm": 11.3,
+     "without_load_mm": 10.3
+    }
+   },
+   {
+    "side": "L",
+    "arm_raised_deg": 165,
+    "raising": {
+     "collarbone_lift_deg": 2.82,
+     "blade_upward_deg": 0.04,
+     "shoulder_joint_up_mm": 5.6,
+     "largest_gap_change_mm": 11.1,
+     "without_load_mm": 11.1
+    },
+    "lowering": {
+     "collarbone_lift_deg": 3.0,
+     "blade_upward_deg": 2.77,
+     "shoulder_joint_up_mm": 7.7,
+     "largest_gap_change_mm": 12.1,
+     "without_load_mm": 11.1
+    }
+   }
+  ]
+ }
+}

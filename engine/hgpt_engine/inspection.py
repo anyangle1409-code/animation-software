@@ -240,7 +240,8 @@ def marked_places(r, P, near=0.025, most=40):
     return P[k[d[k] <= near]] if d.min() <= near else q
 
 
-PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "export", "viewer", "blender", "viewer_blender")      # every report a finding can come from
+PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "contours", "transfer", "smooth", "standing", "hands",
+         "export", "viewer", "blender", "viewer_blender")      # every report a finding can come from
 COMPARED = {"export": "exported file", "viewer": "viewer page", "blender": "copy in Blender", "viewer_blender": "viewer page against Blender"}
 WORDS = (("bra", "sports bra"), ("short", "shorts"), ("shoe", "shoe"), ("trainer", "shoe"), ("ponytail", "ponytail"), ("hair", "hair"))
 ROLES = {"garment": "clothing", "footwear": "shoe", "hair": "hair"}

@@ -48,9 +48,17 @@ def _yxz(a, b, c):
                      np.stack([-sa * cc + ca * sb * sc, sa * sc + ca * sb * cc, ca * cb], -1)], -2)
 
 
+WAYS = ("raising", "lowering")
+
+
 class GirdleSolver:
-    def __init__(self, sk, thorax, prior=None, options=None):
+    """``load``: 0 (default) = the arm as measured with an empty hand; up to 1 = with the published change for a heavy hand-held load
+    (``girdle_load_v1.json``, an option: see there why it is off). Raising and lowering then differ; ``way`` says where between them a pose lies."""
+
+    def __init__(self, sk, thorax, prior=None, options=None, load=0.0):
         self.sk, self.thorax = sk, thorax
+        self.load = float(load)
+        self.load_data = json.loads((DATA / "girdle_load_v1.json").read_text()) if load else None
         self.prior = prior or json.loads((DATA / "girdle_prior_v2.json").read_text())
         self.opt = {"contact": True, "prior": True, "ac_limits": True, **(options or {})}
         self.rest = sk.fk({})
@@ -116,6 +124,16 @@ class GirdleSolver:
             x[i] = curve(e) - curve(e0)
         return np.array(x + [0.0, 0.0])
 
+    def loaded(self, s, e, way):
+        """What the load adds to the guide at elevation ``e``."""
+        out = np.zeros(len(PARAMS))
+        if self.load:
+            d = self.load_data
+            u = np.clip((e - self.side[s]["elev_rest"] - d["from_deg"]) / (d["full_deg"] - d["from_deg"]), 0, 1)
+            for k, v in d[way].items():
+                out[PARAMS.index(k)] = self.load * v * u * u * (3 - 2 * u)
+        return out
+
     def _own_curves(self, e0, e):
         """(retraction, elevation, posterior rotation of the clavicle, upward rotation of the scapula), change from rest."""
         p = self.prior
@@ -160,12 +178,12 @@ class GirdleSolver:
         return np.concatenate(out, 1)
 
     # ------------------------------------------------------------ all elevations together
-    def solve(self, s, iterations=25):
+    def solve(self, s, iterations=25, way="raising"):
         p = self.prior
         e0 = self.side[s]["elev_rest"]
         n = int(math.ceil((178 - e0) / p["grid_step_deg"])) + 1
         grid = np.linspace(e0, 178, n)
-        x0 = np.array([self.prior_at(s, e) for e in grid])
+        x0 = np.array([self.prior_at(s, e) + self.loaded(s, e, way) for e in grid])
         X, k = x0.copy(), len(PARAMS)
         X[0] = 0.0                                                # the rest position itself is exact
         D = (np.eye(n)[:-2] - 2 * np.eye(n)[1:-1] + np.eye(n)[2:]) / p["smoothness_deg_per_step2"]
@@ -198,31 +216,39 @@ class GirdleSolver:
             X, f, lam = Y, f1, max(lam / 5, 1e-7)
             if c0 - float(f @ f) < 1e-7 * max(c0, 1):
                 break
-        self.table[s] = {"grid": grid, "X": X, "M": _spline_moments(grid, X), "cost": float(f @ f)}
-        return self.table[s]
+        key = s if way == "raising" else (s, way)
+        self.table[key] = {"grid": grid, "X": X, "M": _spline_moments(grid, X), "cost": float(f @ f)}
+        return self.table[key]
 
-    def params(self, s, e):
-        """The six parameters (deg, change from rest) at an elevation, C2-smooth in between."""
-        if s not in self.table:
-            self.solve(s)
-        t = self.table[s]
+    def params(self, s, e, way=0.0):
+        """The six parameters (deg, change from rest) at an elevation, C2-smooth in between. ``way``: 0 raising ... 1 lowering (the same without a load)."""
+        if self.load and way > 0:
+            up = self._at(s, "raising", e) if way < 1 else 0.0
+            return up * (1 - way) + self._at(s, "lowering", e) * way
+        return self._at(s, "raising", e)
+
+    def _at(self, s, way, e):
+        key = s if way == "raising" else (s, way)
+        if key not in self.table:
+            self.solve(s, way=way)
+        t = self.table[key]
         x, xs, Y, m = float(np.clip(e, t["grid"][0], t["grid"][-1])), t["grid"], t["X"], t["M"]
         i = int(np.clip(np.searchsorted(xs, x) - 1, 0, len(xs) - 2))
         h = xs[i + 1] - xs[i]
         a, b = (xs[i + 1] - x) / h, (x - xs[i]) / h
         return a * Y[i] + b * Y[i + 1] + ((a ** 3 - a) * m[i] + (b ** 3 - b) * m[i + 1]) * h ** 2 / 6
 
-    def pose(self, s, e):
-        x = self.params(s, e)
+    def pose(self, s, e, way=0.0):
+        x = self.params(s, e, way)
         Qc, Qs, ac = self.place(s, x)
         d = self.side[s]
         return {"x": x, "Qc": Qc, "Qs": Qs, "AC": ac, "GH": ac + Qs @ (d["pts"]["GHS"] - d["AC"])}
 
-    def report(self, s, step=5.0):
+    def report(self, s, step=5.0, way=0.0):
         d = self.side[s]
         rows = []
         for e in np.arange(math.ceil(d["elev_rest"] / step) * step, 176, step):
-            q = self.pose(s, e)
+            q = self.pose(s, e, way)
             P = q["AC"] + (d["P"] - d["AC"]) @ q["Qs"].T
             g = self.thorax.gap_rest(P)[0]
             rows.append({"elevation": float(e), **{k: float(v) for k, v in zip(PARAMS, q["x"])},

@@ -1,0 +1,18 @@
+{
+ "id": "hgpt_girdle_load_v1",
+ "format": "hgpt.girdle_load/1",
+ "status": "OPTION, off unless an exercise asks for it",
+ "sources": ["eldridge_2024_load"],
+ "what": "how much farther the shoulder girdle goes with the heaviest hand-held load of the study than with an empty hand, mean over the raise and over the lowering, degrees",
+ "raising": {"SC_elevation": 3.2},
+ "lowering": {"SC_elevation": 3.9, "ST_upward_rotation": 4.5},
+ "range_95": {"raising": {"SC_elevation": [0.9, 5.4]}, "lowering": {"SC_elevation": [2.8, 5.1], "ST_upward_rotation": [2.4, 6.6]}},
+ "from_deg": 30,
+ "full_deg": 60,
+ "assumptions": [
+  "the study speaks of elevation of the shoulder blade; it is read here as lifting of the collarbone's outer end, which carries the blade",
+  "the change grows from nothing at 30 degrees above standing to its full size 60 degrees above; the study gives means only",
+  "raising a weight with a straight arm stands for pressing it: no three-dimensional measurement of a loaded standing dumbbell press was found"
+ ],
+ "why_off": "other studies found no such change or the opposite, none measured a dumbbell press, and a lifted shoulder is easily seen as a shrug"
+}

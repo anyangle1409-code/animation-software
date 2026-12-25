@@ -1,6 +1,8 @@
-"""Import of the earlier shoulder investigation ("a41") without guessing.
+"""Import of the movement rules of another investigation ("a41", its successor "a42", ...) without guessing.
 
-None of its files is in this repository, so nothing here reproduces or imitates their contents. The module says precisely what is needed
+None of their files is in this repository, so nothing here reproduces or imitates their contents. A folder may carry a small file
+``hgpt_import.json`` that gives the set its name and says which file plays which part; without it the folder is read as "a41" with the file
+names below. The module says precisely what is needed
 (:data:`ITEMS`), looks through a folder, and turns what it finds into engine data under strict rules:
 
 * Python files are read as text. Only literal constants are taken; nothing is executed. Rules written as code are listed by name, so that a
@@ -48,8 +50,33 @@ ITEMS = [
 ]
 
 
+MANIFEST = "hgpt_import.json"
+
+
 class ImportProblem(ValueError):
     """Something is missing or ambiguous; the message says what to add."""
+
+
+def manifest(folder) -> dict:
+    """{"name", "files": {item key: file name}, "follows"} of a folder; the names of a41 where it has no manifest."""
+    out = {"name": "a41", "files": {q["key"]: q["file"] for q in ITEMS}, "follows": None}
+    p = Path(folder) / MANIFEST
+    if p.exists():
+        try:
+            m = json.loads(p.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise ImportProblem(f"{MANIFEST} cannot be read: {e}") from None
+        if m.get("format") != "hgpt.rule_set/1" or not str(m.get("name", "")).strip():
+            raise ImportProblem(f"{MANIFEST} needs the format 'hgpt.rule_set/1' and a name such as 'a42'")
+        unknown = sorted(set(m.get("files", {})) - set(out["files"]))
+        if unknown:
+            raise ImportProblem(f"{MANIFEST} names unknown parts {', '.join(unknown)}; known: {', '.join(out['files'])}")
+        out = {"name": m["name"], "files": {**out["files"], **m.get("files", {})}, "follows": m.get("follows")}
+    return out
+
+
+def manifest_template(name="a42") -> dict:
+    return {"format": "hgpt.rule_set/1", "name": name, "follows": "a41, or null", "files": {q["key"]: f"file name of: {q['purpose']}" for q in ITEMS}}
 
 
 def sha256(path) -> str:
@@ -108,8 +135,8 @@ def read_item(item, path) -> dict:
 
 def inventory(folder) -> list[dict]:
     """One entry per required item: what was found, what it contains by name, what is missing."""
-    out = []
-    for item in ITEMS:
+    out, names = [], manifest(folder)["files"]
+    for item in ({**q, "file": names[q["key"]]} for q in ITEMS):
         hits = sorted(Path(folder).rglob(item["file"]))
         if not hits:
             out.append({"key": item["key"], "file": item["file"], "found": False, "format": item["format"], "needs": item["needs"], "problems": ["not supplied"]})
@@ -148,8 +175,8 @@ def normalise(folder, mapping: dict) -> dict:
     f = next(iter(sorted(Path(folder).rglob(mapping["table_file"]))), None)
     if f is None:
         raise ImportProblem(f"{mapping['table_file']} is not in the folder")
-    data = json.loads(f.read_text())
-    code = next(iter(sorted(Path(folder).rglob("girdle_rules_v1.py"))), None)
+    data, who = json.loads(f.read_text()), manifest(folder)
+    code = next(iter(sorted(Path(folder).rglob(who["files"]["rules_code"]))), None)
     const = python_constants(code.read_text())["constants"] if code else {}
     get = lambda p: _at(const, p.split(":", 1)[1]) if ":" in p else _at(data, p)
     iv = mapping["independent"]
@@ -198,7 +225,7 @@ def normalise(folder, mapping: dict) -> dict:
                     "given_as": r["angle_type"], "derived_from": d})
     if len({r["quantity"] for r in out}) != len(out):
         raise ImportProblem("a quantity is mapped twice")
-    return {"format": "hgpt.a41_rules/1", "status": "IMPORTED_UNVERIFIED", "role": mapping["role"], "table_sha256": sha256(f), "independent": {k: iv[k] for k in ("quantity", "zero", "plane")}, "rules": out}
+    return {"format": "hgpt.a41_rules/1", "set": who["name"], "follows": who["follows"], "status": "IMPORTED_UNVERIFIED", "role": mapping["role"], "table_sha256": sha256(f), "independent": {k: iv[k] for k in ("quantity", "zero", "plane")}, "rules": out}
 
 
 def as_prior(rules: dict, base: dict, evidence: dict) -> dict:
@@ -217,10 +244,35 @@ def as_prior(rules: dict, base: dict, evidence: dict) -> dict:
     p, free = copy.deepcopy(base), base.get("no_prior", [])
     used = [r for r in rules["rules"] if r["quantity"] not in free]
     p["table"] = {r["quantity"]: {"at": r["at"], "value": r["value"]} for r in used}
-    p.update(id="a41_rule_table_v1", status="IMPORTED_UNVERIFIED", sources=sorted({"a41_rule_table_v1"} | {q for r in used for q in r["derived_from"] or ()}), table_sha256=rules["table_sha256"])
+    name = f"{rules.get('set', 'a41')}_rule_table_v1"
+    p.update(id=name, status="IMPORTED_UNVERIFIED", sources=sorted({name} | {q for r in used for q in r["derived_from"] or ()}), table_sha256=rules["table_sha256"])
     p["not_used"] = [r["quantity"] for r in rules["rules"] if r["quantity"] in free]
     p["origin_not_stated"] = [r["quantity"] for r in used if r["derived_from"] is None]
     return p
+
+
+def compare_sets(old: dict, new: dict, step=5.0) -> list[dict]:
+    """What one imported set of rules changes against another: per angle the largest difference where both say something, and what only one of them has."""
+    a, b = ({r["quantity"]: r for r in q["rules"]} for q in (old, new))
+    if any(old["independent"][k] != new["independent"][k] for k in ("quantity", "zero", "plane")):
+        raise ImportProblem("the two sets count the elevation of the arm differently; they cannot be compared number by number")
+    out = []
+    for q in QUANTITIES:
+        if q not in a and q not in b:
+            continue
+        row = {"quantity": q, "only_in": None if q in a and q in b else (old if q in a else new).get("set", "a41")}
+        if row["only_in"] is None:
+            lo, hi = max(a[q]["at"][0], b[q]["at"][0]), min(a[q]["at"][-1], b[q]["at"][-1])
+            if lo < hi:
+                e = np.unique(np.r_[np.arange(lo, hi, step), hi])
+                d = np.interp(e, b[q]["at"], b[q]["value"]) - np.interp(e, a[q]["at"], a[q]["value"])
+                i = int(np.abs(d).argmax())
+                row.update(compared_deg=[lo, hi], largest_difference=round(float(d[i]), 2), at_deg=round(float(e[i]), 1), mean_difference=round(float(d.mean()), 2))
+            else:
+                row["compared_deg"] = None
+            row["changed"] = [k for k in ("convention", "source", "given_as", "derived_from") if a[q][k] != b[q][k]]
+        out.append(row)
+    return out
 
 
 def compare_curves(rules: dict, series: dict, min_elevation=30.0) -> list[dict]:

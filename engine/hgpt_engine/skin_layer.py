@@ -163,10 +163,12 @@ class SkinLayer:
             u = np.maximum(u, self.crease * self.fold_opening(X))
         return u
 
-    def relax_sequence(self, Xs, Fs, reliefs=None):
+    def relax_sequence(self, Xs, Fs, reliefs=None, index=None, loop=True):
         """Skin for a run of neighbouring poses: solved one after the other, then once more close to its own
-        path smoothed over time, so that the skin never picks a different slide from one pose to the next."""
+        path smoothed over time, so that the skin never picks a different slide from one pose to the next.
+        ``index``: the pose every frame of the exercise shows (:mod:`timeline`); without it the poses follow each other as given and the ends are held."""
         from .lattice import polar
+        from .timeline import weights
         o, state, Y, rec, E = self.o, None, [], [], []
         reliefs = [None] * len(Xs) if reliefs is None else reliefs
         again = len(Xs) >= 3 and o["time_passes"] > 0
@@ -182,13 +184,16 @@ class SkinLayer:
         if not again:
             return self._carried(Y, rec)
         R = [polar(self._smooth(F))[0] for F in Fs]
+        if index is None:
+            i = np.clip(np.arange(len(Xs))[:, None] + np.arange(-6, 7)[None], 0, len(Xs) - 1)      # the end poses are held
+            Wt, k = np.zeros((len(Xs),) * 2), np.exp(-0.5 * (np.arange(-6, 7) / o["time_sigma"]) ** 2)
+            np.add.at(Wt, (np.repeat(np.arange(len(Xs)), 13), i.ravel()), np.tile(k / k.sum(), len(Xs)))
+        else:
+            Wt = weights(index, len(Xs), o["time_sigma"], loop)
         for _ in range(o["time_passes"]):
             slide = np.stack([np.einsum("cji,cj->ci", Rk, y - X) for Rk, y, X in zip(R, Y, Xs)])
-            q = np.arange(-6, 7)
-            k = np.exp(-0.5 * (q / o["time_sigma"]) ** 2)
-            i = np.clip(np.arange(len(Xs))[:, None] + q[None], 0, len(Xs) - 1)      # the end poses are held
-            slide = np.tensordot(k / k.sum(), slide[i], axes=(0, 1))
-            ease = np.tensordot(k / k.sum(), np.stack(E)[i], axes=(0, 1))          # spots that had to be smoothed stay so in the neighbouring poses
+            slide = np.tensordot(Wt, slide, axes=(1, 0))
+            ease = Wt @ np.stack(E)                              # spots that had to be smoothed stay so in the neighbouring poses
             Y, new, E = [], [], []
             for f, (X, F) in enumerate(zip(Xs, Fs)):
                 y, r = self.relax(X, F, (None, np.zeros(len(X), bool), ease[f]), X + np.einsum("cij,cj->ci", R[f], slide[f]), **({} if reliefs[f] is None else {"relief": reliefs[f]}))
@@ -214,11 +219,11 @@ class SkinLayer:
         return out
 
     def carry(self, y):
-        """Each such spot turned and shifted as a whole with the skin around it; nothing else moves. Where the skin belongs to the hidden fold a spot is a small
-        dent that only the closed fold explains: as the fold opens it is spread evenly inside the skin around it instead."""
+        """Each such spot turned and shifted as a whole with the skin around it; nothing else moves. On a model with a hidden fold a spot between arm and trunk is
+        a small dent that only the closed pair of walls explains: as they part it is spread evenly inside the skin around it instead."""
         y = np.array(y, float)
         new = y.copy()
-        free = self.crease * self.fold_opening(y) if self.crease is not None else None
+        free = self.opened(y) if self.crease is not None else None
         for k, near in self.spots:
             a, b = self.P[near] - self.P[near].mean(0), y[near] - y[near].mean(0)
             U, _, V = np.linalg.svd(a.T @ b)

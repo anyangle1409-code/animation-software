@@ -8,7 +8,8 @@ vertices, their hand-over weights and the solved skin for each distinct pose, pl
 Garments (package role "garment") are carried by the same flesh and stored alongside.
 ``--solver v03`` repeats the settings of engine v0.3 exactly (15 muscles, no tension in stretched muscles, no hidden fold). The default uses the
 27 muscles, the tension, and the hidden fold between arm and trunk when the package is an adapted copy that has one (tools/make_fold.py).
-``--state DIR`` keeps the solved flesh of every pose, so the skin can be worked on without solving the flesh again.
+Every pose is solved twice: at rest, then near its own path evened out over the exercise's timeline, because tissue is damped and cannot snap into a fold.
+``--state DIR`` keeps the solved flesh of every pose (both times), so the skin can be worked on without solving the flesh again.
 ``--skin time_passes=0,bend_open_mm=25`` tries other settings of the skin step (hgpt_engine/skin_layer.py); they are written into the result's record.
 ``--warm DIR`` starts every pose from the flesh of a nearly identical motion (same frame numbers); it is still solved to the same tolerance.
 """
@@ -17,6 +18,7 @@ from __future__ import annotations
 import json
 import sys
 import time
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +32,7 @@ from hgpt_engine.ownership import make_evaluator                 # noqa: E402
 from hgpt_engine.skeleton import Skeleton                        # noqa: E402
 from hgpt_engine.skeleton_checks import interpolate_basis, motion_bases  # noqa: E402
 from hgpt_engine import skin_layer, tissue                      # noqa: E402
+from hgpt_engine.timeline import closes                        # noqa: E402
 
 
 def distinct(bases, names, tol=1e-7):
@@ -93,14 +96,7 @@ def main(a):
         poses = [p for p in poses if p[0] in w]
     print(f"{sk.meta.get('model', '')} {side}: {len(T.lattice)} cells, {len(T.idx)} skin vertices, {len(poses)} distinct poses, set-up {time.time() - t0:.1f}s", flush=True)
     leak = float(np.abs(T.skin(T.lattice.q, ev.pose({})) - rest[T.idx]).max() * 1000)
-    # order by how far the arm is raised, so that every solve starts from its neighbour
-    gh, ej = T.L["GH"], T.L["EJC"]
-
-    def height(b):
-        P = ev.pose(b)
-        D = P[bones[2]] @ np.linalg.inv(sk.bones[bones[2]].rest)
-        return float((D[:3, :3] @ (ej - gh))[2])
-    poses.sort(key=lambda p: height(p[1]))
+    poses.sort(key=lambda p: p[0])                               # in the order of the exercise, so that every solve starts from its neighbour
     state = Path(opt["state"]) if "state" in opt else None
     if state:
         state.mkdir(parents=True, exist_ok=True)
@@ -116,9 +112,10 @@ def main(a):
     if not cached(poses[0][0]) and near(poses[0][0]) is None:
         for u in np.linspace(0, 1, 7)[1:]:
             x, info = T.solve(ev.pose(interpolate_basis({}, poses[0][1], u)), x, iterations=15)
-    res, rec, vol, flesh = {}, [], T.lattice.rest_volume_share(), []
-    for f, b in poses:
-        P = ev.pose(b)
+    res, rec, vol, flesh, xs = {}, [], T.lattice.rest_volume_share(), [], []
+    Ps = [ev.pose(b) for _, b in poses]
+    share = lambda x: round(float((np.linalg.det(T.lattice.deformation(x)) * vol).sum()), 4)
+    for (f, b), P in zip(poses, Ps):
         if cached(f):
             x, info = np.load(kept(f)), {"iterations": 0, "inverted_cells": int((np.linalg.det(T.lattice.deformation(np.load(kept(f)))) <= 0).sum())}
         else:
@@ -126,16 +123,39 @@ def main(a):
             x, info = T.solve(P, x if w is None else w, iterations=45 if not rec else 30)
             if state:
                 np.save(kept(f), x)
-        info["flesh_volume_ratio"] = round(float((np.linalg.det(T.lattice.deformation(x)) * vol).sum()), 4)
+        info["flesh_volume_ratio"] = share(x)
         rec.append({"frame": f, "flesh": info})
+        xs.append(x)
         print(f"  frame {f:g} {info}, {time.time() - t0:.0f}s", flush=True)
-        if "flesh-only" not in opt:
+    # which pose every frame shows, as far as it is among those solved here; between-frame poses are shown by none and stay at rest
+    at = {f: i for i, (f, _) in enumerate(poses)}
+    shown = [at[float(reps[i])] for i in index if float(reps[i]) in at]
+    loop = "frames" not in opt and closes(B[0], B[-1])
+    if T.opt["steady"] and len(poses) > 2:                       # once more near the path evened out over time
+        tag = zlib.crc32(json.dumps([[f for f, _ in poses], shown, loop]).encode())
+        again = state / f"steady_{T.opt['steady']:g}_{T.opt['steady_weight']:g}_{tag:08x}" if state else None
+        if again:
+            again.mkdir(exist_ok=True)
+        path = T.evened(xs, Ps, shown, loop)
+        for i, ((f, _), P) in enumerate(zip(poses, Ps)):
+            q = again / f"x_{f:g}.npy" if again else None
+            if q is not None and q.exists() and np.load(q, mmap_mode="r").shape == xs[i].shape:
+                x, info = np.load(q), {"iterations": 0, "inverted_cells": int((np.linalg.det(T.lattice.deformation(np.load(q))) <= 0).sum())}
+            else:
+                x, info = T.solve(P, path[i], iterations=30, near=(path[i], T.opt["steady_weight"]))
+                if q is not None:
+                    np.save(q, x)
+            info.update(flesh_volume_ratio=share(x), largest_change_mm=round(float(np.linalg.norm(x - xs[i], axis=1)[T._watch if hasattr(T, "_watch") else slice(None)].max()) * 1000, 2))
+            rec[i]["steadied"], xs[i] = info, x
+            print(f"  frame {f:g} steadied {info}, {time.time() - t0:.0f}s", flush=True)
+    if "flesh-only" not in opt:
+        for x, P in zip(xs, Ps):
             flesh.append((T.skin(x, P), T.skin_gradient(x), T.relief(P)))
             for g in worn.values():
                 g[1].append(T.skin(x, P, g[0]))
     if "flesh-only" in opt:
         return
-    Y, sk_rec = K.relax_sequence(*zip(*flesh))
+    Y, sk_rec = K.relax_sequence(*zip(*flesh), **({"index": shown, "loop": loop} if new else {}))
     for r, y, s in zip(rec, Y, sk_rec):
         res[r["frame"]], r["skin"] = y, s
         print(f"  frame {r['frame']:g} skin {s}", flush=True)

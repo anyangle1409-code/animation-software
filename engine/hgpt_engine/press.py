@@ -83,9 +83,9 @@ class ExerciseGenerator2:
         k = self.d["keyposes"][name]
         return np.array([float(k.get(s, k.get("both"))[f]) for f in self.fields])
 
-    def _pose(self, s, q):
+    def _pose(self, s, q, way=0.0):
         kw = dict(zip(("flexion", "lean_in", "lean_forward", "flare", "handle_yaw" if "handle_yaw" in self.fields else "palm_yaw", "wrist_extension"), q))
-        return self.chain.pose(s, **kw)
+        return self.chain.pose(s, **kw, **({"way": way} if way else {}))
 
     def _height(self, info):
         return (info.get("handle") or info["wjc"])[int(np.argmax(np.abs(self.sk.up)))]
@@ -120,8 +120,31 @@ class ExerciseGenerator2:
                 return (a, 1.0 if a["start"] != a["end"] else 0.0)
         raise ExerciseError(f"frame {frame} outside the timeline")
 
+    def way_at(self, frame):
+        """0 while the weight is raised, 1 while it is lowered, and softly from one to the other while it is held. A loop: the last phase leads to the first."""
+        if not getattr(self.chain.girdle, "load", 0):
+            return 0.0
+        tl = self.d["timeline"]
+        ph, tau = self.phase_at(frame)
+        i = tl.index(ph)
+
+        def direction(q):                                        # +1 up, -1 down, 0 held
+            if q["start"] == q["end"]:
+                return 0
+            a, b = (self._height(self._pose("R", self._spec(q[k], "R"))[2]) for k in ("start", "end"))
+            return 1 if b > a else -1
+        d = direction(ph)
+        if d:
+            return 0.0 if d > 0 else 1.0
+        before = next(x for x in (direction(tl[(i - k) % len(tl)]) for k in range(1, len(tl) + 1)) if x)
+        after = next(x for x in (direction(tl[(i + k) % len(tl)]) for k in range(1, len(tl) + 1)) if x)
+        a, b = (0.0 if x > 0 else 1.0 for x in (before, after))
+        n = ph["to"] - ph["from"] + 2                            # the hold with its two neighbours
+        return a + (b - a) * EASINGS["minimum_jerk"]((frame - ph["from"] + 1) / n)
+
     def solve_frame(self, frame):
         ph, tau = self.phase_at(frame)
+        way = self.way_at(frame)
         world, heads, info = {}, {}, {"frame": frame, "phase": ph.get("name", "")}
         for s in ("R", "L"):
             a, b = ph["start"], ph["end"]
@@ -136,7 +159,7 @@ class ExerciseGenerator2:
                     t, u = self.paths[(b, a, s)]
                     v = 1 - float(np.interp(1 - tau, t, u))
                 q = self._spec(a, s) + (self._spec(b, s) - self._spec(a, s)) * v
-            w, h, i = self._pose(s, q)
+            w, h, i = self._pose(s, q, way)
             world.update(w)
             heads.update(h)
             i["spec"] = dict(zip(self.fields, q.tolist()))

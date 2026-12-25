@@ -1,11 +1,13 @@
-"""Import the files of the earlier shoulder investigation ("a41"), if and when they are supplied. See docs/A41_IMPORT.md.
+"""Import the movement rules of the other investigation ("a41", "a42", ...), if and when they are supplied. See docs/A41_IMPORT.md.
 
     python3 tools/import_a41.py --list                                   what is needed, in which format
     python3 tools/import_a41.py FOLDER [--out DIR]                       what is there, what is missing
     python3 tools/import_a41.py FOLDER --template MAPPING.json           writes an empty mapping to fill in
     python3 tools/import_a41.py FOLDER --mapping MAPPING.json --out DIR  reads the rule table through the mapping
+    python3 tools/import_a41.py FOLDER --names a42                       writes hgpt_import.json into the folder: which file plays which part in this set
+    python3 tools/import_a41.py --compare OLD_rules.json NEW_rules.json  what one imported set changes against another
 
-With ``--mapping`` the output is ``a41_rules.json`` and, for a table that guides the motion, ``girdle_prior_a41.json`` for
+With ``--mapping`` the output is ``<set>_rules.json`` and, for a table that guides the motion, ``girdle_prior_<set>.json`` for
 ``tools/generate_motion.py --prior``. For a table that judges, add ``--motion MOTION.json --profile PROFILE.json`` to compare a motion with it.
 Python files are parsed, never run. Nothing is overwritten.
 """
@@ -39,12 +41,26 @@ def main(a):
     opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
     if "--list" in a or not a:
         return show_needed()
+    if a[0] == "--compare":
+        try:
+            rows = a41.compare_sets(*(json.loads(Path(p).read_text()) for p in a[1:3]))
+        except a41.ImportProblem as e:
+            raise SystemExit(f"not compared: {e}") from None
+        for r in rows:
+            print(f"{r['quantity']:24s} " + (f"only in {r['only_in']}" if r["only_in"] else "no common elevations" if r["compared_deg"] is None else
+                                             f"largest difference {r['largest_difference']:+.1f} deg at {r['at_deg']:g} deg, mean {r['mean_difference']:+.1f}") + (f"; also changed: {', '.join(r['changed'])}" if r.get("changed") else ""))
+        return
     folder = Path(a[0])
     if not folder.is_dir():
         raise SystemExit(f"{folder} is not a folder")
     if "template" in opt:
         return write(opt["template"], a41.template())
-    inv = a41.inventory(folder)
+    if "names" in opt:
+        return write(folder / a41.MANIFEST, a41.manifest_template(opt["names"]))
+    try:
+        inv, name = a41.inventory(folder), a41.manifest(folder)["name"]
+    except a41.ImportProblem as e:
+        raise SystemExit(f"not imported: {e}") from None
     for q in inv:
         print(("found    " if q["found"] else "MISSING  ") + q["file"])
         for p in q["problems"] if q["found"] else ["needed: " + q["format"]]:
@@ -53,7 +69,7 @@ def main(a):
     print(f"{n} of {len(inv)} files found")
     if "mapping" not in opt:
         if "out" in opt:
-            write(Path(opt["out"]) / "a41_inventory.json", inv)
+            write(Path(opt["out"]) / f"{name}_inventory.json", inv)
         return
     if "out" not in opt:
         raise SystemExit("--mapping needs --out DIR")
@@ -63,9 +79,9 @@ def main(a):
         guide = a41.as_prior(rules, json.loads((DATA / "girdle_prior_v2.json").read_text()), json.loads((DATA / "evidence_v1.json").read_text())) if rules["role"] == "generator" else None
     except a41.ImportProblem as e:
         raise SystemExit(f"not imported: {e}") from None
-    write(out / "a41_rules.json", rules)
+    write(out / f"{name}_rules.json", rules)
     if guide:
-        write(out / "girdle_prior_a41.json", guide)
+        write(out / f"girdle_prior_{name}.json", guide)
         if guide["origin_not_stated"]:
             print("note: the origin of these rules is not stated, so the reference check may not be independent of them:", ", ".join(guide["origin_not_stated"]))
         if guide["not_used"]:
@@ -76,7 +92,7 @@ def main(a):
         from hgpt_engine.skeleton_checks import motion_bases
         sk = Skeleton.from_profile(opt["profile"])
         rows = a41.compare_curves(rules, reference.girdle_series(sk, [sk.fk(b) for b in motion_bases(json.loads(Path(opt["motion"]).read_text()))]))
-        write(out / "a41_comparison.json", rows)
+        write(out / f"{name}_comparison.json", rows)
         for r in rows:
             print(f"{r['quantity']:24s} {r['side']}  " + ("no frame inside the table" if "frame" not in r else f"largest difference {r['difference']:+.1f} deg at frame {r['frame']} ({'no deviation stated, information only' if r['inside'] is None else 'inside its band' if r['inside'] else 'OUTSIDE its band'})"))
 

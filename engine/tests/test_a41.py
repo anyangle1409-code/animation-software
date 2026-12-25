@@ -142,3 +142,50 @@ def test_tool(folder, tmp_path):
     r = run(folder, "--mapping", m, "--out", tmp_path / "o")
     assert r.returncode == 0 and json.loads((tmp_path / "o" / "girdle_prior_a41.json").read_text())["status"] == "IMPORTED_UNVERIFIED"
     assert run(folder, "--mapping", m, "--out", tmp_path / "o").returncode, "nothing is overwritten"
+
+
+# ------------------------------------------------------------------ a second set with its own file names
+@pytest.fixture
+def second(tmp_path):
+    f = tmp_path / "a42"
+    f.mkdir()
+    (f / "rules_of_november.json").write_text(json.dumps({"elev": [20, 60, 100, 150], "scapula": {"up": [-5.0, 2.0, 18.0, 32.0]}, "tilt": [0, 1, 2, 3]}))
+    (f / a41.MANIFEST).write_text(json.dumps({"format": "hgpt.rule_set/1", "name": "a42", "follows": "a41", "files": {"rule_table": "rules_of_november.json"}}))
+    return f
+
+
+def test_a_later_set_brings_its_own_file_names_and_is_compared_with_the_first(folder, second):
+    inv = {q["key"]: q for q in a41.inventory(second)}
+    assert inv["rule_table"]["found"] and inv["rule_table"]["file"] == "rules_of_november.json" and not inv["rules_code"]["found"]
+    m = mapping()
+    m["table_file"] = "rules_of_november.json"
+    m["rules"].append({**m["rules"][0], "quantity": "ST_posterior_tilt", "path": "tilt", "angle_type": "change_from_rest"})
+    new, old = a41.normalise(second, m), a41.normalise(folder, mapping())
+    assert (old["set"], new["set"], new["follows"]) == ("a41", "a42", "a41")
+    assert a41.as_prior(new, BASE, EVIDENCE)["id"] == "a42_rule_table_v1"
+    d = {r["quantity"]: r for r in a41.compare_sets(old, new)}
+    assert d["ST_posterior_tilt"]["only_in"] == "a42"
+    r = d["ST_upward_rotation"]
+    assert r["compared_deg"] == [20, 140] and r["at_deg"] == 100 and r["largest_difference"] == 3.0 and r["changed"] == []
+    with pytest.raises(a41.ImportProblem, match="differently"):
+        a41.compare_sets(old, {**new, "independent": {**new["independent"], "zero": "arm hanging"}})
+
+
+def test_a_manifest_that_names_nonsense_is_refused(second):
+    for bad, word in (({"format": "hgpt.rule_set/1", "name": ""}, "name"), ({"format": "x", "name": "a42"}, "format"), ({"format": "hgpt.rule_set/1", "name": "a42", "files": {"magic": "x"}}, "unknown parts")):
+        (second / a41.MANIFEST).write_text(json.dumps(bad))
+        with pytest.raises(a41.ImportProblem, match=word):
+            a41.inventory(second)
+
+
+def test_the_tool_reads_a_later_set(folder, second, tmp_path):
+    run = lambda *a: subprocess.run([sys.executable, str(ROOT / "tools" / "import_a41.py"), *map(str, a)], capture_output=True, text=True)
+    m = mapping()
+    (tmp_path / "m1.json").write_text(json.dumps(m))
+    (tmp_path / "m2.json").write_text(json.dumps({**m, "table_file": "rules_of_november.json"}))
+    for f, q in ((folder, "m1.json"), (second, "m2.json")):
+        r = run(f, "--mapping", tmp_path / q, "--out", tmp_path / "out")
+        assert r.returncode == 0, r.stderr
+    assert (tmp_path / "out" / "a42_rules.json").exists() and (tmp_path / "out" / "girdle_prior_a42.json").exists()
+    r = run("--compare", tmp_path / "out" / "a41_rules.json", tmp_path / "out" / "a42_rules.json")
+    assert r.returncode == 0 and "+3.0 deg at 100 deg" in r.stdout

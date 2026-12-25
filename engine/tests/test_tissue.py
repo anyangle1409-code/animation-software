@@ -88,6 +88,24 @@ def test_bending_keeps_volume_and_does_not_fold():
     assert abs(mo.signed_volume(soft[2], T) / v0 - 1) > abs(v1 / v0 - 1)
 
 
+def test_flesh_can_be_held_near_a_path_as_strongly_as_asked():
+    """The second solve of every pose: near its own path it changes nothing where the path already is at rest, and it follows the path where it is held firmly."""
+    V, T = box((-.03, -.03, 0), (.03, .03, .20), 8)
+    L = lt.Lattice(V, T, (-.05, -.05, -.02), (.05, .05, .22), h=.0125)
+    fixed = (L.q[:, 2] < .04) | (L.q[:, 2] > .16)
+    S = lt.ElasticSolver(L, np.ones(len(L)), np.full(len(L), 4.0), fixed)
+    tgt = L.q + np.where(L.q[:, 2:] > .10, [.03, 0, 0], 0.0)
+    at_rest, _ = S.solve(L.q, tgt[S.fixed], [], iterations=200, tol=1e-8)
+    again, _ = S.solve(at_rest, tgt[S.fixed], [], iterations=60, tol=1e-8, near=(at_rest, 20.0))
+    assert np.abs(again - at_rest).max() < 2e-6
+    off = at_rest + [0, .004, 0]
+    off[fixed] = at_rest[fixed]
+    way = [np.abs(S.solve(at_rest, tgt[S.fixed], [], iterations=200, tol=1e-8, near=(off, w))[0] - off)[~fixed].mean() for w in (0.05, 1.0, 20.0, 2000.0)]
+    assert way[0] > way[1] > way[2] > way[3] and way[3] < 1e-5
+    free, _ = S.solve(L.q, tgt[S.fixed], [], iterations=200, tol=1e-8)
+    assert np.abs(free - at_rest).max() < 1e-9, "without a path the solver is what it was"
+
+
 def test_zero_motion_gives_zero_displacement():
     V, T = box((0, 0, 0), (.08, .06, .15))
     L = lt.Lattice(V, T, (-.02, -.02, -.02), (.10, .08, .17))
@@ -155,3 +173,34 @@ def test_the_armpit_ligament_is_slack_in_the_standing_pose():
         seen[a] = np.linalg.norm(f(P) - P, axis=1)
     assert (seen[0.0] == 0).all() and (seen[24.0] == 0).all() and (seen[50.0] == 0).all()
     assert seen[95.0] == pytest.approx(DEFAULTS["ligament_mm"] / 1000, rel=1e-6) and (seen[170.0] == seen[95.0]).all()
+
+
+def test_standing_creases_fade_in_the_crook_of_a_closing_elbow_only():
+    from types import SimpleNamespace
+
+    import synthetic
+    from hgpt_engine.tissue import DEFAULTS, V03, ShoulderTissue
+    sk = synthetic.calibrated()
+    rest, fwd = sk.fk({}), np.asarray(sk.forward, float)
+    L = {k: sk.landmark_world(rest, f"{k}_R") for k in ("GH", "EJC", "WJC")}
+    hum = float(np.linalg.norm(L["EJC"] - L["GH"]))
+    up = (L["GH"] - L["EJC"]) / hum
+    front = fwd - (fwd @ up) * up
+    front /= np.linalg.norm(front)
+    P = np.array([L["EJC"] + 0.04 * front, L["EJC"] - 0.04 * front, L["EJC"] + 0.04 * front + 0.6 * hum * up])       # crook, elbow tip, biceps
+    b = sk.side_bone("forearm", "R")
+    me = SimpleNamespace(sk=sk, s="R", L=L, hum=hum, opt=DEFAULTS, bone={"upperarm": sk.side_bone("upperarm", "R")}, idx=np.arange(3), body=SimpleNamespace(P=P))
+
+    def closed(deg):
+        X, W = np.eye(4), np.eye(4)
+        axis = np.cross(up, front)
+        X[:3, :3] = min((axis_angle(axis, s * deg) for s in (1, -1)), key=lambda R: -float((R @ (L["WJC"] - L["EJC"])) @ front))      # towards the front
+        X[:3, 3] = L["EJC"] - X[:3, :3] @ L["EJC"]
+        W[:3] = np.asarray(sk.bones[b].rest)[:3]
+        return sk.fk({b: np.linalg.inv(W) @ X @ W})
+    share = {d: ShoulderTissue.crook(me, closed(d)) for d in (0, 20, 45, 90)}
+    assert (share[0] == 0).all() and (share[20] == 0).all()                    # the standing model and small bends keep every crease
+    assert 0.1 < share[45][0] < 0.9 and share[90][0] > 0.99
+    assert (share[90][1:] == 0).all()                                          # neither the tip of the elbow nor the biceps loses its shape
+    me.opt = {**DEFAULTS, **V03}
+    assert (ShoulderTissue.crook(me, closed(90)) == 0).all()                    # v0.3 stays as it was

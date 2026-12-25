@@ -1,0 +1,738 @@
+{
+ "id": "hgpt_check_register_v1",
+ "status": "DRAFT",
+ "note": "What every check measures, where its limits come from and what it cannot see. basis: definition = follows from what the thing is; published = a published figure, read from an abstract or excerpt; derived = worked out from published figures; assumption = chosen for the reason given, provisional. sources: records of the evidence register. The first pattern that fits an identifier counts.",
+ "checks": [
+  {
+   "ids": "joint.gap.*",
+   "measures": "distance between the two bones at the centre of a joint of the shoulder girdle, every frame",
+   "basis": "definition",
+   "why": "bones of one joint stay together; 1 mm is far below what can be seen",
+   "sources": [],
+   "blind": "the joint centre itself is a landmark placed by rule"
+  },
+  {
+   "ids": "joint.gap_between_frames.*",
+   "measures": "the same half-way between two frames",
+   "basis": "definition",
+   "why": "as at the frames themselves",
+   "sources": [],
+   "blind": "only the middle between two frames is looked at"
+  },
+  {
+   "ids": "scapula.into_ribs",
+   "measures": "how much nearer the seven points of the shoulder blade come to the modelled rib cage than standing",
+   "basis": "assumption",
+   "why": "5 mm is about the thickness of the muscle layer between blade and ribs that can give way; 12 mm more than that layer",
+   "sources": [],
+   "blind": "the rib cage is a smooth model fitted from body measures, not a scan: a contact is no proof that bone meets bone"
+  },
+  {
+   "ids": "scapula.off_ribs",
+   "measures": "how much farther any of the seven points moves away from the ribs than standing",
+   "basis": "assumption",
+   "why": "as into_ribs; the outer border tips up in healthy arms too, which is why winging is judged on its own row",
+   "sources": [],
+   "blind": "the outer border counts as much as the inner one"
+  },
+  {
+   "ids": "scapula.winging",
+   "measures": "the same for the inner border and the lower tip only, where a winged shoulder blade shows",
+   "basis": "assumption",
+   "why": "same limits as off_ribs; clinical texts define winging at these two places without a number of millimetres",
+   "sources": [],
+   "blind": "static smooth rib model; breathing and rib movement are not modelled"
+  },
+  {
+   "ids": "scapula.absolute_gap",
+   "measures": "smallest distance of the shoulder blade from the modelled ribs",
+   "basis": "definition",
+   "why": "bone lies outside bone; 1 mm for rounding",
+   "sources": [],
+   "blind": "as into_ribs"
+  },
+  {
+   "ids": "elbow.sideways*",
+   "measures": "tilt of the forearm out of the plane in which the elbow hinges",
+   "basis": "definition",
+   "why": "the elbow is a hinge; 2 degrees are below what the landmarks can tell",
+   "sources": [],
+   "blind": "the hinge axis follows from landmarks of the elbow that are placed by rule"
+  },
+  {
+   "ids": "elbow.each_repetition",
+   "measures": "the same, for each repetition on its own",
+   "basis": "definition",
+   "why": "as elbow.sideways",
+   "sources": [],
+   "blind": "as elbow.sideways"
+  },
+  {
+   "ids": "elbow.plane_smooth",
+   "measures": "change of the turning of the hinge axis from frame to frame",
+   "basis": "assumption",
+   "why": "2 degrees at 20 frames per second is about the smallest jerk that is seen",
+   "sources": [],
+   "blind": "says nothing about whether the plane itself is right"
+  },
+  {
+   "ids": "elbow.soft_lockout",
+   "measures": "smallest bend of the elbow",
+   "basis": "assumption",
+   "why": "rule of the exercise: the arm is straightened but not forced",
+   "sources": [],
+   "blind": "the bend counts from the landmarks, not from the look of the arm"
+  },
+  {
+   "ids": "press.forearm_vertical",
+   "measures": "lean of the forearm from the vertical through the weight",
+   "basis": "assumption",
+   "why": "rule of the exercise: the weight stays over the elbow",
+   "sources": [],
+   "blind": "the mass of the arm is left out"
+  },
+  {
+   "ids": "symmetry.arm_height",
+   "measures": "difference between the two arms' elevation",
+   "basis": "assumption",
+   "why": "rule of the exercise",
+   "sources": [],
+   "blind": "says nothing about whether both are right"
+  },
+  {
+   "ids": "limits.HT.elevation",
+   "measures": "angle between upper arm and trunk",
+   "basis": "published",
+   "why": "reference ranges of healthy adults, rounded",
+   "sources": [
+    "humeral_elevation_max"
+   ],
+   "blind": "ranges are from unloaded movement"
+  },
+  {
+   "ids": "limits.EL.flexion",
+   "measures": "bend of the elbow",
+   "basis": "published",
+   "why": "reference ranges of healthy adults, rounded",
+   "sources": [],
+   "blind": "only the ranges were available, not the raw data"
+  },
+  {
+   "ids": "limits.S*.*",
+   "measures": "angles of collarbone and shoulder blade",
+   "basis": "published",
+   "why": "widest values found for healthy adults, rounded",
+   "sources": [
+    "ludewig_reynolds_2009_clavicle",
+    "scapula_rest_posture"
+   ],
+   "blind": "unloaded movement; read from abstracts"
+  },
+  {
+   "ids": "limits.FA.rotation",
+   "measures": "turning of the forearm",
+   "basis": "published",
+   "why": "comfortable bound = narrowest, hard bound = widest figure found",
+   "sources": [
+    "forearm_wrist_range"
+   ],
+   "blind": "the wrist landmarks are estimates on the hand bone: certain to about 10 degrees only"
+  },
+  {
+   "ids": "limits.WR.*",
+   "measures": "bending of the wrist",
+   "basis": "published",
+   "why": "comfortable bound = narrowest, hard bound = widest figure found",
+   "sources": [
+    "forearm_wrist_range"
+   ],
+   "blind": "as FA.rotation"
+  },
+  {
+   "ids": "reference.*",
+   "measures": "angles of the shoulder girdle and the elbow against published means",
+   "basis": "published",
+   "why": "one and one and a half of the published bands",
+   "sources": [
+    "mcclure_2001_scapula",
+    "sahara_2007_clavicle_ac",
+    "inclinometer_rhythm_2012",
+    "vanroy_2005_carrying",
+    "paraskevas_2004_carrying"
+   ],
+   "blind": "people raising an empty arm; no measurement of a loaded standing dumbbell press was found"
+  },
+  {
+   "ids": "motion.speed",
+   "measures": "fastest turning of any bone",
+   "basis": "assumption",
+   "why": "a controlled press stays well below 300 degrees per second",
+   "sources": [],
+   "blind": "an average person's speed was not looked up"
+  },
+  {
+   "ids": "motion.jerk",
+   "measures": "largest change of acceleration, relative to the movement's own",
+   "basis": "assumption",
+   "why": "chosen so that a movement without a jump stays well below it",
+   "sources": [],
+   "blind": "relative: a movement that is jerky throughout is judged mildly"
+  },
+  {
+   "ids": "motion.loop",
+   "measures": "difference between last and first frame",
+   "basis": "definition",
+   "why": "a loop closes",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "motion.repetitions.*",
+   "measures": "largest difference between the repetitions",
+   "basis": "definition",
+   "why": "the exercise asks for equal repetitions",
+   "sources": [],
+   "blind": "people do vary; this is a demonstration"
+  },
+  {
+   "ids": "motion.foot_slide",
+   "measures": "way of the feet on the floor",
+   "basis": "definition",
+   "why": "standing feet stay where they are",
+   "sources": [],
+   "blind": "only the bone, not the sole"
+  },
+  {
+   "ids": "ownership.shoulder_blade_once",
+   "measures": "turning that helper bones pass on, relative to the shoulder blade",
+   "basis": "definition",
+   "why": "a movement may reach the skin once only",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "muscle.bone",
+   "measures": "depth of a muscle's line inside bone or ribs",
+   "basis": "definition",
+   "why": "muscles run round bones; 1 mm for the smooth bone models",
+   "sources": [],
+   "blind": "the lines stand for whole muscles; the bone shapes are simple solids"
+  },
+  {
+   "ids": "muscle.jump",
+   "measures": "way of a muscle's middle from frame to frame, beyond that of its bones",
+   "basis": "assumption",
+   "why": "5 mm between frames is a visible flick",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "muscle.pull",
+   "measures": "lever arm of a muscle against the published direction",
+   "basis": "published",
+   "why": "only the direction is compared: 3 mm keeps clear of zero",
+   "sources": [
+    "ackland_2008_lever_arms"
+   ],
+   "blind": "sizes of lever arms are not judged"
+  },
+  {
+   "ids": "skin.stretch*",
+   "measures": "99.9 % value of the lengthening of the skin's edges in a region against standing",
+   "basis": "assumption",
+   "why": "kept from v0.2: 1.6 is beyond what living skin stretches, the rest must come from sliding, which a mesh cannot show",
+   "sources": [],
+   "blind": "a mesh cannot tell stretch from sliding, so a high value is a remark on the model, not proof of a fault; no published skin strain of the armpit was obtained"
+  },
+  {
+   "ids": "skin.squeeze*",
+   "measures": "the same for shortening, as a factor",
+   "basis": "assumption",
+   "why": "kept from v0.2",
+   "sources": [],
+   "blind": "real skin folds instead of shortening; a mesh this coarse cannot fold"
+  },
+  {
+   "ids": "skin.cuts_through_itself.*",
+   "measures": "pairs of triangles of the body that cross and do not cross standing",
+   "basis": "definition",
+   "why": "skin does not pass through skin",
+   "sources": [],
+   "blind": "touching surfaces that do not cross are not counted"
+  },
+  {
+   "ids": "skin.volume",
+   "measures": "change of the whole body's volume",
+   "basis": "assumption",
+   "why": "kept from v0.3: soft tissue does not change its volume",
+   "sources": [],
+   "blind": "a gain in one place can hide a loss in another: see shape.volume.*"
+  },
+  {
+   "ids": "skin.standing_unchanged",
+   "measures": "change of the standing surface through layers that belong to the movement",
+   "basis": "definition",
+   "why": "a movement layer is silent while standing",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "armpit.web",
+   "measures": "distance of the armpit's skin from the shoulder joint, in radii of the standing arm",
+   "basis": "assumption",
+   "why": "kept from v0.3",
+   "sources": [],
+   "blind": "says nothing about the form of the skin in between"
+  },
+  {
+   "ids": "armpit.fold_*",
+   "measures": "thickness of a fold 15 mm behind its edge",
+   "basis": "assumption",
+   "why": "kept from v0.3: a fold is muscle, not a sheet of skin",
+   "sources": [],
+   "blind": "the thickness of the folds of living people was not found"
+  },
+  {
+   "ids": "armpit.hollow",
+   "measures": "depth of the hollow between the two folds",
+   "basis": "assumption",
+   "why": "kept from v0.3",
+   "sources": [],
+   "blind": "no published depth was found"
+  },
+  {
+   "ids": "armpit.pinch",
+   "measures": "opening of the sharpest inward corner",
+   "basis": "assumption",
+   "why": "kept from v0.3",
+   "sources": [],
+   "blind": "legs of 6 mm: finer creases are not seen"
+  },
+  {
+   "ids": "armpit.hook",
+   "measures": "how far the outline runs back under itself",
+   "basis": "assumption",
+   "why": "kept from v0.3",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "armpit.gap",
+   "measures": "air between two walls that face each other",
+   "basis": "assumption",
+   "why": "kept from v0.3",
+   "sources": [],
+   "blind": "walls that lie on each other are normal while the arm hangs; judged from 30 degrees on"
+  },
+  {
+   "ids": "armpit.ridge",
+   "measures": "length of sharp outward edges that the standing model does not have",
+   "basis": "assumption",
+   "why": "kept from v0.3",
+   "sources": [],
+   "blind": "depends on the size of the triangles"
+  },
+  {
+   "ids": "armpit.crease",
+   "measures": "the same for inward edges",
+   "basis": "assumption",
+   "why": "kept from v0.3",
+   "sources": [],
+   "blind": "depends on the size of the triangles; a natural skin fold counts as well"
+  },
+  {
+   "ids": "armpit.break_*",
+   "measures": "steepness with which the crest of a fold drops between parallel cuts",
+   "basis": "assumption",
+   "why": "kept from v0.3",
+   "sources": [],
+   "blind": "flawed: straight walls already measure 90 degrees minus half the raise, which is above the limit early in the press; armpit.arch_* measures the bend of the edge itself"
+  },
+  {
+   "ids": "armpit.arch_*",
+   "measures": "turn of a fold's edge between two neighbouring stretches of 5 cm",
+   "basis": "assumption",
+   "why": "a fold as thick as armpit.fold_* asks for cannot bend more tightly than a radius of 10 to 14 mm",
+   "sources": [],
+   "blind": "where no fold forms there is nothing to measure, and the row says so"
+  },
+  {
+   "ids": "armpit.cover",
+   "measures": "soft tissue over a muscle's attachment against standing",
+   "basis": "assumption",
+   "why": "kept from v0.3",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "armpit.jump",
+   "measures": "change of the hollow's volume between neighbouring moments",
+   "basis": "assumption",
+   "why": "kept from v0.3",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "armpit.stretch.*",
+   "measures": "lengthening of the skin from one armpit region into the next",
+   "basis": "assumption",
+   "why": "the limits of skin.stretch",
+   "sources": [],
+   "blind": "as skin.stretch"
+  },
+  {
+   "ids": "armpit.squeeze.*",
+   "measures": "shortening of the same",
+   "basis": "assumption",
+   "why": "the limits of skin.squeeze",
+   "sources": [],
+   "blind": "as skin.squeeze"
+  },
+  {
+   "ids": "shape.hanging",
+   "measures": "how far soft tissue sags below the straight line under the raised arm",
+   "basis": "assumption",
+   "why": "an arc of 80 and 45 mm radius over a stretch of 80 mm",
+   "sources": [],
+   "blind": "muscle that bulges there naturally counts as well"
+  },
+  {
+   "ids": "shape.dent.*",
+   "measures": "depth of a dent in the outline of the arm beyond standing",
+   "basis": "assumption",
+   "why": "half and all of the depth of the deepest natural groove of the standing arm",
+   "sources": [],
+   "blind": "grooves between tensed muscles deepen in living arms too"
+  },
+  {
+   "ids": "shape.edge.*",
+   "measures": "turn of the arm's outline within 24 mm beyond standing",
+   "basis": "assumption",
+   "why": "a visible corner starts at about 25 degrees",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "shape.step.arm",
+   "measures": "depth of a step or notch along the arm",
+   "basis": "assumption",
+   "why": "judged against the outline 8 cm to both sides",
+   "sources": [],
+   "blind": "only while the elbow bends less than 45 degrees"
+  },
+  {
+   "ids": "shape.elbow_point",
+   "measures": "distance of the point of the elbow from where the ulna puts it",
+   "basis": "derived",
+   "why": "length of the ulna's hook from dry bones, scaled with stature, plus an assumed 5 mm of skin",
+   "sources": [],
+   "blind": "the v4 adapter places the elbow's axis by the same rule: independent of the movement and of v0.2 and v0.3, not of the adapter"
+  },
+  {
+   "ids": "shape.relief.*",
+   "measures": "share of the standing relief of muscles that is left",
+   "basis": "assumption",
+   "why": "half and a third",
+   "sources": [],
+   "blind": "relief may change its form with the movement; only its strength is compared"
+  },
+  {
+   "ids": "shape.volume.upper_arm",
+   "measures": "change of the flesh of the upper arm between two planes fixed to the bone",
+   "basis": "derived",
+   "why": "a tensed arm is 5 to 10 % larger round its middle, which is 10 to 21 % more area there",
+   "sources": [],
+   "blind": "the girths are from fitness tables, not from a peer-reviewed study"
+  },
+  {
+   "ids": "shape.volume.*",
+   "measures": "change of the flesh between two planes fixed to the bones",
+   "basis": "assumption",
+   "why": "flesh keeps its volume and little of it leaves these stretches",
+   "sources": [],
+   "blind": "muscle that slides through the planes counts as a change"
+  },
+  {
+   "ids": "transfer.stretch.*",
+   "measures": "lengthening of the skin of a region whose own bones stay still",
+   "basis": "assumption",
+   "why": "15 and 30 %: skin beside a moving region gives a little",
+   "sources": [],
+   "blind": "only judged while the region's own bones move less than 1 degree and 1 mm; how far the skin of a resting belly moves in a press was not found"
+  },
+  {
+   "ids": "transfer.squeeze.*",
+   "measures": "shortening of the same",
+   "basis": "assumption",
+   "why": "as transfer.stretch",
+   "sources": [],
+   "blind": "as transfer.stretch"
+  },
+  {
+   "ids": "transfer.moved.*",
+   "measures": "way of the skin of a resting region against its own bones",
+   "basis": "assumption",
+   "why": "5 and 15 mm",
+   "sources": [],
+   "blind": "as transfer.stretch"
+  },
+  {
+   "ids": "smooth.skin.*",
+   "measures": "change of the way of a point from frame to frame, against the bone that holds it",
+   "basis": "assumption",
+   "why": "1 mm at 20 frames per second is about the smallest flick that is seen on a phone",
+   "sources": [],
+   "blind": "the tenth largest value: up to nine single points may be worse"
+  },
+  {
+   "ids": "smooth.normal.*",
+   "measures": "the same for the direction of the surface, which is what the light shows",
+   "basis": "assumption",
+   "why": "3 degrees change the brightness visibly",
+   "sources": [],
+   "blind": "as smooth.skin"
+  },
+  {
+   "ids": "standing.shape",
+   "measures": "way of the points of the standing model against its source",
+   "basis": "definition",
+   "why": "the standing look is approved: 0.01 mm is rounding",
+   "sources": [],
+   "blind": "compares the points of the source; the new points of a copy have a row of their own"
+  },
+  {
+   "ids": "standing.declared.hand",
+   "measures": "the same where a copy was changed on purpose",
+   "basis": "definition",
+   "why": "an intended difference is still a difference; only the owner can accept it",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "standing.new_points",
+   "measures": "distance of the added points of a copy from the old skin",
+   "basis": "definition",
+   "why": "a finer mesh must not change the form",
+   "sources": [],
+   "blind": "points inside the hidden folds are left out: they do not show"
+  },
+  {
+   "ids": "standing.bones",
+   "measures": "way of the rig's bones in the copy",
+   "basis": "definition",
+   "why": "no bone may be moved without permission",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "standing.volume",
+   "measures": "change of the standing body's volume",
+   "basis": "definition",
+   "why": "as standing.shape; hidden folds take a little volume away",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "standing.crossings",
+   "measures": "crossing triangles of the copy that the source does not have",
+   "basis": "definition",
+   "why": "skin does not pass through skin",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "hand.open.*",
+   "measures": "part of the handle's round that a finger leaves open",
+   "basis": "assumption",
+   "why": "the limits of grip.closed, for each finger",
+   "sources": [],
+   "blind": "thick skin over the joints counts as closing"
+  },
+  {
+   "ids": "hand.palm",
+   "measures": "share of the palm's width that lies on the handle",
+   "basis": "assumption",
+   "why": "in a power grip the palm holds against the fingers; 60 and 35 %",
+   "sources": [],
+   "blind": "the pressure is not known"
+  },
+  {
+   "ids": "hand.bend.*",
+   "measures": "sum of a finger's three joint angles against scanned hands",
+   "basis": "published",
+   "why": "1.5 and 2.5 standard deviations of the scanned hands",
+   "sources": [
+    "shimawaki_2019"
+   ],
+   "blind": "ten men, cylinders of 10 to 60 mm; between the diameters a straight line is assumed; ring and little finger were not obtained"
+  },
+  {
+   "ids": "hand.joint_centre.*",
+   "measures": "distance between the middle of a finger and the axis it turns about",
+   "basis": "assumption",
+   "why": "a third and two thirds of a finger's half width",
+   "sources": [],
+   "blind": "the middle of the skin stands for the middle of the bone"
+  },
+  {
+   "ids": "hand.thumb_root",
+   "measures": "distance of the thumb's root from its first bone",
+   "basis": "assumption",
+   "why": "as hand.joint_centre",
+   "sources": [],
+   "blind": "the lower end of the bone is estimated from the proportions of the hand"
+  },
+  {
+   "ids": "hand.thumb_pad",
+   "measures": "direction of the thumb's pad",
+   "basis": "assumption",
+   "why": "40 to 85 degrees away from the palm; no measurement of the resting thumb's pad was found",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "hand.thumb_*",
+   "measures": "thumb of the standing hand",
+   "basis": "assumption",
+   "why": "see hand.thumb_root and hand.thumb_pad",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "grip.contact",
+   "measures": "fingers that touch the handle",
+   "basis": "definition",
+   "why": "a closed grip",
+   "sources": [],
+   "blind": "touching is not holding: see hand.open.*"
+  },
+  {
+   "ids": "grip.closed",
+   "measures": "part of the handle's round that the whole hand leaves open",
+   "basis": "assumption",
+   "why": "more than half open is no grip",
+   "sources": [],
+   "blind": "one finger alone can close it: see hand.open.*"
+  },
+  {
+   "ids": "grip.thumb",
+   "measures": "distance of the thumb from handle and fingers",
+   "basis": "assumption",
+   "why": "soft skin gives 2 mm",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "grip.heads",
+   "measures": "distance of the hand from the dumbbell's heads",
+   "basis": "definition",
+   "why": "the hand holds the handle",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "grip.too_deep",
+   "measures": "depth of the hand's skin inside the dumbbell",
+   "basis": "assumption",
+   "why": "skin of a pressed hand gives a few millimetres: 2 and 4 mm",
+   "sources": [],
+   "blind": "one published value for a finger pad (about 4 mm, one participant); the palm's is assumed"
+  },
+  {
+   "ids": "equipment.body",
+   "measures": "distance of the dumbbells from everything but the hand",
+   "basis": "definition",
+   "why": "10 mm keeps clear without asking for more",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "equipment.level",
+   "measures": "lean of the handle",
+   "basis": "assumption",
+   "why": "rule of the exercise",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "equipment.pair",
+   "measures": "distance between the dumbbells",
+   "basis": "definition",
+   "why": "they do not touch",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "equipment.slip",
+   "measures": "way of the handle in the hand",
+   "basis": "definition",
+   "why": "a held handle does not slide",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "clothes.skin_through",
+   "measures": "pairs of triangles where skin shows through cloth",
+   "basis": "definition",
+   "why": "cloth lies outside the skin",
+   "sources": [],
+   "blind": "cloth is moved by rules, not by a cloth simulation"
+  },
+  {
+   "ids": "clothes.cuts_through_itself",
+   "measures": "pairs of triangles of a garment that cross and do not cross standing",
+   "basis": "definition",
+   "why": "cloth does not pass through cloth",
+   "sources": [],
+   "blind": "as clothes.skin_through"
+  },
+  {
+   "ids": "clothes.stretch*",
+   "measures": "lengthening of the threads of a garment",
+   "basis": "assumption",
+   "why": "the limits of skin.stretch: elastic sportswear stretches at least as far",
+   "sources": [],
+   "blind": "the cloth's own properties are not known"
+  },
+  {
+   "ids": "clothes.squeeze*",
+   "measures": "shortening of the same",
+   "basis": "assumption",
+   "why": "the limits of skin.squeeze",
+   "sources": [],
+   "blind": "as clothes.stretch"
+  },
+  {
+   "ids": "export.vertex_map",
+   "measures": "whether every point and triangle of the model is in the exported file",
+   "basis": "definition",
+   "why": "nothing may be lost",
+   "sources": [],
+   "blind": ""
+  },
+  {
+   "ids": "export.positions",
+   "measures": "distance between the surface of the exported file and the one that was checked, every frame and half-way between",
+   "basis": "definition",
+   "why": "1 mm is less than a pixel on a phone, 5 mm is a different shape",
+   "sources": [],
+   "blind": "the file is played by the checker's own player and by the viewer, not by every program that can open it"
+  },
+  {
+   "ids": "export.normals",
+   "measures": "difference of the surface directions, which the light follows",
+   "basis": "definition",
+   "why": "3 degrees are not seen, 10 are",
+   "sources": [],
+   "blind": "as export.positions"
+  },
+  {
+   "ids": "export.*",
+   "measures": "bones, dumbbells, shapes and length of the exported file against the checked movement",
+   "basis": "definition",
+   "why": "far below what can be seen",
+   "sources": [],
+   "blind": "as export.positions"
+  }
+ ]
+}

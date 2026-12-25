@@ -133,6 +133,34 @@ def test_a_lobe_behind_the_armpit_is_hanging_tissue(body):
     assert r["shape.hanging", "left"]["value"] == pytest.approx(base["shape.hanging", "left"]["value"], abs=0.3)
 
 
+def test_the_end_of_the_elbow_is_not_hanging_tissue(body):
+    """The point of a bent elbow stands out below the arm. That is bone; the same bow half-way up the arm would be a lobe."""
+    sk, P, T, make, base, _ = body
+
+    def drop(at):
+        def change(t, X, pose):
+            if t < 2.9:
+                return X
+            u, r, d, n = arm_frame(sk, pose, X)
+            down = np.array([0, 0, -1.0])
+            down = down - (down @ n) * n
+            under = np.maximum(r @ down / np.maximum(d * np.linalg.norm(down), 1e-9), 0)
+            return X + (0.035 * np.exp(-0.5 * ((u - at) / 0.05) ** 2) * under * (d < 0.075))[:, None] * down / np.linalg.norm(down)
+        return change
+    k = ("shape.hanging", "right")
+    tip, middle = rows(make, drop(1.0))[k], rows(make, drop(0.55))[k]
+    assert middle["value"] > base[k]["value"] + 6, "the same bow at the middle of the arm counts"
+    assert tip["value"] < base[k]["value"] + 3 and tip["level"] == base[k]["level"]
+
+
+def test_an_arm_without_a_closed_outline_is_said_to_be_unmeasured(body, monkeypatch):
+    make = body[3]
+    monkeypatch.setattr(sc.mo, "enclosing_loop", lambda *a, **k: None)
+    q = {(r["id"], r["side"]): r for r in sc.check_shape(make(), workers=1)[0].rows}
+    r = q["shape.dent.upper", "right"]
+    assert r["level"] == "warn" and "could not be measured" in r["problem"] and r["value"] is None
+
+
 def arm_frame(sk, pose, X, part=("GH_R", "EJC_R")):
     a, b = (np.asarray(sk.landmark_world(pose, n)) for n in part)
     n = (b - a) / np.linalg.norm(b - a)

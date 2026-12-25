@@ -1,7 +1,10 @@
-# Importing the earlier shoulder investigation ("a41")
+# Importing the movement rules of the male development session ("a41", "a42" and later sets)
 
-**Status: the interface is ready and tested with made-up example files. None of the real files has been supplied**, so nothing in the
+**Status: the interface is ready and tested with made-up example files. None of the real files has been supplied**, neither a41 nor a42, so nothing in the
 engine uses, imitates or claims to reproduce them.
+
+Every set is a folder of its own. The name of the set goes through everything that is written (`a42_rules.json`, `girdle_prior_a42.json`,
+`a42_comparison.json`, the id of the guide in a motion file), so that results of two sets can never be mixed up.
 
 ## Files needed
 
@@ -18,7 +21,26 @@ engine uses, imitates or claims to reproduce them.
 The first three names are the ones used in the earlier reports. The other four are names chosen here for the landmark definitions, the
 model-specific calibration and the historical measurements; the content matters, the name can be changed on arrival.
 
-`python3 tools/import_a41.py --list` prints the same list. `python3 tools/import_a41.py FOLDER` says what a folder contains and what is missing.
+### Other file names, and sets that follow each other
+
+If the files of a set are called differently, a small list in the folder says which file plays which part. `python3 tools/import_a41.py FOLDER --names a42`
+writes that list (`hgpt_import.json`) ready to be corrected by hand:
+
+| Entry | Meaning |
+|---|---|
+| `format` | `hgpt.rule_set/1` |
+| `name` | name of the set, e.g. `a42` |
+| `follows` | the set it replaces or extends, e.g. `a41`; empty if none |
+| `files` | for every part of the table above the name of the file in this folder |
+
+A part whose file is not in the folder is listed as missing; nothing takes its place. An unknown part in the list stops the import. When two sets have been read,
+`python3 tools/import_a41.py --compare a41_rules.json a42_rules.json` lists for every angle the largest difference and the elevation where it occurs, the mean
+difference, angles that only one set has, and whether convention, source, the way the values were given or the studies behind them changed. Two sets that count
+the elevation of the arm differently are refused. Nothing is averaged and the newer set never wins by itself: which one guides a motion is chosen with
+`--prior`, and that choice is written into the motion. Whether two sets belong to the same model file is not compared here; it is stated in the calibration
+file of each set.
+
+`python3 tools/import_a41.py --list` prints the list of files. `python3 tools/import_a41.py FOLDER` says what a folder contains and what is missing.
 
 ## How the rule table is read
 
@@ -40,11 +62,11 @@ rack: neither can be turned into a change from rest without more data.
 
 ## Guide or yardstick
 
-* `"role": "generator"`: writes `girdle_prior_a41.json`; generate a motion with `tools/generate_motion.py … --prior girdle_prior_a41.json`.
+* `"role": "generator"`: writes `girdle_prior_<set>.json`; generate a motion with `tools/generate_motion.py … --prior girdle_prior_a42.json`.
   Contact with the ribs, the AC joint limits and smoothness still apply; backward tip and inward turn of the blade are never looked up.
   Beyond the ends of the table the engine's own curve continues from the last value. **A rule derived from a study that judges the motion is
   refused.** If the origin is not stated, that is recorded in the motion and the reference check may no longer count as independent.
-* `"role": "validator"`: writes `a41_rules.json`; `--motion` and `--profile` compare a motion with it. Only elevations covered by the table
+* `"role": "validator"`: writes `<set>_rules.json`; `--motion` and `--profile` compare a motion with it. Only elevations covered by the table
   are compared. A row passes or fails only if the table states a deviation; otherwise the difference is information.
 
 Imported data keep the status `IMPORTED_UNVERIFIED`. Offsets and measurements taken on another version of the model are kept as information

@@ -1,12 +1,15 @@
 """Exercise definition + model -> motion with a solved grip (offline authoring; the grip needs scipy).
 
     python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve] [--solver v04|v03] [--prior GUIDE.json]
+        [--load 0..1]
 
 ``--solver``: v04 (default) finds the finger joints from the hand's own skin, closes the fingers until the flesh on the handle stops them, takes digits
 for oval, and turns the forearm's skin bones evenly from elbow to wrist (the case then needs ``"carrier": true``, which spreads the skin over them); v03
 repeats version 0.3 (joints as rigged, round digits, no closing pull, one skin bone with 0.6 of the turn; use it with the exercise file of version 2).
 ``--prior`` replaces the engine's own guide for the shoulder girdle (data/girdle_prior_v2.json), for example by one made from an imported
 rule table (tools/import_a41.py). The motion records which guide was used.
+``--load`` (or ``"girdle_load"`` in the exercise file) lets the shoulder girdle answer to a weight in the hand as published for raising a loaded arm
+(data/girdle_load_v1.json). Off by default: nobody has measured it for a dumbbell press.
 
 Writes into OUT_DIR (private data, never committed):
   motion.json              the motion (every frame, both arms, both dumbbells)
@@ -35,12 +38,12 @@ from hgpt_engine.skeleton import Skeleton                          # noqa: E402
 from hgpt_engine.solids import DumbbellSolid                       # noqa: E402
 
 
-def setup(pkg_dir, profile, adapter, prior=None, version="v04"):
+def setup(pkg_dir, profile, adapter, prior=None, version="v04", load=0.0):
     sk, pkg, cfg = Skeleton.from_profile(profile), ModelPackage(pkg_dir), load_config(adapter)
     guide = json.loads(Path(prior).read_text()) if prior else None
     if guide and guide.get("format") != "hgpt.girdle_prior/2":
         raise SystemExit(f"{prior} is not a girdle guide (format hgpt.girdle_prior/2)")
-    return sk, pkg, cfg, make_evaluator(pkg, cfg), ArmChain(sk, GirdleSolver(sk, thorax_of(sk), prior=guide), twist_share=TURN[version])
+    return sk, pkg, cfg, make_evaluator(pkg, cfg), ArmChain(sk, GirdleSolver(sk, thorax_of(sk), prior=guide, load=load), twist_share=TURN[version])
 
 
 TURN = {"v04": EVEN_TURN, "v03": 0.6}
@@ -95,12 +98,16 @@ def main(a):
     with ProcessPoolExecutor(2) as ex:
         for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior"), version) for s in "RL"]):
             print(side, json.dumps(rec), flush=True)
-    sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, opt.get("prior"), version)
+    d = load_definition(exercise)
+    load = float(opt.get("load", d.get("girdle_load", 0)))
+    sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, opt.get("prior"), version, load)
     ch.grip = {s: json.loads((Path(out) / f"grip_{s}.json").read_text()) for s in "RL"}
     follow = cfg.get("ownership", {}).get("engine_follower", {}).get("follows", {})
-    m = ExerciseGenerator2(sk, load_definition(exercise), ch, follow).generate()
+    m = ExerciseGenerator2(sk, d, ch, follow).generate()
     guide = ch.girdle.prior
     m["girdle_guide"] = {k: guide.get(k) for k in ("id", "status", "sources", "table_sha256", "origin_not_stated") if guide.get(k) is not None}
+    if load:
+        m["girdle_guide"]["load"] = {"share": load, "sources": ch.girdle.load_data["sources"]}
     (Path(out) / "motion.json").write_text(json.dumps(m))
     H = np.array([[q[s]["wjc"] for s in "RL"] for q in m["solver"]])
     print("frames", len(m["frames"]), "loop closes to %.6f mm" % (np.linalg.norm(H[0] - H[-1], axis=1).max() * 1000))

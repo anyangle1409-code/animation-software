@@ -239,16 +239,21 @@ class Contours:
         self.scale = float(self.sk.meta.get("mesh_height_m") or np.ptp(P[:, 2])) / 1.75
         self.pose0 = stage.ev.pose({})
         E = me.edges
-        self.side_edges, off = {}, np.isin(R.label, [R.keys.index(k) for k in ("chest", "hand", "head", "belly", "forearm", "elbow")])
+        self.side_edges, self.elbow_edges, off = {}, {}, np.isin(R.label, [R.keys.index(k) for k in ("chest", "hand", "head", "belly", "forearm", "elbow")])
         for s in "RL":
             lat = self.sk.anatomical_right if s == "R" else -self.sk.anatomical_right
             ok = (P @ lat > 0.03) & ~off
             self.side_edges[s] = E[ok[E].all(1)]
+            ok = (P @ lat > 0.03) & np.isin(R.label, [R.keys.index("elbow"), R.keys.index("forearm")])
+            self.elbow_edges[s] = E[ok[E].any(1)]
         self.arm_tris = {}
         arm = [R.keys.index(k) for k in ("upper_arm_front", "upper_arm_back", "elbow", "forearm", "hand", "side_shoulder", "front_shoulder", "back_shoulder", "armpit_outer_wall",
                                          "front_fold", "back_fold")]
+        lead = np.array([stage.pkg.order[i] if i >= 0 else "" for i in me.dominant_bone()])
         for s in "RL":
             m = np.isin(R.label, arm) & (R.side == s)
+            hs = self.sk.side_bone("upperarm", s)[len("upperarm"):]
+            m |= np.array([q.startswith(("upperarm", "forearm")) and q.endswith(hs) for q in lead])       # the arm's side of the hollow belongs to its outline
             self.arm_tris[s] = me.tris[m[me.tris].any(1)]
         self.relief = Relief(P, me.tris, R)
         self.trunk_tris = me.tris[np.isin(R.label, [R.keys.index(k) for k in ("belly", "lower_back", "other", "legs", "lat", "side_ribs", "head", "neck_shoulder", "chest", "upper_back")])[me.tris].any(1)]
@@ -374,6 +379,8 @@ class Contours:
                     way = np.cos(np.radians(v)) * lat - np.sin(np.radians(v)) * np.asarray(sk.forward, float)
                     O = outline(X, self.side_edges[s], way, up, levels)
                     ok = np.isfinite(O[:, 0])
+                    B = outline(X, self.elbow_edges[s], way, up, levels)       # where the elbow is the outline, the line without it would end in a corner
+                    ok &= ~(np.nan_to_num(B @ way, nan=-9.0) > np.nan_to_num(O @ way, nan=9.0))
                     f = (O - GH) @ h / (h @ h)
                     ok &= ~((f > 0.72) & ((O - GH) @ up > 0))
                     O = O[ok]
@@ -444,6 +451,9 @@ def check_shape(stage, mode=FULL, step=4, subframes=1, model="", version="", wor
         v = np.asarray(values, float)
         warn, fail = LIMITS[key]
         worse = fail > warn
+        if not np.isfinite(v).any():                             # a check that cannot be done must not look like one that was passed
+            cl.add(id, title, "warn", cov, **{**kw, **more, "problem": "could not be measured: no closed cross-section was found here"})
+            return [None] * len(v)
         i = int(np.nanargmax(v) if worse else np.nanargmin(v))
         at = places[i] if places is not None else None
         level = "fail" if (v[i] > fail if worse else v[i] < fail) else ("warn" if (v[i] > warn if worse else v[i] < warn) else "ok")

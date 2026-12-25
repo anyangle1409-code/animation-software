@@ -496,40 +496,69 @@ class SurfaceDistance:
         self.P, self.tris, self.k = np.asarray(P, float), np.asarray(tris), k
         self.vn = vertex_normals(self.P, self.tris)
         self.fn = face_normals(self.P, self.tris)
+        # The search goes from the nearest corner points to their triangles. A large triangle can lie nearer than all of its corners, so it gets further
+        # points, close enough that no place of any triangle is further than ``reach`` from one of them; that makes the result exact (see ``query``).
         used = np.unique(self.tris)
-        self.used = used
-        self.tree = nearest_index(self.P[used])
+        A, B, C = (self.P[self.tris[:, i]] for i in range(3))
+        r = np.sqrt(np.max([np.sum((A - B) ** 2, 1), np.sum((B - C) ** 2, 1), np.sum((C - A) ** 2, 1)], 0)) / np.sqrt(3)      # bound on the way to the nearest corner
+        self.reach = float(np.percentile(r, 90)) if len(r) else 0.0
+        pts, own = [], []
+        big = np.where(r > self.reach * (1 + 1e-9))[0]
+        cut = np.ceil(r[big] / max(self.reach, 1e-12)).astype(int)
+        for m in np.unique(cut):                                 # m x m equal parts; their corners are the further points
+            t = big[cut == m]
+            i, j = np.array([(i, j) for i in range(m + 1) for j in range(m + 1 - i) if (i, j) not in ((0, 0), (m, 0), (0, m))]).T
+            u, v = i / m, j / m
+            pts.append((A[t][:, None] * (1 - u - v)[None, :, None] + B[t][:, None] * u[None, :, None] + C[t][:, None] * v[None, :, None]).reshape(-1, 3))
+            own.append(np.repeat(t, len(i)))
+        extra = np.concatenate(own) if own else np.zeros(0, int)
+        self.n = len(used) + len(extra)
+        self.tree = nearest_index(np.vstack([self.P[used], *pts]))
+        # triangles of every search point
         o = np.argsort(self.tris.ravel(), kind="stable")
-        self._vt = (o // 3)
-        self._vs = np.searchsorted(self.tris.ravel()[o], np.arange(len(self.P) + 1))
+        start = np.searchsorted(self.tris.ravel()[o], np.arange(len(self.P) + 1))
+        self._vt = np.concatenate([o // 3, extra])
+        self._from = np.concatenate([start[used], len(o) + np.arange(len(extra))])
+        self._to = np.concatenate([start[used + 1], len(o) + np.arange(len(extra)) + 1])
 
     def query(self, X, max_dist=np.inf):
+        """(signed distance, nearest point, normal there, triangle) for every point; ``inf`` where nothing was found within ``max_dist``."""
         X = np.asarray(X, float)
-        k = min(self.k, len(self.used))
-        d, nn = self.tree.query(X, k=k, distance_upper_bound=max_dist)
-        d, nn = np.atleast_2d(d).reshape(len(X), -1), np.atleast_2d(nn).reshape(len(X), -1)
         best = np.full(len(X), np.inf)
         cp = np.full((len(X), 3), np.nan)
         tri = np.full(len(X), -1)
-        for c in range(k):
-            valid = np.isfinite(d[:, c])
-            rows = np.where(valid)[0]
-            if not len(rows):
-                continue
-            v = self.used[nn[rows, c]]
-            s, e = self._vs[v], self._vs[v + 1]
-            n = e - s
-            r = np.repeat(rows, n)
-            t = self._vt[np.repeat(s, n) + (np.arange(len(r)) - np.repeat(np.concatenate([[0], np.cumsum(n)[:-1]]), n))]
-            T = self.tris[t]
-            q = closest_on_triangles(X[r], self.P[T[:, 0]], self.P[T[:, 1]], self.P[T[:, 2]])
-            dd = np.linalg.norm(q - X[r], axis=1)
-            o = np.lexsort((dd, r))
-            first = np.concatenate([[True], r[o][1:] != r[o][:-1]])
-            oo = o[first]
-            better = dd[oo] < best[r[oo]]
-            oo = oo[better]
-            best[r[oo]], cp[r[oo]], tri[r[oo]] = dd[oo], q[oo], t[oo]
+        todo, seen, k = np.arange(len(X)), 0, min(self.k, self.n)
+        limit = max_dist + self.reach
+        while len(todo):
+            d, nn = self.tree.query(X[todo], k=k, distance_upper_bound=limit)
+            d, nn = np.asarray(d).reshape(len(todo), -1), np.asarray(nn).reshape(len(todo), -1)
+            for c in range(seen, k):
+                valid = np.isfinite(d[:, c])
+                rows = todo[valid]
+                if not len(rows):
+                    break
+                v = nn[valid, c]
+                s, e = self._from[v], self._to[v]
+                n = e - s
+                r = np.repeat(rows, n)
+                t = self._vt[np.repeat(s, n) + (np.arange(len(r)) - np.repeat(np.concatenate([[0], np.cumsum(n)[:-1]]), n))]
+                T = self.tris[t]
+                q = closest_on_triangles(X[r], self.P[T[:, 0]], self.P[T[:, 1]], self.P[T[:, 2]])
+                dd = np.linalg.norm(q - X[r], axis=1)
+                o = np.lexsort((dd, r))
+                first = np.concatenate([[True], r[o][1:] != r[o][:-1]])
+                oo = o[first]
+                better = dd[oo] < best[r[oo]]
+                oo = oo[better]
+                best[r[oo]], cp[r[oo]], tri[r[oo]] = dd[oo], q[oo], t[oo]
+            # a triangle that is nearer than the best one has a search point within best + reach; done where all of these were looked at
+            last = d[:, -1]
+            open_ = np.isfinite(last) & (last < np.minimum(best[todo], max_dist) + self.reach)
+            if k >= self.n:
+                break
+            todo, seen, k = todo[open_], k, min(2 * k, self.n)
+        far = best > max_dist
+        tri[far], best[far] = -1, np.inf
         ok = tri >= 0
         sd = np.full(len(X), np.inf)
         nrm = np.zeros((len(X), 3))

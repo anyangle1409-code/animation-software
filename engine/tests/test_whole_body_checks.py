@@ -81,6 +81,44 @@ def test_the_forearm_may_turn_but_not_stretch(body):
     assert r["level"] == "fail" and 1.6 < r["value"] < 1.85 and r["side"] == "right"
 
 
+def test_skin_folded_by_the_closed_elbow_is_not_strain_from_the_shoulder(body):
+    """A right-angled elbow squeezes the skin of its crook against the upper arm. The same squeeze further down the forearm would have come from elsewhere."""
+    sk, P, T, path, make = body
+    n = 13
+    frames = []
+    for a in np.linspace(0, 1, n):
+        rot = dict(raised(sk, 0.0))
+        for s in "RL":
+            b = sk.side_bone("forearm", s)
+            R, h = sk.bones[b].rest[:3, :3], np.asarray(sk.landmark_world(sk.fk({}), f"EL_{s}")) - sk.landmark_world(sk.fk({}), f"EM_{s}")
+            k = -1 if s == "L" else 1
+            rot[b] = to_quat_wxyz(R.T @ axis_angle(h / np.linalg.norm(h), k * 90 * a) @ R)
+        frames.append({"rot": rot})
+    st = make({"fps": 20, "frames": frames})
+    check = tc.Transfer(st) if hasattr(tc, "Transfer") else None
+    bent, straight = st.pose(n - 1), st.pose(0)
+    for s in "RL":
+        assert check.folded(straight, s) < 0.03 and 0.03 < check.crook[s] < 0.08
+        assert check.folded(bent, s) == pytest.approx(check.crook[s] / np.tan(np.radians(45)), rel=0.25), "right angle: as far as the crook is deep"
+
+    def pushed(at):
+        def change(t, X, pose):
+            if t < n - 1.5:
+                return X
+            e, w = (np.asarray(sk.landmark_world(pose, q)) for q in ("EJC_R", "WJC_R"))
+            d = (w - e) / np.linalg.norm(w - e)
+            u = (X - e) @ d
+            r = np.linalg.norm(X - e - u[:, None] * d, axis=1)
+            return X - (0.55 * (np.clip(u, at, at + 0.03) - at) * (r < 0.07))[:, None] * d
+        return change
+    out = {}
+    for name, at in (("crook", 0.012), ("forearm", 0.13)):
+        q = make({"fps": 20, "frames": frames})
+        q.change = pushed(at)
+        out[name] = next(r for (i, s), r in rows(tc.check_transfer(q, workers=1)[0]).items() if i == "transfer.squeeze.forearm")
+    assert out["crook"]["level"] == "ok" and out["forearm"]["level"] == "fail"
+
+
 # ---------------------------------------------------------------------------------------------- jumps
 def test_an_even_movement_is_smooth_and_a_jump_is_found(body):
     sk, P, T, path, make = body

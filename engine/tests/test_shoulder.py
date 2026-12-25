@@ -337,3 +337,37 @@ def test_shoulder_blade_motion_applied_twice_or_not_at_all_is_detected(model, pr
     assert len(twice["problems"]) == 2 and "twice" in twice["problems"][0]
     none = ow.audit(pkg, cfg, [{k: v for k, v in b.items() if not k.startswith("glide")} for b in B], ev)
     assert len(none["problems"]) == 2 and "missing" in none["problems"][0]
+
+
+# ------------------------------------------------------------------ a weight in the hand
+def test_a_load_in_the_hand_is_an_option_that_is_off(model):
+    sk, g, _ = model
+    heavy, none = GirdleSolver(sk, thorax_of(sk), load=1.0), GirdleSolver(sk, thorax_of(sk), load=0.0)
+    k = {n: i for i, n in enumerate(PARAMS)}
+    for s in "RL":
+        e0 = g.side[s]["elev_rest"]
+        for e in (e0, 60.0, 110.0, 160.0):
+            assert np.array_equal(none.params(s, e, 1.0), g.params(s, e)), "without a load nothing changes, whichever way the arm goes"
+        up, down = (np.array([heavy.params(s, e, w) - g.params(s, e) for e in (e0, 110.0, 150.0)]) for w in (0.0, 1.0))
+        assert np.abs(up[0]).max() < 1e-9 and np.abs(down[0]).max() < 1e-9, "standing stays as it is"
+        assert (up[1:, k["SC_elevation"]] > 1.0).all() and (up[1:, k["SC_elevation"]] < 3.6).all(), "lifted, but not more than was measured"
+        assert (down[1:, k["SC_elevation"]] > up[1:, k["SC_elevation"]]).all()
+        assert (down[1:, k["ST_upward_rotation"]] > 1.5).all() and np.abs(up[1:, k["ST_upward_rotation"]]).max() < 1.5
+        half = heavy.params(s, 110.0, 0.5)
+        assert np.allclose(half, (heavy.params(s, 110.0, 0.0) + heavy.params(s, 110.0, 1.0)) / 2)
+
+
+def test_a_loaded_press_goes_up_and_down_differently_and_closes_its_loop(model, press):
+    sk, _, _ = model
+    d, m0 = press
+    G = ExerciseGenerator2(sk, d, ArmChain(sk, GirdleSolver(sk, thorax_of(sk), load=1.0)))
+    way = np.array([G.way_at(f) for f in range(d["frame_count"])])
+    assert (way[10:40] == 0).all() and (way[50:80] == 1).all() and ((way >= 0) & (way <= 1)).all()
+    assert np.abs(np.diff(np.r_[way, way[0]])).max() < 0.2, "softly from one to the other, also from the last frame to the first"
+    m = G.generate()
+    c, _ = sc.check_skeleton(sk, m, d, thorax_of(sk))
+    bad = [(r["id"], r["side"], r["value"]) for r in c.rows if r["level"] == "fail"]
+    assert not bad, bad
+    a, b = (rf.girdle_series(sk, sc.poses_from_motion(sk, q))["R"]["frames"] for q in (m, m0))
+    assert a[25]["SC_elevation"] > b[25]["SC_elevation"] + 0.8 and a[64]["ST_upward_rotation"] > a[25]["ST_upward_rotation"] + 1.0
+    assert b[64]["ST_upward_rotation"] == pytest.approx(b[25]["ST_upward_rotation"], abs=1e-6), "the unloaded way down is the way up"

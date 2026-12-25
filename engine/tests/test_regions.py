@@ -74,6 +74,49 @@ def test_elbow_and_forearm_lie_where_they_should(body, kind):
     assert not np.isin(lab[arm & (u < .70)], ["elbow", "forearm"]).any()
 
 
+def test_skin_led_by_the_upper_arm_never_gets_a_name_of_the_trunk():
+    """A very strong arm: part of its skin lies farther from the bone than any muscle and beside the waist. The bone that leads it decides."""
+    sk = synthetic.calibrated()
+    th = thorax_of(sk)
+    W = lambda q: sk.landmark_world(sk.fk({}), q)
+    g, e = W("GH_R"), W("EJC_R")
+    u = np.linspace(.3, .85, 20)
+    V, T = tube([g + q * (e - g) for q in u], [.092] * len(u))
+    bone = np.array([sk.side_bone("upperarm", "R")] * len(V))
+    without, with_bone = (np.array(list(NAMES))[RegionMap(sk, th, V, T, d).label] for d in (None, bone))
+    trunk = {"belly", "lower_back", "legs", "other"}
+    assert set(without) & trunk, "the case the rule is for"
+    assert not set(with_bone) & trunk
+
+
+def test_skin_led_by_the_forearm_is_elbow_or_forearm():
+    """The inner side of a strong elbow, held against the waist, once was called belly."""
+    sk = synthetic.calibrated()
+    th = thorax_of(sk)
+    W = lambda q: sk.landmark_world(sk.fk({}), q)
+    e, w = W("EJC_R"), W("WJC_R")
+    u = np.linspace(.02, .8, 20)
+    V, T = tube([e + q * (w - e) for q in u], [.092] * len(u))
+    bone = np.array([sk.side_bone("forearm", "R")] * len(V))
+    without, with_bone = (np.array(list(NAMES))[RegionMap(sk, th, V, T, d).label] for d in (None, bone))
+    assert set(without) & {"belly", "lower_back", "legs", "other"}, "the case the rule is for"
+    assert set(with_bone) <= {"elbow", "forearm"}
+
+
+def test_the_belly_begins_below_the_rib_arch_and_the_lower_back_below_the_last_rib(body):
+    """On the ribs the skin works with the arm, the breast and the lower tip of the blade; only below them does it belong to the resting waist."""
+    lab, _, part, _, sk, V = body["slim"]
+    W = lambda q: sk.landmark_world(sk.fk({}), q)
+    trunk, below = part == "trunk", W("PX")[2] - V[:, 2]
+    front, back, aside = V @ sk.forward > 0.03, V @ sk.forward < -0.11, np.abs(V[:, 0] - W("PX")[0])
+    h = 1.82 / 1.77                                              # unit of the map: metres of a body of 1.77 m
+    assert set(lab[trunk & front & (below > .02 * h) & (below < aside) & (aside < .10 * h)]) <= {"side_ribs", "front_fold", "lat", "chest"}, "above the arch: still ribs"
+    assert set(lab[trunk & front & (below > .125 * h)]) <= {"belly", "legs"}
+    assert set(lab[trunk & front & (aside < .02 * h) & (below > .04 * h)]) <= {"belly", "legs"}, "in the middle the belly begins at the end of the breastbone"
+    assert "lower_back" not in lab[trunk & back & (below < .10 * h)]
+    assert set(lab[trunk & back & (below > .125 * h)]) <= {"lower_back", "legs"}
+
+
 def test_the_trunk_is_never_taken_for_the_arm(body):
     lab, _, part, _, _, V = body["strong"]
     low = (part == "trunk") & (V[:, 2] < V[part == "trunk", 2].min() + .10)

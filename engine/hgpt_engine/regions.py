@@ -54,9 +54,15 @@ class RegionMap:
         side = np.full(n, "", dtype="<U1")
         h = sk.meta.get("mesh_height_m", 1.77) / 1.77
         px, c7, gh = W("PX"), W("C7"), W("GH_R")
-        lab[P[:, 2] < px[2] - 0.05 * h] = k("belly")
+        # The belly begins below the rib arch, which falls from the end of the breastbone at about 45 degrees to both sides, the lower back below the last rib.
+        # Skin on the ribs above these lines works with the shoulder: the arm, the breast and the lower end of the blade take it along.
+        below, aside = px[2] - P[:, 2], np.abs(P[:, 0] - thorax.x0)
+        arch = 0.012 * h + np.minimum(aside, 0.10 * h)
         fwd = (P - [thorax.x0, float(np.mean(thorax.c)), 0]) @ sk.forward
-        lab[(P[:, 2] < px[2] - 0.05 * h) & (fwd < 0)] = k("lower_back")
+        lab[(below > 0.012 * h) & (fwd >= 0)] = k("side_ribs")
+        lab[(below > 0.05 * h) & (fwd < 0)] = k("lat")
+        lab[(below > arch) & (fwd >= 0)] = k("belly")
+        lab[(below > 0.112 * h) & (fwd < 0)] = k("lower_back")
         lab[P[:, 2] < px[2] - 0.30 * h] = k("legs")
         lab[P[:, 2] > c7[2] + 0.035 * h] = k("head")
         dom = np.array([str(d) for d in dominant]) if dominant is not None else None
@@ -91,7 +97,7 @@ class RegionMap:
             gap = thorax.gap_rest(p)[0]
             nl, nf = nn @ lat, nn @ sk.forward
             onarm = (t[I] > 0.12) & (d[I] < 0.075 * h) & (x[I] > 0.72 * ((GH - [thorax.x0, 0, 0]) @ lat))
-            L[pec & (p[:, 2] < px[2] - 0.012 * h)] = k("belly")
+            L[pec & (below[I] > arch[I])] = k("belly")
             L[pec & (par > 0.62) & (low > 0.35)] = k("front_fold")
             L[pec & onarm & (nl < -0.2)] = k("armpit_outer_wall")
             back = np.isin(nm, ["latissimus_dorsi", "teres_major"])
@@ -108,7 +114,14 @@ class RegionMap:
             side[x > 0] = s
             arm = (x > 0.6 * ((GH - [thorax.x0, 0, 0]) @ lat)) & (np.minimum(d, df) < 0.12)
             # skin of the upper arm that no muscle is near enough to name: a strong arm hangs beside the trunk and would otherwise get the trunk's name
-            loose = arm & (t > 0.45) & (tf < 0.14) & (d < 0.085 * h) & np.isin(lab, [k("belly"), k("lower_back"), k("legs"), k("other")])
+            unnamed = np.isin(lab, [k("belly"), k("lower_back"), k("legs"), k("other")]) | (np.isin(lab, [k("side_ribs"), k("lat")]) & ~np.isin(np.arange(n), I[hit]))
+            loose = arm & (t > 0.45) & (tf < 0.14) & (d < 0.085 * h) & unnamed
+            if dom is not None:                                  # and what the upper arm's bone leads is never the trunk's, however thick the arm
+                hs = sk.side_bone("upperarm", s)[len("upperarm"):]
+                led = np.array([q.startswith("upperarm") and q.endswith(hs) for q in dom])
+                loose |= led & (t > 0.25) & (tf < 0.14) & (d < 0.11 * h) & unnamed
+                led = unnamed & np.array([q.startswith("forearm") and q.endswith(hs) for q in dom])
+                lab[led] = np.where(tf[led] < 0.14, k("elbow"), k("forearm"))
             ahead = (P - GH - np.clip(t, 0, 1)[:, None] * (EJ - GH)) @ sk.forward > 0
             lab[loose & ahead], lab[loose & ~ahead] = k("upper_arm_front"), k("upper_arm_back")
             lab[arm & (tf >= 0.14)] = k("forearm")

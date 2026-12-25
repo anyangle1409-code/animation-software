@@ -270,11 +270,24 @@ class ElasticSolver:
         self.Afc = A[self.free][:, self.fixed]
         self.lu = sl.splu(self.Aff, permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}, diag_pivot_thresh=0.0)
         self.Q = (CORNERS - 0.5) * lat.h                         # corner offsets from the cell centre
+        self.A, self.held = A, {}
+        self.own_k = np.asarray(np.bincount(C.ravel(), np.repeat(k, 8), nn)) / 8                # stiffness round every node
         # gather matrix: sum of per-corner cell loads into nodes
         self.gather = sp.csr_matrix((np.ones(C.size), (C.ravel(), np.arange(C.size))), shape=(nn, C.size))
 
-    def solve(self, x, x_fixed, targets, stretch=None, project=None, iterations=60, tol=5e-5, volume_target=1.0, history=5, settle=0, watch=None):
+    def _held(self, weight):
+        """The system with every node held by ``weight`` times the stiffness around it: (factor, coupling to the fixed nodes, pull per node)."""
+        if weight not in self.held:
+            _, sp, _, sl = _scipy()
+            d = weight * self.own_k
+            A = (self.A + sp.diags(d)).tocsr()
+            f = self.free
+            self.held[weight] = (sl.splu(A[f][:, f].tocsc(), permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}, diag_pivot_thresh=0.0), A[f][:, self.fixed], d)
+        return self.held[weight]
+
+    def solve(self, x, x_fixed, targets, stretch=None, project=None, iterations=60, tol=5e-5, volume_target=1.0, history=5, settle=0, watch=None, near=None):
         """``x`` start positions; ``stretch`` optional (C,3,3) rest-space stretch each cell wants (muscles).
+        ``near``: (positions, weight): every node is also drawn to a place of its own, as strongly as ``weight`` times the stiffness around it (steadiness over time).
 
         ``iterations`` fast steps, each combined from the last few (Anderson acceleration). They cover the distance, but a handful of badly squeezed cells
         can keep hopping by a millimetre or two for ever, which would show as flicker from one pose to the next. So up to ``settle`` plain steps
@@ -290,7 +303,11 @@ class ElasticSolver:
         for (W, w), t in zip(self.att, targets):
             if not callable(t):
                 base += W.T @ (w[:, None] * t)
-        fixed_part = self.Afc @ x_fixed
+        lu, Afc = self.lu, self.Afc
+        if near is not None:
+            lu, Afc, d = self._held(float(near[1]))
+            base += d[:, None] * np.asarray(near[0], float)
+        fixed_part = Afc @ x_fixed
         S = None if stretch is None else stretch[self.act]
         Si = None if S is None else np.linalg.inv(S)
         tr = np.array(volume_target, float)
@@ -311,7 +328,7 @@ class ElasticSolver:
                 b = b + W.T @ (w[:, None] * t(W @ x))
             if self.contact is not None and self.kc > 0:
                 b = b + np.where(self.contact, self.kc, 0.0)[:, None] * project(x)
-            return self.lu.solve(b[self.free] - fixed_part), R, E
+            return lu.solve(b[self.free] - fixed_part), R, E
         y = x[self.free].copy()
         gs, fs, last = [], [], np.inf
         see = slice(None) if watch is None else np.asarray(watch)[self.free]

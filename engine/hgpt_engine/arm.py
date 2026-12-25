@@ -4,9 +4,10 @@ Built round the calibrated joint centres of the model adapter, not round bone or
 
 * the elbow is one hinge with a fixed axis in the humerus. It cannot bend sideways by construction, and
   because the axis is tilted anatomically the carrying angle falls with flexion the way it does in people;
-* the chain is driven by the forearm: in a press the load is balanced over the elbow, so the forearm's
+* in a press (:meth:`ArmChain.pose`) the chain is driven by the forearm: the load is balanced over the elbow, so the forearm's
   direction, the elbow angle and the flare of the elbow define the pose. The upper-arm angle, the
-  shoulder-girdle position and the dumbbell's path are results, not inputs;
+  shoulder-girdle position and the dumbbell's path are results, not inputs. Curls, raises, hanging and reaching arms are driven by the
+  upper arm (:meth:`ArmChain.reach`); everything after elbow and upper arm is the same code;
 * forearm rotation is measured from true neutral (thumb towards the shoulder at 90 deg of flexion).
 
 All vectors inside are in ISB space of one side (x anterior, y up, z lateral; the left side is mirrored).
@@ -92,7 +93,7 @@ class ArmChain:
 
     # ------------------------------------------------------------------ forearm-led pose
     def pose(self, s, flexion, lean_in=0.0, lean_forward=0.0, flare=30.0, palm_yaw=0.0, wrist_extension=0.0,
-             level_handle=True, handle_yaw=None):
+             level_handle=True, handle_yaw=None, way=0.0):
         """World rotations and head positions for one arm.
 
         ``flexion`` elbow flexion about the hinge; ``lean_in``/``lean_forward`` tilt of the forearm from vertical
@@ -101,19 +102,96 @@ class ArmChain:
         ``handle_yaw`` replaces ``palm_yaw`` where something is held: the direction of the handle seen from above (0 = straight across,
         positive: thumb end back, as the palms turn towards each other). How the hand lies on the handle differs from hand to hand; the handle is what the
         exercise prescribes, and the forearm turns as far as this hand needs.
+        ``way``: 0 while the arm is raised ... 1 while it is lowered; only a girdle that was given a load tells them apart.
         """
-        sk, d = self.sk, self.side[s]
-        M, b = d["M"], d["bone"]
+        d = self.side[s]
         ti, tf = math.tan(math.radians(lean_in)), math.tan(math.radians(lean_forward))
         f_t = unit(np.array([tf, 1.0, -ti]))
         q = math.radians(flare)
         g = np.array([-math.cos(q), 0.0, math.sin(q)])           # direction of the lateral epicondyle
         f_r = self.forearm_rest_dir(s, flexion)
         Qh = frame(f_t, g) @ frame(f_r, d["h"]).T                # keeps the hinge-to-forearm angle exactly
+        return self._finish(s, Qh, f_t, flexion, palm_yaw, wrist_extension, level_handle, handle_yaw, way)
+
+    # ------------------------------------------------------------------ upper-arm-led pose
+    def reach(self, s, flexion, elevation, plane=0.0, crease=0.0, palm=None, palm_yaw=0.0, wrist_extension=0.0, level_handle=True, handle_yaw=None, way=0.0,
+              room=None, directions="trunk"):
+        """The upper arm's direction and the bend of the elbow define the pose (curls, raises, hanging or reaching arms).
+
+        ``elevation`` of the upper arm from hanging, ``plane`` 0 = to the side, 90 = forward; ``crease`` turns the crease of the elbow outward from where a
+        plain swing out of the hanging arm (crease forward) leaves it. The hand: ``handle_yaw`` or ``palm_yaw`` as in :meth:`pose`, or ``palm`` = turn of the
+        forearm from neutral (+ palm down or inward). A handle can be level and point where one likes only while the forearm is steep (press, hanging arm):
+        there the turn of the forearm sets the direction and the wrist the level. With the forearm lying (curl, raise) the two change places, and the wrist cannot
+        do what is left; so give ``palm`` there, and the handle follows from the hand as it does in life. ``handle_off_level`` in the result says how it lies.
+        ``room``: turn of the trunk from standing (3x3, armature space). The result is always in the frame of the trunk as it stands; the hand's level and yaw
+        are the room's. ``directions``: whether ``elevation``, ``plane`` and ``crease`` are counted in the "trunk" or in the "room"."""
+        d = self.side[s]
+        Qh = self.upper_arm(s, elevation, plane, crease)
+        if directions == "room":
+            if room is not None:
+                Qh = (d["M"] @ np.asarray(room, float) @ d["M"].T).T @ Qh
+        elif directions != "trunk":
+            raise ValueError(directions)
+        return self.follow(s, Qh, flexion, palm, palm_yaw, wrist_extension, level_handle, handle_yaw, way, room)
+
+    def upper_arm(self, s, elevation, plane=0.0, crease=0.0):
+        """Turn of the upper arm from standing (3x3, space of the side) for a direction and a place of the elbow's crease, see :meth:`reach`."""
+        d = self.side[s]
+        p, k = math.radians(plane), math.radians(crease)
+        e = math.radians(elevation)
+        down, aside = np.array([0, -1.0, 0]), np.array([math.sin(p), 0.0, math.cos(p)])
+        swing = axis_angle(np.cross(down, aside), elevation)
+        return frame(math.cos(e) * down + math.sin(e) * aside, swing @ np.array([-math.sin(k), 0.0, math.cos(k)])) @ frame(d["u"], d["h"]).T
+
+    def standing(self, s):
+        """The arm of the standing model in the words of :meth:`reach` (the hand's small bend to the side is left out)."""
+        d = self.side[s]
+        u = d["u"]
+        elevation, plane = math.degrees(math.acos(float(np.clip(-u[1], -1, 1)))), math.degrees(math.atan2(u[0], u[2]))
+        down, aside = np.array([0, -1.0, 0]), np.array([math.sin(math.radians(plane)), 0.0, math.cos(math.radians(plane))])
+        g = axis_angle(np.cross(down, aside), -elevation) @ d["h"]
+        palm = np.cross(d["hand"][:, 1], d["f"])
+        a = d["hand"][:, 0]
+        return {"elbow_flexion": d["flex0"], "elevation": elevation, "plane": plane, "crease": math.degrees(math.atan2(-g[0], g[2])), "palm": d["rho0"],
+                "wrist_extension": -math.degrees(math.atan2(a @ unit(palm), a @ d["f"]))}
+
+    def follow(self, s, Qh, flexion, palm=None, palm_yaw=0.0, wrist_extension=0.0, level_handle=True, handle_yaw=None, way=0.0, room=None):
+        """Forearm, hand and shoulder girdle for a given turn ``Qh`` of the upper arm (space of the side, frame of the standing trunk); the rest as in :meth:`reach`."""
+        d = self.side[s]
+        R = np.eye(3) if room is None else d["M"] @ np.asarray(room, float) @ d["M"].T
+        f_t = Qh @ self.forearm_rest_dir(s, flexion)
+        if palm is not None:                                     # the palm's direction that gives this turn of the forearm
+            level_handle, handle_yaw = False, None
+            palm_yaw = self._yaw_for_turn(s, Qh, f_t, palm, R)
+        world, heads, info = self._finish(s, Qh, f_t, flexion, palm_yaw, wrist_extension, level_handle, handle_yaw, way, R)
+        if "handle_axis" in info:
+            info["handle_off_level"] = math.degrees(math.asin(float(np.clip((R @ d["M"] @ np.array(info["handle_axis"]))[1], -1, 1))))
+        return world, heads, info
+
+    def _yaw_for_turn(self, s, Qh, f_t, turn, R):
+        """Palm yaw (room) at which the forearm is turned by ``turn`` degrees from neutral."""
+        d = self.side[s]
+        h_t = Qh @ d["h"]
+        hp = unit(h_t - (h_t @ f_t) * f_t)
+        r0 = unit(np.cross(h_t, f_t))
+        a = math.radians(turn + d["knuckles"])
+        r = R @ (math.cos(a) * r0 - math.sin(a) * hp)            # wanted thumb side, room
+        f = R @ f_t
+        if abs(f[1]) < 0.05:                                     # a level forearm: no level direction has this projection
+            r = r + 0.05 * f * math.copysign(1.0, f[1] or 1.0)
+        v = r - r[1] / f[1] * f if abs(f[1]) >= 0.05 else r
+        return math.degrees(math.atan2(-v[0], -v[2]))
+
+    # ------------------------------------------------------------------ what follows from the upper arm and the elbow
+    def _finish(self, s, Qh, f_t, flexion, palm_yaw, wrist_extension, level_handle, handle_yaw, way=0.0, R=None):
+        """``R``: turn of the trunk in the room, space of the side (None: standing); hand and handle are set up in the room."""
+        sk, d = self.sk, self.side[s]
+        M, b = d["M"], d["bone"]
         u_t = Qh @ d["u"]
+        f_h = f_t if R is None else R @ f_t                      # forearm as the room sees it
         T = d["F"].thorax
         elev = math.degrees(math.acos(float(np.clip(-(u_t @ T[:, 1]), -1, 1))))
-        gp = self.girdle.pose(s, elev)
+        gp = self.girdle.pose(s, elev, way) if way else self.girdle.pose(s, elev)
         gh = M @ gp["GH"]
         ejc = gh + Qh @ (d["ejc"] - d["gh"])
         wjc = ejc + f_t * d["Lf"]
@@ -121,7 +199,7 @@ class ArmChain:
         # hand: palm yaw from "facing forward", then wrist extension, then levelling by wrist deviation
         axis = self.grip.get(s, {}).get("handle_axis_hand")      # handle direction in hand-frame coordinates
         axis = None if axis is None else np.asarray(axis, float)
-        H_t, r, dev = self._hand(f_t, palm_yaw, wrist_extension, axis if level_handle else None)
+        H_t, r, dev = self._hand(f_h, palm_yaw, wrist_extension, axis if level_handle else None)
         if handle_yaw is not None:
             if axis is None:
                 raise ValueError("handle_yaw needs a grip")
@@ -131,7 +209,9 @@ class ArmChain:
                 if abs(off) < 1e-6:
                     break
                 palm_yaw += off
-                H_t, r, dev = self._hand(f_t, palm_yaw, wrist_extension, axis if level_handle else None)
+                H_t, r, dev = self._hand(f_h, palm_yaw, wrist_extension, axis if level_handle else None)
+        if R is not None:                                        # back into the frame of the trunk
+            H_t, r = R.T @ H_t, R.T @ r
         Qp = H_t @ d["hand"].T
         # forearm rotation from neutral, for reporting and for the distal twist bone
         h_t = Qh @ d["h"]

@@ -32,21 +32,24 @@ class SurfaceContext:
         self.volume = mo.signed_volume(self.rest, self.tris)
         self.base, self.defect = mo.source_crossings(self.rest, self.tris, self.edges)
         self.n0 = mo.vertex_normals(self.rest, self.tris)
-        R = regions
-        self.groups = {}
-        if R is not None:
-            for i, k in enumerate(R.keys):
-                for s in ("R", "L", ""):
-                    m = (R.label == i) & (R.side == s)
-                    if m.sum() >= 12:
-                        e = np.where(m[self.edges[:, 0]] | m[self.edges[:, 1]])[0]
-                        self.groups[(k, s)] = e
-            self.v02 = np.where(R.v02_shoulder[self.edges[:, 0]])[0]
-            self.tri_label = R.label[self.tris]
-        else:
-            self.groups[("other", "")] = np.arange(len(self.edges))
-            self.v02 = np.arange(len(self.edges))
-            self.tri_label = np.zeros(self.tris.shape, int)
+        group_by_region(self)
+
+
+def group_by_region(ctx):
+    """Which edges and triangles belong to which region."""
+    R, ctx.groups = ctx.regions, {}
+    if R is not None:
+        for i, k in enumerate(R.keys):
+            for s in ("R", "L", ""):
+                m = (R.label == i) & (R.side == s)
+                if m.sum() >= 12:
+                    ctx.groups[(k, s)] = np.where(m[ctx.edges[:, 0]] | m[ctx.edges[:, 1]])[0]
+        ctx.v02 = np.where(R.v02_shoulder[ctx.edges[:, 0]])[0]
+        ctx.tri_label = R.label[ctx.tris]
+    else:
+        ctx.groups[("other", "")] = np.arange(len(ctx.edges))
+        ctx.v02 = np.arange(len(ctx.edges))
+        ctx.tri_label = np.zeros(ctx.tris.shape, int)
 
 
 def crossing_class(ctx, a, b):

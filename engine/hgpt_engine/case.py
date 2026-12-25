@@ -5,7 +5,8 @@ with the same model source, equipment, cameras, frames and definitions. Paths ma
 
     {"label": "Male 07c, v0.3", "version": "v0.3", "package": "...", "adapter": "male07c", "profile": "...", "motion": "...",
      "tissue": {"R": "...", "L": "..."}, "hands": {"R": "...", "L": "..."}, "garments": "...", "followers": "engine", "keys": "model", "carrier": false,
-     "recorded": {"mesh name": "positions.npy"}, "equipment": {measured dimensions that replace those in the motion}}
+     "recorded": {"mesh name": "positions.npy"}, "source": "the untouched package a working copy was made from",
+     "equipment": {measured dimensions that replace those in the motion}}
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ class Case:
         base = Path(base)
         at = lambda p: str(p if Path(p).is_absolute() else base / p)
         self.spec, self.label, self.version = spec, spec["label"], spec.get("version", "")
+        self.source = at(spec["source"]) if spec.get("source") else None
         self.motion = json.loads(Path(at(spec["motion"])).read_text())
         for e in self.motion["equipment"].values():              # the same real dumbbell for every version
             e["definition"] = {**e["definition"], **spec.get("equipment", {})}

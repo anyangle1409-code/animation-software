@@ -50,6 +50,8 @@
     "upperarm_r",
     "forearm_l",
     "forearm_r",
+    "forearm_tw0_l",
+    "forearm_tw0_r",
     "forearm_tw1_l",
     "forearm_tw1_r",
     "hand_l",
@@ -119,9 +121,7 @@
    "meaning": "no independent motion in this exercise",
    "bones": [
     "breast_l",
-    "breast_r",
-    "forearm_tw0_l",
-    "forearm_tw0_r"
+    "breast_r"
    ]
   }
  },

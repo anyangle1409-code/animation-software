@@ -1,9 +1,10 @@
 """Exercise definition + model -> motion with a solved grip (offline authoring; the grip needs scipy).
 
-    python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve] [--hands v04|v03] [--prior GUIDE.json]
+    python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve] [--solver v04|v03] [--prior GUIDE.json]
 
-``--hands``: v04 (default) finds the finger joints from the hand's own skin, closes the fingers until the flesh on the handle stops them and takes digits
-for oval; v03 repeats the grips of version 0.3 (joints as rigged, round digits, no closing pull).
+``--solver``: v04 (default) finds the finger joints from the hand's own skin, closes the fingers until the flesh on the handle stops them, takes digits
+for oval, and turns the forearm's skin bones evenly from elbow to wrist (the case then needs ``"carrier": true``, which spreads the skin over them); v03
+repeats version 0.3 (joints as rigged, round digits, no closing pull, one skin bone with 0.6 of the turn; use it with the exercise file of version 2).
 ``--prior`` replaces the engine's own guide for the shoulder girdle (data/girdle_prior_v2.json), for example by one made from an imported
 rule table (tools/import_a41.py). The motion records which guide was used.
 
@@ -24,7 +25,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine.adapter import load_config, thorax_of            # noqa: E402
-from hgpt_engine.arm import ArmChain                               # noqa: E402
+from hgpt_engine.arm import EVEN_TURN, ArmChain                    # noqa: E402
 from hgpt_engine.deform import ModelPackage                        # noqa: E402
 from hgpt_engine.girdle import GirdleSolver                        # noqa: E402
 from hgpt_engine.grip import CLOSED_HAND, POWER_GRIP, GripSolver, HandModel, HandSkin, contact_report  # noqa: E402
@@ -34,21 +35,22 @@ from hgpt_engine.skeleton import Skeleton                          # noqa: E402
 from hgpt_engine.solids import DumbbellSolid                       # noqa: E402
 
 
-def setup(pkg_dir, profile, adapter, prior=None):
+def setup(pkg_dir, profile, adapter, prior=None, version="v04"):
     sk, pkg, cfg = Skeleton.from_profile(profile), ModelPackage(pkg_dir), load_config(adapter)
     guide = json.loads(Path(prior).read_text()) if prior else None
     if guide and guide.get("format") != "hgpt.girdle_prior/2":
         raise SystemExit(f"{prior} is not a girdle guide (format hgpt.girdle_prior/2)")
-    return sk, pkg, cfg, make_evaluator(pkg, cfg), ArmChain(sk, GirdleSolver(sk, thorax_of(sk), prior=guide))
+    return sk, pkg, cfg, make_evaluator(pkg, cfg), ArmChain(sk, GirdleSolver(sk, thorax_of(sk), prior=guide), twist_share=TURN[version])
 
 
+TURN = {"v04": EVEN_TURN, "v03": 0.6}
 HANDS = {"v04": ("skin", POWER_GRIP, CLOSED_HAND, "elastic"), "v03": ("rig", None, None, "auto")}
 
 
 def solve_hand(args):
     pkg_dir, profile, adapter, exercise, out, side, keep, prior, version = args
     joints, how_to_grip, skin, flesh = HANDS[version]
-    sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, prior)
+    sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, prior, version)
     d = load_definition(exercise)
     e = next(q for q in d["equipment"] if q["hand"] == side)
     me, solid = pkg.body, DumbbellSolid(e)
@@ -86,11 +88,14 @@ def solve_hand(args):
 def main(a):
     opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
     pkg_dir, profile, adapter, exercise, out = a[:5]
+    version = opt.get("solver", "v04")
+    if version not in TURN:
+        raise SystemExit(f"unknown solver {version}")
     Path(out).mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(2) as ex:
-        for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior"), opt.get("hands", "v04")) for s in "RL"]):
+        for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior"), version) for s in "RL"]):
             print(side, json.dumps(rec), flush=True)
-    sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, opt.get("prior"))
+    sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, opt.get("prior"), version)
     ch.grip = {s: json.loads((Path(out) / f"grip_{s}.json").read_text()) for s in "RL"}
     follow = cfg.get("ownership", {}).get("engine_follower", {}).get("follows", {})
     m = ExerciseGenerator2(sk, load_definition(exercise), ch, follow).generate()

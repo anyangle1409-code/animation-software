@@ -46,7 +46,7 @@ class Stage:
         self.garments = garments                # GarmentResult: clothes kept outside the moving skin
         if carrier and (tissue is None or set(tissue.side) != {"R", "L"}):
             raise ValueError("the trunk carrier needs the solved flesh of both sides")
-        self.carrier = Carrier(self.pkg, self.ev, self.sk, self.cfg, lambda m: tissue.share(m, self.body.name)) if carrier else None
+        self.carrier = Carrier(self.pkg, self.ev, self.sk, self.cfg, lambda m: tissue.share(m, self.body.name), turn=(motion or {}).get("forearm_turn")) if carrier else None
         self.recorded = recorded or {}          # {mesh name: (frames, vertices, 3)} geometry recorded elsewhere (e.g. by Blender)
         self._last = (None, None)
 

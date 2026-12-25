@@ -20,6 +20,7 @@ import numpy as np
 from .isb import Frames, isb_basis
 from .rotations import axis_angle, unit
 
+EVEN_TURN = {"forearm_tw0": 0.5, "forearm_tw1": 1.0}        # v0.4: the bone at half length turns half as far as the hand, the one at the wrist just as far
 FINGER_JOINTS = [f"{f}_{j}" for f in ("thumb", "index", "middle", "ring", "pinky") for j in ("01", "02", "03")]
 
 
@@ -31,6 +32,10 @@ def frame(a, b):
 
 
 class ArmChain:
+    """``twist_share``: how much of the hand's turn about the forearm the forearm's skin bones take. A number (v0.3): only the lower one, counted from the
+    line between the styloids. A table such as :data:`EVEN_TURN` (v0.4): each bone its share of the turn the hand itself makes from the resting posture, so
+    that nothing is twisted at the wrist, where a real hand cannot turn; the skin has to be spread over these bones evenly (:mod:`carrier`)."""
+
     def __init__(self, sk, girdle, grip=None, twist_share=0.6):
         self.sk, self.girdle, self.grip, self.twist_share = sk, girdle, grip or {}, twist_share
         self.rest = sk.fk({})
@@ -55,10 +60,12 @@ class ArmChain:
         hp = unit(h - (h @ f) * f)
         r_p = r_rest - (r_rest @ f) * f
         rho0 = math.degrees(math.atan2(-(r_p @ hp), r_p @ r0))
+        k_p = k - (k @ f) * f
+        knuckles = _wrap(math.degrees(math.atan2(-(k_p @ hp), k_p @ r0)) - rho0)      # the knuckle line at rest, seen along the forearm from the styloid line
         hand = frame(a, k)                                       # finger direction, thumb side, back of the hand
         return {"M": M, "F": Frames(sk, self.rest, s), "gh": gh, "ejc": ejc, "wjc": wjc, "u": u, "f": f, "h": h, "d": d,
                 "psi": psi, "flex0": th0, "Lu": float(np.linalg.norm(ejc - gh)), "Lf": float(np.linalg.norm(wjc - ejc)),
-                "rho0": rho0, "hand": hand, "bone": {b: sk.side_bone(b, s) for b in
+                "rho0": rho0, "knuckles": knuckles, "hand": hand, "bone": {b: sk.side_bone(b, s) for b in
                                                     ("clavicle", "scapula", "upperarm", "forearm", "forearm_tw0", "forearm_tw1", "hand")}}
 
     # ------------------------------------------------------------------ elbow
@@ -85,12 +92,15 @@ class ArmChain:
 
     # ------------------------------------------------------------------ forearm-led pose
     def pose(self, s, flexion, lean_in=0.0, lean_forward=0.0, flare=30.0, palm_yaw=0.0, wrist_extension=0.0,
-             level_handle=True):
+             level_handle=True, handle_yaw=None):
         """World rotations and head positions for one arm.
 
         ``flexion`` elbow flexion about the hinge; ``lean_in``/``lean_forward`` tilt of the forearm from vertical
         (hand towards the midline / forward of the elbow); ``flare`` how far the elbow's flexion plane is turned
         forward from the frontal plane; ``palm_yaw`` turns a forward-facing palm inward. Degrees.
+        ``handle_yaw`` replaces ``palm_yaw`` where something is held: the direction of the handle seen from above (0 = straight across,
+        positive: thumb end back, as the palms turn towards each other). How the hand lies on the handle differs from hand to hand; the handle is what the
+        exercise prescribes, and the forearm turns as far as this hand needs.
         """
         sk, d = self.sk, self.side[s]
         M, b = d["M"], d["bone"]
@@ -109,35 +119,27 @@ class ArmChain:
         wjc = ejc + f_t * d["Lf"]
         Qf = Qh @ axis_angle(d["h"], flexion - d["flex0"])
         # hand: palm yaw from "facing forward", then wrist extension, then levelling by wrist deviation
-        y = math.radians(palm_yaw)
-        r = np.array([-math.sin(y), 0.0, -math.cos(y)])          # thumb side
-        r = unit(r - (r @ f_t) * f_t)
-        palm = np.cross(r, f_t)                                  # palm normal of a right hand
-        x = math.radians(wrist_extension)
-        a_t = math.cos(x) * f_t - math.sin(x) * palm
-        H_t = np.column_stack([a_t, r, np.cross(a_t, r)])
-        dev = 0.0
         axis = self.grip.get(s, {}).get("handle_axis_hand")      # handle direction in hand-frame coordinates
-        if axis is not None and level_handle:
-            axis = np.asarray(axis, float)
-            p = H_t[:, 2]
-            up = lambda ang: (axis_angle(p, ang) @ H_t @ axis)[1]
-            lo, hi = -15.0, 15.0
-            if up(lo) * up(hi) < 0:
-                for _ in range(50):
-                    m = (lo + hi) / 2
-                    lo, hi = (m, hi) if (up(lo) > 0) == (up(m) > 0) else (lo, m)
-                dev = (lo + hi) / 2
-            else:
-                dev = lo if abs(up(lo)) < abs(up(hi)) else hi
-            H_t = axis_angle(p, dev) @ H_t
+        axis = None if axis is None else np.asarray(axis, float)
+        H_t, r, dev = self._hand(f_t, palm_yaw, wrist_extension, axis if level_handle else None)
+        if handle_yaw is not None:
+            if axis is None:
+                raise ValueError("handle_yaw needs a grip")
+            for _ in range(30):
+                e = H_t @ axis
+                off = _wrap(handle_yaw - math.degrees(math.atan2(-e[0], -e[2])))
+                if abs(off) < 1e-6:
+                    break
+                palm_yaw += off
+                H_t, r, dev = self._hand(f_t, palm_yaw, wrist_extension, axis if level_handle else None)
         Qp = H_t @ d["hand"].T
         # forearm rotation from neutral, for reporting and for the distal twist bone
         h_t = Qh @ d["h"]
         hp = unit(h_t - (h_t @ f_t) * f_t)
         r0 = unit(np.cross(h_t, f_t))
         rho = math.degrees(math.atan2(-(r @ hp), r @ r0))
-        tw = _wrap(rho - d["rho0"])
+        even = isinstance(self.twist_share, dict)
+        tw = _wrap(rho - d["rho0"] - (d["knuckles"] if even else 0.0))
         conj = lambda Q: M.T @ Q @ M
         rest = self.rest
         world = {b["clavicle"]: gp["Qc"] @ rest[b["clavicle"]][:3, :3], b["scapula"]: gp["Qs"] @ rest[b["scapula"]][:3, :3],
@@ -151,22 +153,49 @@ class ArmChain:
                  b["upperarm"]: A @ gh,
                  b["forearm"]: head(b["forearm"], conj(Qf), A @ d["ejc"], A @ ejc),
                  b["hand"]: head(b["hand"], conj(Qp), A @ d["wjc"], A @ wjc)}
-        if b["forearm_tw1"] in sk.bones:
-            # share of the axial rotation about the forearm's own axis; the hinge pose is the zero
-            Qt = axis_angle(f_t, _twist_sign(f_t, hp, r0) * tw * self.twist_share) @ Qf
-            world[b["forearm_tw1"]] = conj(Qt) @ rest[b["forearm_tw1"]][:3, :3]
-            mid = d["ejc"]
-            heads[b["forearm_tw1"]] = head(b["forearm_tw1"], conj(Qt), A @ mid, A @ ejc)
+        for n, share in (self.twist_share if even else {"forearm_tw1": self.twist_share}).items():
+            if b[n] in sk.bones:
+                # share of the axial rotation about the forearm's own axis; the hinge pose is the zero
+                Qt = axis_angle(f_t, _twist_sign(f_t, hp, r0) * tw * share) @ Qf
+                world[b[n]] = conj(Qt) @ rest[b[n]][:3, :3]
+                heads[b[n]] = head(b[n], conj(Qt), A @ d["ejc"], A @ ejc)
         for n, B in self.grip.get(s, {}).get("finger_basis", {}).items():
             world[n] = None                                      # filled by the caller from the hand pose
-        info = {"elevation": elev, "flexion": flexion, "pronation": rho, "wrist_deviation": dev, "girdle": gp["x"].tolist(),
+        info = {"elevation": elev, "flexion": flexion, "pronation": rho - (d["knuckles"] if even else 0.0), "wrist_deviation": dev, "girdle": gp["x"].tolist(),
                 "gh": (A @ gh).tolist(), "ejc": (A @ ejc).tolist(), "wjc": (A @ wjc).tolist(),
                 "plane": math.degrees(math.atan2((T.T @ u_t)[0], (T.T @ u_t)[2]))}
         handle = self.grip.get(s, {}).get("handle_centre_hand")
         if handle is not None:
             info["handle"] = (A @ (wjc + H_t @ np.asarray(handle, float))).tolist()
             info["handle_axis"] = (A @ (H_t @ np.asarray(axis, float))).tolist()
+        if even:
+            info["palm_yaw"], info["turn_of_the_hand"] = palm_yaw, tw
         return {k: v for k, v in world.items() if v is not None}, heads, info
+
+    @staticmethod
+    def _hand(f_t, palm_yaw, wrist_extension, axis):
+        """(hand frame, thumb side before levelling, bend of the wrist towards the thumb) for a forearm direction; ``axis``: handle to be held level, or None."""
+        y = math.radians(palm_yaw)
+        r = np.array([-math.sin(y), 0.0, -math.cos(y)])          # thumb side
+        r = unit(r - (r @ f_t) * f_t)
+        palm = np.cross(r, f_t)                                  # palm normal of a right hand
+        x = math.radians(wrist_extension)
+        a_t = math.cos(x) * f_t - math.sin(x) * palm
+        H_t = np.column_stack([a_t, r, np.cross(a_t, r)])
+        dev = 0.0
+        if axis is not None:
+            p = H_t[:, 2]
+            up = lambda ang: (axis_angle(p, ang) @ H_t @ axis)[1]
+            lo, hi = -15.0, 15.0
+            if up(lo) * up(hi) < 0:
+                for _ in range(50):
+                    m = (lo + hi) / 2
+                    lo, hi = (m, hi) if (up(lo) > 0) == (up(m) > 0) else (lo, m)
+                dev = (lo + hi) / 2
+            else:
+                dev = lo if abs(up(lo)) < abs(up(hi)) else hi
+            H_t = axis_angle(p, dev) @ H_t
+        return H_t, r, dev
 
 
 def _wrap(a):

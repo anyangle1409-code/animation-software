@@ -19,6 +19,12 @@ SCHEMA = "hgpt.exercise/2"
 FIELDS = ("elbow_flexion", "forearm_lean_in", "forearm_lean_forward", "elbow_flare", "palm_yaw", "wrist_extension")
 
 
+def fields_of(d):
+    """What a key pose says about an arm. Since v0.4 it may give the direction of the handle seen from above instead of the palm's."""
+    held = any("handle_yaw" in q for k in d.get("keyposes", {}).values() for q in k.values() if isinstance(q, dict))
+    return tuple("handle_yaw" if f == "palm_yaw" and held else f for f in FIELDS)
+
+
 def validate_definition(d):
     errs = []
     if d.get("schema") != SCHEMA:
@@ -33,7 +39,7 @@ def validate_definition(d):
     for n, k in d["keyposes"].items():
         for s in ("R", "L"):
             q = k.get(s, k.get("both"))
-            miss = [f for f in FIELDS if q is None or f not in q]
+            miss = [f for f in fields_of(d) if q is None or f not in q]
             if miss:
                 errs.append(f"keypose {n}.{s} missing {miss}")
     frame = 0
@@ -69,15 +75,16 @@ class ExerciseGenerator2:
     def __init__(self, sk, definition, chain, followers=None):
         """``followers``: {helper bone: engine bone} from the adapter; each helper gets the engine bone's rigid motion once."""
         self.sk, self.d, self.chain = sk, definition, chain
+        self.fields = fields_of(definition)
         self.followers = followers or {}
         self.paths = {}
 
     def _spec(self, name, s):
         k = self.d["keyposes"][name]
-        return np.array([float(k.get(s, k.get("both"))[f]) for f in FIELDS])
+        return np.array([float(k.get(s, k.get("both"))[f]) for f in self.fields])
 
     def _pose(self, s, q):
-        kw = dict(zip(("flexion", "lean_in", "lean_forward", "flare", "palm_yaw", "wrist_extension"), q))
+        kw = dict(zip(("flexion", "lean_in", "lean_forward", "flare", "handle_yaw" if "handle_yaw" in self.fields else "palm_yaw", "wrist_extension"), q))
         return self.chain.pose(s, **kw)
 
     def _height(self, info):
@@ -132,7 +139,7 @@ class ExerciseGenerator2:
             w, h, i = self._pose(s, q)
             world.update(w)
             heads.update(h)
-            i["spec"] = dict(zip(FIELDS, q.tolist()))
+            i["spec"] = dict(zip(self.fields, q.tolist()))
             info[s] = i
         basis, pose = solve_pose(self.sk, world, heads)
         rest = self.chain.rest
@@ -166,7 +173,8 @@ class ExerciseGenerator2:
                     cache[s] = H.T @ dumbbell_axes(a, self.sk.up)
                 eq[s].append({"centre": c, "axis": a, "rotation": to_quat_wxyz(H @ cache[s])})
             infos.append(info)
-        return {"format": "hgpt.motion/1", "engine_version": __version__, "exercise": self.d["id"],
+        turn = {"forearm_turn": dict(self.chain.twist_share)} if isinstance(self.chain.twist_share, dict) else {}
+        return {"format": "hgpt.motion/1", "engine_version": __version__, **turn, "exercise": self.d["id"],
                 "exercise_version": self.d.get("version"), "skeleton": self.sk.name, "fps": self.d["fps"],
                 "frame_count": self.d["frame_count"],
                 "basis_convention": "Blender pose-bone matrix_basis: rot = rotation_quaternion (w,x,y,z), loc = location (bone-local, metres); bones not listed are at rest",

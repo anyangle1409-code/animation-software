@@ -215,7 +215,9 @@ class HandModel:
 
 
 POWER_GRIP = {"close": 0.06, "skin_give": 0.0025, "palm_give": 0.0035, "palm_press": 0.003, "touch": 0.0022, "place_weight": 0.0, "habit": 0.0,
-              "oval": True, "thumb_last": True}     # closing hand of v0.4: the flexors pull every joint shut until the flesh on the handle stops it; the depths are assumptions
+              "oval": True, "thumb_last": True, "tilt_prior": 4.0, "tilt_weight": 0.6}
+# Closing hand of v0.4: the flexors pull every joint shut until the flesh on the handle stops it; the depths are assumptions. ``tilt``: the handle may lie
+# across the palm at any slant, but under a level weight and an upright forearm every degree of slant is a degree of side bend in the wrist.
 
 
 def _softmin(d, tau=0.0008):
@@ -228,7 +230,7 @@ class GripSolver:
 
     def __init__(self, hand: HandModel, solid, options=None):
         self.h, self.solid = hand, solid
-        self.o = {"skin_give": 0.0008, "palm_give": 0.0015, "palm_press": 0.0008, "head_clearance": 0.004, "handle_place": 0.70, "tilt_prior": 8.0,
+        self.o = {"skin_give": 0.0008, "palm_give": 0.0015, "palm_press": 0.0008, "head_clearance": 0.004, "handle_place": 0.70, "tilt_prior": 8.0, "tilt_weight": 0.15,
                   "inflate": {}, "thumb_over": "index", "oval": False, "thumb_last": False, "close": 0.0, "touch": 0.0003, "place_weight": 0.10, "habit": 1.0, **(options or {})}
         f = hand
         self.keys = ["c0", "c1", "c2", "e_x", "e_z"] + [f"{d}_{q}" for d in FINGERS for q in ("mcp", "spread", "pip", "dip")] + \
@@ -379,7 +381,7 @@ class GripSolver:
                       0.03 * (q[self.at["thumb_mcp"]] - 20), 0.03 * (q[self.at["thumb_ip"]] - 25)])
         lo, hi = X[:, :] @ e - c @ e, None
         r.append([0.25 * (lo.max() + lo.min()) / 2 * 1000, o["place_weight"] * (q[0] - 1000 * o["handle_place"] * h.head["middle_1"][0]),
-                  0.15 * (q[3] - o["tilt_prior"]), 0.20 * q[4]])
+                  o["tilt_weight"] * (q[3] - o["tilt_prior"]), 0.20 * q[4]])
         return np.concatenate([np.atleast_1d(np.asarray(v, float)) for v in r])
 
     THUMB = ("thumb_flex", "thumb_out", "thumb_roll", "thumb_mcp", "thumb_ip")

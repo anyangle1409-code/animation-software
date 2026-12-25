@@ -1,12 +1,17 @@
-"""What carries the skin of trunk, neck and head: the bones underneath it, not the shoulder's.
+"""What carries the skin of trunk, neck and head: the bones underneath it, not the shoulder's. And how the forearm's skin turns with the hand.
 
 Skin weights that reach from the shoulder bones far over back, belly and neck drag that skin along whenever an arm goes up. On the male fixture the
 whole back down to the waist moves by more than 15 mm (51 mm at most) although nothing under it moves. That is where the stretch "in parts that
 have nothing to do with the exercise" came from: not from the solved flesh, but from the rig skin it was handed over to.
 
 The engine solves the flesh of shoulder and upper trunk itself and lets the skin slide there. Below and above that region the skin lies on belly,
-loins and neck, so it follows spine, pelvis and head only. Forearm and hand keep the model's own weights and shapes. Without solved flesh there
-would be nothing between the still trunk and the moving arm, so the carrier needs both sides solved.
+loins and neck, so it follows spine, pelvis and head only. Without solved flesh there would be nothing between the still trunk and the moving arm, so the
+carrier needs both sides solved.
+
+Forearm: when the palm turns, the radius turns round the ulna and takes the skin along, hardly at the elbow, completely at the wrist. Both fixtures squeeze
+most of that turn into a quarter of the forearm and leave the rest to the wrist, which cannot turn in people. With ``turn`` (the shares the movement gives
+the forearm's skin bones, see :data:`arm.EVEN_TURN`) the skin between the solved flesh and the wrist is spread evenly over those bones. The hand keeps the
+model's own weights and shapes.
 
 Nothing is named here: which bones and which shapes belong to the arms is found by moving the arms of the model and looking at what follows.
 The model's file is never changed; the new weights exist in the engine's copy and in the exported file only.
@@ -21,7 +26,7 @@ from .deform import apply, blend_matrices, skin_matrices
 from .ownership import followers
 from .rotations import axis_angle
 
-DEFAULTS = {"spread": 0.35, "rounds": 200, "keep": 6, "arm_share": 0.5}
+DEFAULTS = {"spread": 0.35, "rounds": 200, "keep": 6, "arm_share": 0.5, "turn_from": 0.30, "turn_to": 0.98, "turn_round": 0.06}     # turn_*: shares of the forearm's length
 PROBES = ((20, 35, 70, 60), (25, 45, 150, 10), (10, 15, -40, 120))          # turns in degrees of collarbone, blade, upper arm and forearm, tried about every axis
 
 
@@ -62,14 +67,14 @@ class Carrier:
 
     ``owned``: function of a mesh, 0..1 per vertex, how much of it the solved flesh carries. Where it is 1 nothing is changed."""
 
-    def __init__(self, pkg, ev, sk, config, owned, options=None):
-        self.pkg, self.ev, self.owned, self.o = pkg, ev, owned, {**DEFAULTS, **(options or {})}
+    def __init__(self, pkg, ev, sk, config, owned, options=None, turn=None):
+        self.pkg, self.ev, self.sk, self.owned, self.o, self.turn = pkg, ev, sk, owned, {**DEFAULTS, **(options or {})}, turn
         self.arm, self.limb, self._poses = arm_bones(pkg, ev, sk, config)
         self._mesh = {}
 
     def of(self, mesh):
         """{"mesh": copy with the new weights, "trunk": skin of trunk, neck and head beside the solved flesh, "moved": vertices with new weights,
-        "keys": arm shapes that no longer act on the trunk} (kept per mesh)."""
+        "turned": vertices whose forearm weights were spread evenly, "keys": arm shapes that no longer act on the trunk} (kept per mesh)."""
         if mesh.name not in self._mesh:
             self._mesh[mesh.name] = self._build(mesh)
         return self._mesh[mesh.name]
@@ -98,7 +103,51 @@ class Carrier:
             W[~body] = 0
             W = self._spread(m, W, np.where(body, sure, 0.0), body, todo)
             out.w_bone, out.w = self._pack(m, W, keep, todo)
-        return {"mesh": out, "trunk": trunk, "moved": todo, "keys": arm_keys(m, self.ev, self._poses)}
+        turned = np.zeros(m.n, bool)
+        for s in "RL" if self.turn else "":
+            turned |= self._even_turn(m, out, s)
+        return {"mesh": out, "trunk": trunk, "moved": todo, "turned": turned, "keys": arm_keys(m, self.ev, self._poses)}
+
+    def share_of_turn(self, t):
+        """How far the skin turns with the hand at a level of the forearm (0 elbow .. 1 wrist): nothing, then evenly, then all of it, with rounded corners."""
+        a, b, r = self.o["turn_from"], self.o["turn_to"], self.o["turn_round"]
+        ramp = lambda x: np.where(x < -r, 0.0, np.where(x > r, x, (x + r) ** 2 / (4 * r)))
+        return np.clip((ramp(t - a) - ramp(t - b)) / (b - a), 0, 1)
+
+    def _even_turn(self, m, out, s):
+        """Give the forearm's skin of one side new shares of the forearm and its skin bones; what hangs on elbow or hand keeps those weights."""
+        i, sk = self.pkg.bone_index, self.sk
+        bones = [(0.0, sk.side_bone("forearm", s))] + sorted((v, sk.side_bone(n, s)) for n, v in self.turn.items() if sk.side_bone(n, s) in i)
+        share, col = np.array([v for v, _ in bones]), np.array([i[n] for _, n in bones])
+        has = np.isin(m.w_bone, col) & (m.w > 0)
+        F = (m.w * has).sum(1)
+        P = sk.fk({})
+        e, w = sk.landmark_world(P, f"EJC_{s}"), sk.landmark_world(P, f"WJC_{s}")
+        d = w - e
+        t = (m.with_keys(self.ev.static_values(m)) - e) @ d / (d @ d)
+        todo = (F > 1e-6) & (self.owned(m) < 1)
+        k = np.where(todo)[0]
+        if not len(k) or len(bones) < 2:
+            return np.zeros(m.n, bool)
+        q = np.clip(self.share_of_turn(t[k]), 0, share[-1])
+        j = np.clip(np.searchsorted(share, q, side="right") - 1, 0, len(share) - 2)
+        u = (q - share[j]) / (share[j + 1] - share[j])
+        if out.w_bone is m.w_bone:
+            out.w_bone, out.w = m.w_bone.copy(), m.w.copy()
+        rest = np.where(has[k], 0.0, m.w[k])                     # weights of upper arm and hand stay
+        width = max(int((rest > 0).sum(1).max()) + 2, out.w.shape[1])
+        if width > out.w.shape[1]:
+            pad = width - out.w.shape[1]
+            out.w_bone, out.w = np.pad(out.w_bone, ((0, 0), (0, pad))), np.pad(out.w, ((0, 0), (0, pad)))
+        B, V = np.zeros((len(k), width), out.w_bone.dtype), np.zeros((len(k), width))
+        n = m.w.shape[1]
+        order = np.argsort(-rest, axis=1, kind="stable")[:, :width - 2]
+        B[:, 2:2 + order.shape[1]], V[:, 2:2 + order.shape[1]] = np.take_along_axis(m.w_bone[k], order, 1), np.take_along_axis(rest, order, 1)
+        B[:, 0], V[:, 0] = col[j], F[k] * (1 - u)
+        B[:, 1], V[:, 1] = col[j + 1], F[k] * u
+        B[V == 0] = 0
+        out.w_bone[k], out.w[k] = B, V
+        return todo
 
     def _spread(self, m, W, sure, body, todo):
         """Weights left without a trunk bone take those of the skin around them; the more of a vertex already hung on the trunk, the less it changes."""

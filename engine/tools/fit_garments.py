@@ -33,7 +33,7 @@ def _body(k):
     st, reps = _G["stage"], _G["reps"]
     if k >= ENTER - 1:
         return st.positions(reps[k - ENTER + 1])
-    m, b1, u = st.body, st.bases[reps[0]], (k + 1) / ENTER
+    m, b1, u = st.weighted(st.body), st.bases[reps[0]], (k + 1) / ENTER          # the bone weights that are in use, also those of the trunk carrier
     B1 = blend_matrices(m, skin_matrices(st.pkg, st.ev.pose(b1)))
     co = m.with_keys(st.ev.static_values(m))
     D = rest_delta(B1, st.positions(reps[0]), co)[0]

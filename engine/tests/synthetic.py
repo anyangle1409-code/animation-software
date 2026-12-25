@@ -22,7 +22,7 @@ def _bone_matrix(head, tail, z_hint):
     return M, length
 
 
-def build(right_suffix="_l", arm_abduction_deg=25.0, carrying_deg=0.0):
+def build(right_suffix="_l", arm_abduction_deg=25.0, carrying_deg=0.0, half_bone=False):
     left_suffix = "_r" if right_suffix == "_l" else "_l"
     fwd = np.array([0, -1.0, 0])
     bones = []
@@ -50,6 +50,8 @@ def build(right_suffix="_l", arm_abduction_deg=25.0, carrying_deg=0.0):
         wr = el + np.array([s * np.sin(c), 0, -np.cos(c)]) * 0.26 + np.array([0, -0.02, 0])
         add("upperarm" + suf, "scapula" + suf, gh, el)
         add("forearm" + suf, "upperarm" + suf, el, wr)
+        if half_bone:                                             # a second skin bone, as the real rigs have it
+            add("forearm_tw0" + suf, "forearm" + suf, el + (wr - el) * 0.25, (el + wr) / 2)
         add("forearm_tw1" + suf, "forearm" + suf, (el + wr) / 2, wr)
         hand_end = wr + d * 0.09
         add("hand" + suf, "forearm" + suf, wr, hand_end)
@@ -85,7 +87,7 @@ def build(right_suffix="_l", arm_abduction_deg=25.0, carrying_deg=0.0):
     }
 
 
-def calibrated(right_suffix="_l", arm_abduction_deg=20.0, carrying_deg=12.0):
+def calibrated(right_suffix="_l", arm_abduction_deg=20.0, carrying_deg=12.0, half_bone=False):
     """The synthetic skeleton with the v0.3 landmark set and a rib cage, consistent on both sides."""
     import sys
     from pathlib import Path
@@ -93,7 +95,7 @@ def calibrated(right_suffix="_l", arm_abduction_deg=20.0, carrying_deg=12.0):
     from hgpt_engine import adapter as ad, thorax as tx
     from hgpt_engine.rotations import compose, unit
     from hgpt_engine.skeleton import Skeleton
-    sk = Skeleton.from_profile(build(right_suffix, arm_abduction_deg, carrying_deg))
+    sk = Skeleton.from_profile(build(right_suffix, arm_abduction_deg, carrying_deg, half_bone))
     fwd, up, right = sk.forward, sk.up, sk.anatomical_right
     lm = {"IJ": (0, -.03, 1.49), "PX": (0, -.115, 1.30), "C7": (0, .075, 1.55), "T8": (0, .125, 1.35)}
     for n, p in lm.items():
@@ -287,13 +289,13 @@ def surface_net(f, lo, hi, h):
     return P, np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
 
 
-def upper_body(path=None, h=0.011, web=0.045):
+def upper_body(path=None, h=0.011, web=0.045, sk=None):
     """Trunk and both arms of the ``calibrated`` skeleton as one skin whose arms are joined to the trunk by a web down to well below the armpit, as standing
     models usually have it. Returns (skeleton, points, triangles) and, with ``path``, writes it as a model package with plain bone weights whose shoulder bones
     also reach over the trunk (as on a real rig)."""
     import json
     from pathlib import Path
-    sk = calibrated()
+    sk = sk or calibrated()
     pose = sk.fk({})
     J = {(n, s): sk.landmark_world(pose, f"{n}_{s}") for n in ("GH", "EJC", "WJC") for s in "RL"}
 

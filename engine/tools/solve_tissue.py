@@ -1,10 +1,13 @@
 """Solve the soft tissue of one shoulder and arm for every distinct pose of a motion (offline authoring, needs scipy).
 
-    python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz [--cell MM] [--half F,F] [--frames F,F] [--state DIR] [--warm DIR] [--flesh-only 1]
+    python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz [--solver v04|v03] [--cell MM] [--half F,F] [--frames F,F] [--state DIR]
+                                  [--warm DIR] [--flesh-only 1]
 
 Reads the private model package, never writes to it. The result (private as well) holds, for one side, the owned
 vertices, their hand-over weights and the solved skin for each distinct pose, plus the solver's own record.
 Garments (package role "garment") are carried by the same flesh and stored alongside.
+``--solver v03`` repeats the settings of engine v0.3 exactly (15 muscles, no tension in stretched muscles, no hidden fold). The default uses the
+27 muscles, the tension, and the hidden fold between arm and trunk when the package is an adapted copy that has one (tools/make_fold.py).
 ``--state DIR`` keeps the solved flesh of every pose, so the skin can be worked on without solving the flesh again.
 ``--warm DIR`` starts every pose from the flesh of a nearly identical motion (same frame numbers); it is still solved to the same tolerance.
 """
@@ -20,12 +23,12 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine.adapter import load_config, thorax_of          # noqa: E402
 from hgpt_engine.deform import ModelPackage                      # noqa: E402
+from hgpt_engine.hidden_fold import load_fold                   # noqa: E402
 from hgpt_engine.muscle_layer import MuscleLayer                 # noqa: E402
 from hgpt_engine.ownership import make_evaluator                 # noqa: E402
 from hgpt_engine.skeleton import Skeleton                        # noqa: E402
 from hgpt_engine.skeleton_checks import interpolate_basis, motion_bases  # noqa: E402
-from hgpt_engine.skin_layer import SkinLayer                     # noqa: E402
-from hgpt_engine.tissue import ShoulderTissue                    # noqa: E402
+from hgpt_engine import skin_layer, tissue                      # noqa: E402
 
 
 def distinct(bases, names, tol=1e-7):
@@ -52,10 +55,15 @@ def main(a):
     me, m = pkg.body, json.loads(Path(motion).read_text())
     B, ev, th = motion_bases(m), make_evaluator(pkg, cfg), thorax_of(sk)
     rest = me.with_keys(ev.key_values(me, ev.pose({})))
-    M = MuscleLayer(sk, th, side)
-    T = ShoulderTissue(sk, th, side, rest, me.tris, muscles=M, options={"cell_mm": float(opt.get("cell", 11))})
-    M.bind(T.lattice, T.joint)
-    K = SkinLayer(rest, me.tris, T.idx, T.w)
+    solver = opt.get("solver", "v04")
+    if solver not in ("v03", "v04"):
+        raise SystemExit(f"unknown solver {solver}")
+    new = solver == "v04"
+    fold = load_fold(pkg_dir)[side] if new and (Path(pkg_dir) / "fold.npz").exists() else None
+    M = MuscleLayer(sk, th, side, "v3" if new else "v2")
+    T = tissue.ShoulderTissue(sk, th, side, rest, me.tris, muscles=M, fold=fold, options={**({} if new else tissue.V03), "cell_mm": float(opt.get("cell", 11))})
+    M.bind(T.lattice, *((T.joint | T.axilla, "all") if new else (T.joint, "near")))
+    K = skin_layer.SkinLayer(rest, me.tris, T.idx, T.w, skin_layer.SHOULDER if new else {}, fold=fold)
     worn = {}
     for g in pkg.meshes:
         if g.role == "garment":
@@ -110,7 +118,7 @@ def main(a):
         rec.append({"frame": f, "flesh": info})
         print(f"  frame {f:g} {info}, {time.time() - t0:.0f}s", flush=True)
         if "flesh-only" not in opt:
-            flesh.append((T.skin(x, P), T.skin_gradient(x)))
+            flesh.append((T.skin(x, P), T.skin_gradient(x), T.relief(P)))
             for g in worn.values():
                 g[1].append(T.skin(x, P, g[0]))
     if "flesh-only" in opt:
@@ -127,7 +135,7 @@ def main(a):
         extra.update({f"g{i}_name": name, f"g{i}_idx": g[0].idx, f"g{i}_w": g[0].w, f"g{i}_P": np.stack(g[1])[srt].astype(np.float32)})
     np.savez_compressed(out, **extra, idx=T.idx, w=T.w, frames=np.array(order), P=np.stack([res[f] for f in order]).astype(np.float32),
                         rep_of_frame=np.array([reps[i] for i in index], float),
-                        meta=json.dumps({"side": side, "leak_mm": leak, "options": {**T.opt, "skin": K.o}, "record": rec, "cells": len(T.lattice),
+                        meta=json.dumps({"side": side, "leak_mm": leak, "options": {**T.opt, "skin": K.o}, "record": rec, "cells": len(T.lattice), "solver": solver, "hidden_fold": fold is not None,
                                          "seconds": round(time.time() - t0, 1), "muscle_spec": M.spec["id"]}))
     print("saved", out, f"{time.time() - t0:.0f}s")
 

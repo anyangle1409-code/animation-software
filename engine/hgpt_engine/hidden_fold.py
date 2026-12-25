@@ -730,3 +730,22 @@ def load_fold(path):
         return None
     z = np.load(f)
     return {s: {k: z[f"{s}_{k}"] for k in ("arm", "trunk", "rim", "roof", "sheet", "sheet_tris")} for s in ("R", "L")}
+
+
+def check_copy(rest, tris, rest2, tris2, crossings=True):
+    """What the adapted surface did to the standing body, in numbers: moved points, open seams, wrong windings, volume, new crossings."""
+    n = len(rest)
+    d = np.linalg.norm(rest2[:n] - rest, axis=1) * 1000
+    half = np.vstack([tris2[:, [0, 1]], tris2[:, [1, 2]], tris2[:, [2, 0]]])
+    seams = lambda T: np.unique(np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1), axis=0, return_counts=True)[1]
+    a, b = seams(tris), seams(tris2)
+    v = lambda P, T: float(np.einsum("ij,ij->", P[T[:, 0]], np.cross(P[T[:, 1]], P[T[:, 2]])) / 6 * 1000)
+    out = {"original_points": n, "points": len(rest2), "new_triangles": int((tris2 >= n).any(1).sum()), "largest_move_of_an_original_point_mm": round(float(d.max()), 4),
+           "open_edges": [int((a == 1).sum()), int((b == 1).sum())], "edges_with_more_than_two_sides": [int((a > 2).sum()), int((b > 2).sum())],
+           "wrong_windings": int((np.unique(half, axis=0, return_counts=True)[1] > 1).sum()), "volume_litres": [round(v(rest, tris), 4), round(v(rest2, tris2), 4)]}
+    if crossings:
+        old, new = mo.intersecting_triangles(rest, tris)[0], mo.intersecting_triangles(rest2, tris2)[0]
+        fresh = (tris2 >= n).any(1)
+        out["self_crossings"] = [len(old), len(new)]
+        out["self_crossings_with_new_triangles"] = int(fresh[np.asarray(new, int)].any(1).sum()) if len(new) else 0
+    return out

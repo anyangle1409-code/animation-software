@@ -4,7 +4,7 @@ Verification, pictures, videos, export and the viewer all start from the same ca
 with the same model source, equipment, cameras, frames and definitions. Paths may be relative to the case file.
 
     {"label": "Male 07c, v0.3", "version": "v0.3", "package": "...", "adapter": "male07c", "profile": "...", "motion": "...",
-     "tissue": {"R": "...", "L": "..."}, "hands": {"R": "...", "L": "..."}, "garments": "...", "followers": "engine", "keys": "model",
+     "tissue": {"R": "...", "L": "..."}, "hands": {"R": "...", "L": "..."}, "garments": "...", "followers": "engine", "keys": "model", "carrier": false,
      "recorded": {"mesh name": "positions.npy"}, "equipment": {measured dimensions that replace those in the motion}}
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ class Case:
             e["definition"] = {**e["definition"], **spec.get("equipment", {})}
         both = lambda k: {s: at(p) for s, p in spec[k].items()} if spec.get(k) else None
         self.stage = Stage(at(spec["package"]), self.motion, spec["adapter"], at(spec["profile"]) if spec.get("profile") else None, keys=spec.get("keys", "model"),
-                           followers=spec.get("followers", "engine"), tissue=TissueResult(both("tissue")) if both("tissue") else None,
+                           followers=spec.get("followers", "engine"), carrier=bool(spec.get("carrier")), tissue=TissueResult(both("tissue")) if both("tissue") else None,
                            recorded={n: np.load(at(p), mmap_mode="r") for n, p in spec.get("recorded", {}).items()})
         if both("hands"):
             self.stage.hands = HandShapes(both("hands"), self.stage.sk)

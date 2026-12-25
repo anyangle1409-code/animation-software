@@ -50,17 +50,23 @@ def shown_surface(player, name, fill, fps):
     return f
 
 
+def carried(stage):
+    """The rig's skin with trunk, neck and head carried by the trunk, before the solved flesh is laid over it."""
+    return lambda t: stage.carrier.positions(stage.body, stage.pose(t), stage.keys == "model")
+
+
 def chain(case, blender=None, export=None, viewer=None):
-    """The twelve layers of one case in the order in which they act."""
+    """The layers of one case in the order in which they act (7b only where the trunk's skin is carried by the trunk)."""
     st, body = case.stage, case.stage.body
     fps = float(case.motion.get("fps", 20))
     make = lambda keys, followers, **kw: Stage(st.pkg, st.motion, st.cfg, st.sk, keys=keys, followers=followers, **kw)
     stored, standing = body.with_keys({}), make("none", st.followers).rest()
     engine = st.followers == "engine"
     own = st.tissue is not None or st.hands is not None
-    solved = make(st.keys, st.followers, tissue=st.tissue, hands=st.hands)
+    trunk = st.carrier is not None
+    solved = make(st.keys, st.followers, tissue=st.tissue, hands=st.hands, carrier=trunk)
     drivers = [q for q in st.ev.driven] or (["followers driven by the engine"] if st.ev.overrides or engine else [])
-    played = make(st.keys, st.followers, tissue=st.tissue, hands=st.hands, runtime=st.runtime).positions if st.runtime else None
+    played = make(st.keys, st.followers, tissue=st.tissue, hands=st.hands, carrier=trunk, runtime=st.runtime).positions if st.runtime else None
     recorded = body.name in st.recorded
     ref = st.positions
     show = lambda p: shown_surface(p, body.name, ref, fps) if p is not None else None
@@ -73,6 +79,7 @@ def chain(case, blender=None, export=None, viewer=None):
               "" if st.ev.constrained else "the model has none"),
         Layer("6", "helpers", "helper bones moved by drivers", make("none", st.followers).positions if drivers else None, "driven once, by the engine" if engine else ("their turning is lost, as in the v0.2 bake" if st.followers == "v02" else "")),
         Layer("7", "correctives", "corrective shapes of the model", make("model", st.followers).positions if body.key_drivers else None, "" if body.key_drivers else "the model has no driven shapes"),
+        *([Layer("7b", "trunk_skin", "trunk skin carried by the trunk", carried(make(st.keys, st.followers, tissue=st.tissue, carrier=True)))] if trunk else []),
         Layer("8", "engine_flesh", "the engine's flesh, skin and hands", solved.positions if own else None, "" if own else "not part of this version"),
         Layer("8b", "played", "played form: four weights and a few shapes", played, "" if played else "not part of this version"),
         Layer("9", "smoothing", "Blender smoothing modifiers", None, "not used: the engine does not need them" if engine or not recorded else "contained in layer 10; taken apart in the smoothing study"),

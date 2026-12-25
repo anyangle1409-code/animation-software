@@ -8,6 +8,7 @@ from __future__ import annotations
 import numpy as np
 
 from .adapter import load_config, thorax_of
+from .carrier import Carrier
 from .deform import ModelPackage, RigEvaluator, apply, blend_matrices, skin_matrices
 from .meshops import vertex_normals
 from .ownership import make_evaluator
@@ -25,9 +26,10 @@ class Stage:
     'v02'   = as the v0.2 bake left them: moved by their drivers, but their rotation was lost;
     'constraints' = only the rig's constraints move helpers; 'rest' = helpers simply follow their parent.
     ``runtime``: the exported form (runtime.Runtime); meshes it holds are evaluated exactly as a player shows them.
+    ``carrier``: skin of trunk, neck and head follows the bones under it, not the shoulder's (v0.4, see :mod:`carrier`).
     """
 
-    def __init__(self, package, motion=None, config=None, profile=None, tissue=None, keys="model", followers="engine", runtime=None, recorded=None, hands=None, garments=None):
+    def __init__(self, package, motion=None, config=None, profile=None, tissue=None, keys="model", followers="engine", runtime=None, recorded=None, hands=None, garments=None, carrier=False):
         self.pkg = package if isinstance(package, ModelPackage) else ModelPackage(package)
         self.cfg = load_config(config) if isinstance(config, str) else config
         self.sk = Skeleton.from_profile(profile) if isinstance(profile, (str, bytes)) or hasattr(profile, "__fspath__") else profile
@@ -42,6 +44,9 @@ class Stage:
         self.ev.key_overrides = dict((self.cfg or {}).get("key_overrides", {}))
         self.hands = hands                      # HandShapes: the closed hands
         self.garments = garments                # GarmentResult: clothes kept outside the moving skin
+        if carrier and (tissue is None or set(tissue.side) != {"R", "L"}):
+            raise ValueError("the trunk carrier needs the solved flesh of both sides")
+        self.carrier = Carrier(self.pkg, self.ev, self.sk, self.cfg, lambda m: tissue.share(m, self.body.name)) if carrier else None
         self.recorded = recorded or {}          # {mesh name: (frames, vertices, 3)} geometry recorded elsewhere (e.g. by Blender)
         self._last = (None, None)
 
@@ -78,8 +83,12 @@ class Stage:
             hid[self.garments.hide] = True
         return np.where(~hid[m.tris].any(axis=1))[0]
 
+    def weighted(self, mesh):
+        """The mesh with the bone weights that are in use."""
+        return mesh if self.carrier is None else self.carrier.of(mesh)["mesh"]
+
     def matrices(self, mesh, t):
-        return blend_matrices(mesh, skin_matrices(self.pkg, self.pose(t)))
+        return blend_matrices(self.weighted(mesh), skin_matrices(self.pkg, self.pose(t)))
 
     def rest(self, mesh=None):
         """The standing surface: resting skeleton, keys as they evaluate there."""
@@ -96,10 +105,12 @@ class Stage:
             return R[a].astype(float) if u < 1e-9 else R[a] * (1 - u) + R[a + 1] * u
         if self.runtime is not None and m.name in self.runtime.meshes:
             return self.runtime.meshes[m.name].positions(t, skin_matrices(self.pkg, self.pose(t)))
-        B = self.matrices(m, t)
         if self.garments is not None and m.name in self.garments.names:
             return self.garments.positions(m.name, t)
-        X = apply(B, m.with_keys(self.ev.key_values(m, self.pose(t)) if self.keys == "model" else self.ev.static_values(m)))
+        if self.carrier is not None:
+            X = self.carrier.positions(m, self.pose(t), self.keys == "model")
+        else:
+            X = apply(self.matrices(m, t), m.with_keys(self.ev.key_values(m, self.pose(t)) if self.keys == "model" else self.ev.static_values(m)))
         if self.tissue is not None:
             u = t - int(np.floor(t))
             if u < 1e-9:

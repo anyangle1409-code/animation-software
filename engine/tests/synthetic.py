@@ -249,3 +249,109 @@ def played_case(path, n=13, options=None):
     st.runtime = Runtime.build(st, None, {"sigma": 0, "tolerance_mm": 0.02, "workers": 2, "rounds": 0, **(options or {})})
     others = [m for m in pkg.meshes if m is not st.body]
     return SimpleNamespace(stage=st, others=others, solids={"R": DumbbellSolid(shape)}, motion=motion, label="synthetic arm", version="test", spec={})
+
+
+# ------------------------------------------------------------------ a whole upper body in one piece
+def surface_net(f, lo, hi, h):
+    """Closed triangle surface of f(points) = 0, outward where f is positive (one point per crossed cell, one quad per crossed grid edge)."""
+    ax = [np.arange(a, b + h, h) for a, b in zip(lo, hi)]
+    n = [len(a) for a in ax]
+    F = f(np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)).reshape(n)
+    acc, cnt, quads = np.zeros((*[k - 1 for k in n], 3)), np.zeros([k - 1 for k in n]), []
+    for d in range(3):
+        u, v = (d + 1) % 3, (d + 2) % 3
+        a, b = np.moveaxis(F, d, 0)[:-1], np.moveaxis(F, d, 0)[1:]
+        idx = np.argwhere((a < 0) != (b < 0))
+        g = np.zeros((len(idx), 3), int)
+        rest = [k for k in range(3) if k != d]
+        g[:, d], g[:, rest[0]], g[:, rest[1]] = idx.T
+        fa, fb = a[tuple(idx.T)], b[tuple(idx.T)]
+        X = np.column_stack([ax[k][g[:, k]] for k in range(3)])
+        X[:, d] += fa / (fa - fb) * h
+        c = []
+        for s, t in ((-1, -1), (0, -1), (0, 0), (-1, 0)):
+            q = g.copy()
+            q[:, u] += s
+            q[:, v] += t
+            np.add.at(acc, tuple(q.T), X)
+            np.add.at(cnt, tuple(q.T), 1)
+            c.append(q)
+        out = (fa < 0)[:, None, None]                            # inside at the lower end: the quad looks along the edge
+        Q = np.stack(c, 1)
+        quads.append(np.where(out, Q, Q[:, ::-1]))
+    ids = np.full(cnt.shape, -1)
+    ids[cnt > 0] = np.arange(int((cnt > 0).sum()))
+    P = acc[cnt > 0] / cnt[cnt > 0][:, None]
+    q = np.concatenate(quads)
+    q = ids[q[..., 0], q[..., 1], q[..., 2]]
+    return P, np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+
+
+def upper_body(path=None, h=0.011, web=0.045):
+    """Trunk and both arms of the ``calibrated`` skeleton as one skin whose arms are joined to the trunk by a web down to well below the armpit, as standing
+    models usually have it. Returns (skeleton, points, triangles) and, with ``path``, writes it as a model package with plain bone weights whose shoulder bones
+    also reach over the trunk (as on a real rig)."""
+    import json
+    from pathlib import Path
+    sk = calibrated()
+    pose = sk.fk({})
+    J = {(n, s): sk.landmark_world(pose, f"{n}_{s}") for n in ("GH", "EJC", "WJC") for s in "RL"}
+
+    def rod(X, a, b, ra, rb):
+        d = b - a
+        t = np.clip((X - a) @ d / (d @ d), 0, 1)
+        return np.linalg.norm(X - a - t[:, None] * d, axis=1) - (ra + t * (rb - ra)), t
+
+    def join(a, b, k):
+        q = np.maximum(k - np.abs(a - b), 0) / k
+        return np.minimum(a, b) - q * q * k / 4
+
+    def trunk(X):
+        z = np.clip((X[:, 2] - 1.40) / 0.13, 0, 1)
+        r = np.sqrt((X[:, 0] / (0.185 - 0.10 * z * z)) ** 2 + ((X[:, 1] - 0.005) / (0.118 - 0.045 * z * z)) ** 2)
+        return np.maximum((r - 1) * 0.11, np.abs(X[:, 2] - 1.265) - 0.265)
+
+    def f(X):
+        d = trunk(X)
+        for s in "RL":
+            a = rod(X, J["GH", s], J["EJC", s], 0.056, 0.043)[0]
+            a = join(a, rod(X, J["EJC", s], J["WJC", s], 0.042, 0.030)[0], 0.02)
+            girdle = rod(X, np.array([0, 0.02, 1.45]), J["GH", s], 0.05, 0.052)[0]
+            d = join(d, join(a, girdle, 0.03), web)
+        return d
+    P, T = surface_net(f, (-0.53, -0.16, 0.86), (0.53, 0.17, 1.58), h)
+    if path is None:
+        return sk, P, T
+    names = list(sk.bones)
+    W = np.zeros((len(P), len(names)))
+    ix = {n: i for i, n in enumerate(names)}
+    tr = np.maximum(trunk(P), 0)
+    W[:, ix["spine_03"]] = 1
+    for s in "RL":
+        lat = 1 if J["GH", s][0] > 0 else -1
+        du, tu = rod(P, J["GH", s], J["EJC", s], 0.056, 0.043)
+        df, tf = rod(P, J["EJC", s], J["WJC", s], 0.042, 0.030)
+        near = np.clip((P[:, 0] * lat - 0.10) / 0.10, 0, 1)
+        limb = np.clip((tr - np.minimum(du, df)) / 0.02 + 0.4, 0, 1) * near
+        fore = np.clip((J["EJC", s][2] + 0.02 - P[:, 2]) / 0.04, 0, 1)
+        blade = 0.5 * near * np.clip((P[:, 2] - 1.10) / 0.20, 0, 1) * (1 - limb)                       # the shoulder blade also pulls at the flank
+        for n, w in (("upperarm", limb * (1 - fore)), ("forearm", limb * fore), ("scapula", blade)):
+            W[:, ix[sk.side_bone(n, s)]] += w
+        W[:, ix["spine_03"]] -= limb + blade
+    W = np.maximum(W, 0)
+    W /= W.sum(1, keepdims=True)
+    r, g = np.nonzero(W > 1e-4)
+    w = W[r, g] / np.bincount(r, W[r, g])[r]
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    bones = [{"name": n, "parent": b.parent, "deform": True, "length": 0.1, "matrix_local": b.rest.tolist(), "inherit_rotation": True, "inherit_scale": "FULL", "use_local_location": True,
+              "use_connect": False, "rotation_mode": "XYZ", "constraints": []} for n, b in sk.bones.items()]
+    p = "m0_"
+    np.savez(path / "package.npz", **{p + "co": P, p + "loop_v": T.ravel(), p + "poly_start": np.arange(len(T)) * 3, p + "poly_total": np.full(len(T), 3), p + "poly_smooth": np.zeros(len(T), bool),
+                                      p + "poly_mat": np.zeros(len(T), int), p + "w_start": np.concatenate([[0], np.cumsum(np.bincount(r, minlength=len(P)))]), p + "w_group": g, p + "w_val": w})
+    meta = {"format": "hgpt.model_package/1", "name": "synthetic upper body", "source_file": "", "source_sha256": "", "blender": "", "armature": "R", "armature_matrix_identity": True, "armature_action": None,
+            "bones": bones, "bone_drivers": [], "privacy": "synthetic",
+            "meshes": [{"index": 0, "name": "skin", "role": "body", "vertices": len(P), "polygons": len(T), "vertex_groups": names, "smooth_polygons": 0, "custom_normals": False, "modifiers": [], "materials": [],
+                        "shape_keys": None, "uv": False}]}
+    (path / "package.json").write_text(json.dumps(meta))
+    return sk, P, T

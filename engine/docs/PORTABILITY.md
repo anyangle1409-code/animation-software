@@ -12,8 +12,8 @@ The table is written by `tools/dependency_map.py` from the source code itself an
 |---|---|---|---|---|---|
 | Exercise generation | exercise file to joint targets, timing, equipment path | numpy | scipy | press, exercise, equipment, a41 | generate_motion, import_a41 |
 | Anatomical solving | skeleton, landmarks, rib cage, shoulder girdle, arm | numpy | – | skeleton, rotations, isb, adapt, adapter, thorax, girdle, arm, biomech, contact, ik, muscle_layer, ownership | build_adapter |
-| Deformation solving | flesh, skin, fabric, hand flesh; authoring only | numpy | scipy | hidden_fold, lattice, tissue, skin_layer, hand_tissue, grip, garment, repair, layers, runtime | solve_tissue, fit_garments, build_runtime, repair_model |
-| Deformation evaluation | posing the model's own rig, measuring surfaces, finding causes | numpy | scipy | deform, stage, case, meshops, regions, diagnosis, axilla, correctives, smoothing, solids | diagnose_layers, audit_correctives, attribute_girdle |
+| Deformation solving | flesh, skin, fabric, hand flesh; authoring only | numpy | scipy | hidden_fold, lattice, tissue, skin_layer, hand_tissue, grip, garment, repair, layers, runtime | adapt_copy, solve_tissue, fit_garments, build_runtime, repair_model |
+| Deformation evaluation | posing the model's own rig, measuring surfaces, finding causes | numpy | scipy | deform, carrier, stage, case, meshops, regions, diagnosis, axilla, correctives, smoothing, solids | diagnose_layers, audit_correctives, attribute_girdle |
 | Verification | checks, coverage, independent references | numpy | scipy | coverage, checks, parallel, skeleton_checks, reference, mesh_checks, cloth_checks, equipment_checks, export_checks, muscle_checks | verify, check_export, run_tests, compare_versions, report_page, evidence_table |
 | Export | glTF file, inspection file, viewer page | numpy | scipy | gltf, export, inspection | export_glb, export_inspection, build_viewer |
 | Runtime playback | what a phone or the app has to do | numpy | – | player | – |

@@ -40,6 +40,13 @@ class TissueResult:
                         out.append((s, r[g + "_idx"], r[g + "_w"], r[g + "_P"]))
         return out
 
+    def share(self, mesh, body_name):
+        """0..1 per vertex of a mesh: how much of it the solved flesh of either side carries."""
+        w = np.zeros(mesh.n)
+        for _, i, q, _ in self.owned(mesh.name, body_name):
+            w[i] = np.maximum(w[i], q)
+        return w
+
     def blend(self, mesh_name, body_name, X, f):
         """Hand the owned vertices of the rig's result X over to the solved surface of frame f."""
         X = X.copy()
@@ -117,9 +124,7 @@ def distinct_frames(arrays, tol=1e-9):
 
 def ownership_of_keys(mesh, tissue, body_name):
     """Per corrective key of the model: how much of its displacement acts outside the solved flesh (0..1)."""
-    w = np.zeros(mesh.n)
-    for _, i, q, _ in tissue.owned(mesh.name, body_name):
-        w[i] = np.maximum(w[i], q)
+    w = tissue.share(mesh, body_name)
     out = {}
     base = mesh.with_keys({})
     for k in mesh.keys:

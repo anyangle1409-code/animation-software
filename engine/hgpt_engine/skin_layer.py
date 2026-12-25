@@ -7,7 +7,9 @@ module finds the skin that
 * stays on the flesh in the direction of the normal (stiff) and may slide along it (very soft),
 * keeps the relief of the resting model, carried along by the smooth part of the deformation, and
 * forgets a fold of the resting pose once the fold has opened: where two skin walls that faced each
-  other at rest (the front of the armpit) have moved apart, the old crease no longer has a cause.
+  other at rest (the front of the armpit) have moved apart, the old crease no longer has a cause;
+* loses relief that no longer has a cause: over a muscle that is pulled long and flat (``relief``), and
+  where the skin has slid away from the spot whose shape it showed.
 
 At rest the solution is the resting surface itself, exactly.
 """
@@ -19,7 +21,10 @@ from . import meshops as mo
 from .lattice import _scipy
 
 DEFAULTS = {
-    "bend_mm": 4.5, "bend_open_mm": 17.0,      # length below which irregularities are ironed out; the larger value applies to opened folds
+    "bend_mm": 4.5, "bend_open_mm": 17.0,      # length below which NEW creases are ironed out (the relief of the standing model is the reference); the larger value applies to opened folds
+    "relief_slide_mm": 0.0, "relief_looks": 5,         # skin that has slid this far shows 1/e of the relief it had (0 = the relief travels with the skin however far it
+                                                       # slides); looked up this many times, then kept, so that the search settles
+    "crease_reach_m": (0.010, 0.034),          # beside the edge of the hidden fold the old crease is released together with the fold: fully within the first, not at all beyond the second distance
     "membrane_mm": 4.0, "slide_mm": 95.0,      # distance over which stretch evens out
     "fold_reach_m": 0.034, "fold_open_m": (0.010, 0.045),
     "smooth_field": 8, "iterations": 60, "tolerance_mm": 0.05, "foot_every": 4,
@@ -33,10 +38,14 @@ DEFAULTS = {
     "close": 0.27,             # points nearer to each other than this part of the usual spacing are one spot of skin and move as one
     "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
+SHOULDER = {"bend_mm": 10.0, "relief_slide_mm": 25.0}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
 
 
 class SkinLayer:
-    def __init__(self, P, tris, idx, w, options=None):
+    crease = pairs = None
+
+    def __init__(self, P, tris, idx, w, options=None, fold=None):
+        """``fold``: the hidden fold between arm and trunk of an adapted model (``hidden_fold.load_fold``), or None."""
         _, sp, _, _ = _scipy()
         o = self.o = {**DEFAULTS, **(options or {})}
         self.idx = np.asarray(idx)
@@ -83,6 +92,29 @@ class SkinLayer:
         self.rest_pairs = mo.intersecting_triangles(P, T)[0]
         self.defect = self._rings(self.rest_pairs, o["defect_rings"]) if len(self.rest_pairs) else np.zeros(n, bool)
         self.spots = self._spots()
+        if fold is not None:
+            self._hidden_fold(fold, loc)
+
+    def _hidden_fold(self, fold, loc):
+        """Skin that belongs to the hidden fold and to the crease along its edge: their resting bends vanish when the fold opens."""
+        a, b = (loc[np.asarray(fold[k])[:int(fold["rim"])]] for k in ("arm", "trunk"))
+        ok = (a >= 0) & (b >= 0)
+        self.pairs = a[ok], b[ok]
+        lo, hi = self.o["crease_reach_m"]
+        d = surface_distance(self.P, self.edges, np.unique(np.concatenate(self.pairs)), 2 * hi)
+        t = np.clip((hi - d) / (hi - lo), 0, 1)
+        walls = loc[np.unique(np.concatenate([fold["arm"], fold["trunk"]]))]
+        t[walls[walls >= 0]] = 1
+        self.crease = t * t * (3 - 2 * t)
+
+    def fold_opening(self, X):
+        """0 = the hidden fold is closed as in the standing model, 1 = it is open."""
+        if self.pairs is None or not len(self.pairs[0]):
+            return 0.0
+        d = np.linalg.norm(X[self.pairs[0]] - X[self.pairs[1]], axis=1)
+        lo, hi = self.o["fold_open_m"]
+        t = float(np.clip((np.percentile(d, 75) - lo) / (hi - lo), 0, 1))
+        return t * t * (3 - 2 * t)
 
     def _folds(self):
         """Pairs of skin walls that face each other closely at rest."""
@@ -110,18 +142,21 @@ class SkinLayer:
             u[self.fold_i] = t * t * (3 - 2 * t)
             for _ in range(3):                                   # soft edge towards the neighbours
                 u = np.maximum(u * 0.98, self.avg @ u)
+        if self.crease is not None:                              # the ends of the slit never part far: they follow the fold as a whole
+            u = np.maximum(u, self.crease * self.fold_opening(X))
         return u
 
-    def relax_sequence(self, Xs, Fs):
+    def relax_sequence(self, Xs, Fs, reliefs=None):
         """Skin for a run of neighbouring poses: solved one after the other, then once more close to its own
         path smoothed over time, so that the skin never picks a different slide from one pose to the next."""
         from .lattice import polar
         o, state, Y, rec, E = self.o, None, [], [], []
+        reliefs = [None] * len(Xs) if reliefs is None else reliefs
         again = len(Xs) >= 3 and o["time_passes"] > 0
         if again:                                                # rounding off sharp edges is left to the later passes, which start afresh anyway
             self.o = {**o, "fold_rounds": 0}
-        for X, F in zip(Xs, Fs):
-            y, r = self.relax(X, F, state)
+        for X, F, q in zip(Xs, Fs, reliefs):
+            y, r = self.relax(X, F, state, **({} if q is None else {"relief": q}))
             state = r.pop("state")
             Y.append(y)
             rec.append(r)
@@ -139,7 +174,7 @@ class SkinLayer:
             ease = np.tensordot(k / k.sum(), np.stack(E)[i], axes=(0, 1))          # spots that had to be smoothed stay so in the neighbouring poses
             Y, new, E = [], [], []
             for f, (X, F) in enumerate(zip(Xs, Fs)):
-                y, r = self.relax(X, F, (None, np.zeros(len(X), bool), ease[f]), X + np.einsum("cij,cj->ci", R[f], slide[f]))
+                y, r = self.relax(X, F, (None, np.zeros(len(X), bool), ease[f]), X + np.einsum("cij,cj->ci", R[f], slide[f]), **({} if reliefs[f] is None else {"relief": reliefs[f]}))
                 state = r.pop("state")
                 E.append(np.ones(len(X)) if state is None else state[2])
                 Y.append(y)
@@ -191,19 +226,22 @@ class SkinLayer:
             G = 0.4 * G + 0.6 * (self.avg @ G)
         return G.reshape(-1, 3, 3)
 
-    def relax(self, X, F, state=None, target=None, obstacle=None):
+    def relax(self, X, F, state=None, target=None, obstacle=None, relief=None):
         """Skin over the flesh positions X with the deformation gradient F at every vertex.
 
         ``state`` is the record's ``state`` of a neighbouring pose (where every vertex sat on the flesh, and
         where creases had to be eased); it saves time and keeps neighbouring poses alike. ``target``: positions the
         skin should stay close to (used to keep a sequence steady). ``obstacle``: function of positions that returns
         (signed distance to equipment, outward direction, how far skin may press in); skin is kept outside of it.
+        ``relief``: 0..1 per vertex, share of the standing relief that is left (1 or None = all of it).
         """
         o, n = self.o, len(X)
         if np.abs(X - self.P).max() < 1e-9:
             return X.copy(), {"opened": 0.0, "crossings": 0, "state": None, "iterations": 0, "last_step_mm": 0.0}
         G = self._smooth(F)
         u = self.opened(X)
+        if relief is not None:
+            u = 1 - (1 - u) * relief
         start, touch, ease = state if state is not None else (None, np.zeros(n, bool), np.ones(n))
         y, rec, state = self._solve(X, G, u, start, touch, 1 + (ease - 1) * o["crease_keep"], target, obstacle)
         rec.update({"opened": round(float(u.max()), 3), "state": state})
@@ -353,10 +391,20 @@ class SkinLayer:
         o, n, a = self.o, len(X), self.area
         lb = (o["bend_mm"] + u * (o["bend_open_mm"] - o["bend_mm"])) / 1000
 
+        def still_here():                                        # relief of skin that has slid to another place: 1 = still where it belongs
+            s = o["relief_slide_mm"] / 1000
+            if at is None or not s:
+                return 1.0
+            g = y - X
+            k = np.exp(-(np.linalg.norm(g - nor * np.sum(nor * g, 1)[:, None], axis=1) / s) ** 2)
+            for _ in range(2):
+                k = 0.5 * k + 0.5 * (self.avg @ k)
+            return k
+
         def bending(ease):                                       # a smoothed crease also loses the relief it had at rest
             q = np.clip((ease - 1.3) / 0.9, 0, 1)
             kb = np.minimum(lb * ease, np.maximum(lb, o["crease_max_mm"] / 1000)) ** 4 / a
-            return kb, self.L.T @ ((kb * (1 - q * q * (3 - 2 * q)))[:, None] * td) + km * mem
+            return kb, self.L.T @ ((kb * (1 - q * q * (3 - 2 * q)) * still_here())[:, None] * td) + km * mem
         km = (o["membrane_mm"] / 1000) ** 2
         ks0 = (o["limit_mm"] / 1000) ** 2
         ks = np.full(len(self.edges), ks0)
@@ -368,13 +416,14 @@ class SkinLayer:
         e0 = self.P[K.row] - self.P[K.col]
         Re = np.einsum("cij,cj->ci", 0.5 * (R[K.row] + R[K.col]), e0) * K.data[:, None]
         mem = np.column_stack([np.bincount(K.row, Re[:, k], n) for k in range(3)])
+        at, looked = None, 0
         kb, base = bending(ease)
         E0, E1 = self.edges[:, 0], self.edges[:, 1]
         rest = self.edge_rest
         short = np.clip((np.median(rest) / np.maximum(rest, 1e-9)) ** 2, 1, max(o["limit_short"], 1))
         cen0 = self.P[self.T].mean(1)
         VN = mo.vertex_normals(X, self.T)
-        y, foot, nor, at = X.copy(), X.copy(), VN.copy(), None
+        y, foot, nor = X.copy(), X.copy(), VN.copy()
         if start is not None:                                    # same material spot of the flesh as last time
             t, bary = start
             on = t >= 0
@@ -422,6 +471,8 @@ class SkinLayer:
             it, total = it + 1, total + 1
             if it % o["foot_every"] == 1 and total > 1:
                 foot, nor, at = self._foot(y, X, VN, nor)
+                if o["relief_slide_mm"] and looked < o["relief_looks"]:
+                    looked, base, gs, fs = looked + 1, bending(ease)[1], [], []
             # where every vertex wants to be: on the flesh along the normal, free sideways except for a faint pull home
             p = y - nor * np.sum(nor * (y - foot), 1)[:, None]
             g = X - y
@@ -535,6 +586,16 @@ class SkinLayer:
         b = D.argmin(1) + np.arange(len(y)) * k
         ok = D.min(1) < 0.5
         return np.where(ok[:, None], q[b], X), np.where(ok[:, None], nn[b], VN), (np.where(ok, c[b], -1), bary[b])
+
+
+def surface_distance(P, edges, sources, limit):
+    """Shortest way along the edges of a surface from the nearest of the given points (m; ``inf`` beyond ``limit``)."""
+    _, sp, _, _ = _scipy()
+    from scipy.sparse.csgraph import dijkstra
+    e = np.asarray(edges)
+    w = np.maximum(np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1), 1e-9)
+    A = sp.coo_matrix((np.r_[w, w], (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(len(P), len(P))).tocsr()
+    return dijkstra(A, indices=np.asarray(sources), min_only=True, limit=limit)
 
 
 def _closest(p, a, b, c):

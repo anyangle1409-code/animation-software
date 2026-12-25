@@ -273,10 +273,13 @@ class ElasticSolver:
         # gather matrix: sum of per-corner cell loads into nodes
         self.gather = sp.csr_matrix((np.ones(C.size), (C.ravel(), np.arange(C.size))), shape=(nn, C.size))
 
-    def solve(self, x, x_fixed, targets, stretch=None, project=None, iterations=60, tol=5e-5, volume_target=1.0, history=5):
+    def solve(self, x, x_fixed, targets, stretch=None, project=None, iterations=60, tol=5e-5, volume_target=1.0, history=5, settle=0, watch=None):
         """``x`` start positions; ``stretch`` optional (C,3,3) rest-space stretch each cell wants (muscles).
 
-        Anderson acceleration combines the last few steps; a step that raises the energy is dropped.
+        ``iterations`` fast steps, each combined from the last few (Anderson acceleration). They cover the distance, but a handful of badly squeezed cells
+        can keep hopping by a millimetre or two for ever, which would show as flicker from one pose to the next. So up to ``settle`` plain steps
+        follow, which do come to rest. (v0.3 had none of these.) ``watch``: bool per node, the nodes whose rest ends the work, for example those that
+        carry the skin; gliding layers deep inside may go on creeping without any effect on the surface.
         Returns positions and a small record (iterations, last movement, worst cell).
         """
         lat, Q, G = self.lat, self.Q, self.lat.G
@@ -311,14 +314,18 @@ class ElasticSolver:
             return self.lu.solve(b[self.free] - fixed_part), R, E
         y = x[self.free].copy()
         gs, fs, last = [], [], np.inf
-        for it in range(iterations):
+        see = slice(None) if watch is None else np.asarray(watch)[self.free]
+        for it in range(iterations + settle):
             x[self.free] = y
             g, R, E = step(x, R)
             f = g - y
-            last = float(np.abs(f).max())
+            last = float(np.abs(f[see]).max())
             if last < tol:
                 y = g
                 break
+            if it >= iterations:
+                y = g
+                continue
             gs.append(g)
             fs.append(f)
             if len(fs) > history + 1:

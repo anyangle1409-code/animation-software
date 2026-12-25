@@ -1,12 +1,18 @@
-"""Muscle layer v2: attachment lines, fibre paths, bellies and tendons as shape drivers for the soft tissue.
+"""Muscle layer: attachment lines, fibre paths, bellies and tendons as shape drivers for the soft tissue.
 
 Every muscle is a fan of fibres from an origin line to an insertion line, each fixed to its bone. A
 fibre takes the shortest way that does not cut through the rib cage, the humeral head or the shaft.
 From its length in a pose the belly's stretch follows; tendons keep their length. The tissue solver
 receives, per cell, a volume-keeping stretch: shorter means thicker, longer means thinner.
 
+A muscle that is pulled long is tight, not slack: the flesh is asked to follow only a part of its lengthening (``taut``), and the rest acts as
+tension that pulls its surface smooth. A muscle that gets shorter has to bulge by the full amount.
+
 This is geometry. A short muscle is not claimed to be active and a long one not to be relaxed, and no
 force is computed.
+
+Two definitions exist. ``v2`` (15 muscles) is the yardstick of the regions and armpit measurements, the same for every version of the engine;
+``v3`` (27 muscles) shapes the flesh from v0.4 on.
 """
 from __future__ import annotations
 
@@ -21,10 +27,13 @@ from .rotations import unit
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 DIRS = ("fwd", "back", "up", "down", "lat", "med")
+WRIST_DIRS = ("palm", "dorsal", "radial", "ulnar")
+SPECS = {"v2": "muscle_layer_v2.json", "v3": "muscle_layer_v3.json"}
 
 
 def load_spec(path=None):
-    d = json.loads(Path(path or DATA / "muscle_layer_v2.json").read_text())
+    """``path``: "v2" (default), "v3" or a file."""
+    d = json.loads((DATA / SPECS[path or "v2"] if (path or "v2") in SPECS else Path(path)).read_text())
     names = [m["name"] for m in d["muscles"]]
     if len(set(names)) != len(names):
         raise ValueError("duplicate muscle names")
@@ -37,6 +46,8 @@ def load_spec(path=None):
         for n in m["neighbours"]:
             if n not in names:
                 raise ValueError(f"{m['name']}: unknown neighbour {n}")
+        if m.get("layer", "surface") not in ("surface", "deep"):
+            raise ValueError(f"{m['name']}: layer must be surface or deep")
         q = m.get("side")
         if q and not (set(q) == {"head", "shaft"} and q["head"] and set(q["head"]) <= set(DIRS) and q["shaft"] in ("lat", "med") and {"head", "shaft"} <= set(m["wrap"])):
             raise ValueError(f"{m['name']}: a side needs both the ball and the shaft, and both must be in its list of obstacles")
@@ -48,11 +59,12 @@ class MuscleLayer:
 
     def __init__(self, sk, thorax, s, spec=None, stature=None):
         self.sk, self.thorax, self.s = sk, thorax, s
-        self.spec = spec or load_spec()
+        self.spec = load_spec(spec) if spec is None or isinstance(spec, str) else spec
         self.scale = (stature or sk.meta.get("mesh_height_m", 1.77)) / self.spec["reference_stature_m"]
         self.rest = sk.fk({})
         lat = sk.anatomical_right if s == "R" else -sk.anatomical_right
         self.dirs = {"fwd": sk.forward, "back": -sk.forward, "up": sk.up, "down": -sk.up, "lat": lat, "med": -lat}
+        self._wrist = None
         W = lambda n: sk.landmark_world(self.rest, n if n in sk.landmarks else f"{n}_{s}")
         self.W = W
         gh, ejc, wjc = W("GH"), W("EJC"), W("WJC")
@@ -83,6 +95,18 @@ class MuscleLayer:
         n = self.sk.side_bone(b, self.s)
         return n if n in self.sk.bones else b
 
+    def wrist_dirs(self):
+        """Directions at the wrist of the standing model: towards palm, back of the hand, thumb side and little-finger side."""
+        if self._wrist is None:
+            rs, us, wj, ej = (self.W(n) for n in ("RS", "US", "WJC", "EJC"))
+            f = unit(wj - ej)
+            r = unit((rs - us) - ((rs - us) @ f) * f)
+            # fingers down the axis, thumb side = r: the palm lies towards r x f on the anatomical right, f x r on the left
+            right = self.dirs["lat"] @ self.sk.anatomical_right > 0
+            p = np.cross(r, f) if right else np.cross(f, r)
+            self._wrist = {"palm": p, "dorsal": -p, "radial": r, "ulnar": -r}
+        return self._wrist
+
     def _point(self, p):
         if "hum" in p or "fore" in p:
             a, b, z, x = self.hframe if "hum" in p else self.fframe
@@ -96,6 +120,9 @@ class MuscleLayer:
         for d in DIRS:
             if d in p:
                 X = X + self.dirs[d] * p[d] * self.scale
+        for d in WRIST_DIRS:
+            if d in p:
+                X = X + self.wrist_dirs()[d] * p[d] * self.scale
         if "rib" in p:                                           # sit on the ribs at this distance
             for _ in range(4):
                 g, n = self.thorax.gap_rest(X[None])
@@ -205,13 +232,20 @@ class MuscleLayer:
         return out
 
     # ------------------------------------------------------------ cells of the lattice
-    def bind(self, lattice, soft=None):
-        """Give each cell a muscle, a fibre, a fibre direction and a belly share, from the resting shape."""
+    def bind(self, lattice, soft=None, reach="near", options=None):
+        """Give each cell a muscle, a fibre, a fibre direction and a belly share, from the resting shape.
+
+        ``reach="near"`` (v0.3): only cells inside a muscle's own thickness, which left most of the flesh under the skin without any muscle.
+        ``reach="all"``: a surface muscle also carries the fat and skin above it (``REACH``). A cell that lies deeper inside a deep muscle than inside
+        the surface muscle over it belongs to the deep one.
+        """
+        wide = {**REACH, **(options or {})} if reach == "all" else None
         C = lattice.centre
-        best = np.full(len(C), 9.0)
+        best = np.full(len(C), 1e9 if wide else 9.0)
         mus = np.full(len(C), -1)
+        depth = np.full(len(C), 9.0)                             # 0 on the middle surface of the cell's muscle, 1 at its border, more outside of it
         fib, dirn, belly = np.zeros(len(C)), np.zeros((len(C), 3)), np.zeros(len(C))
-        for k, m in enumerate(self.m):
+        for k, m in sorted(enumerate(self.m), key=lambda q: wide is not None and q[1].get("layer") == "deep"):      # deep ones last
             P = self.rest_paths[m["name"]]
             F, K = P.shape[:2]
             fu, su = np.linspace(0, F - 1, max(4 * F, 9)), np.linspace(0, K - 1, 3 * K)
@@ -238,7 +272,22 @@ class MuscleLayer:
             nn = nrm.reshape(-1, 3)[i]
             dn = (v * nn).sum(1)
             dt = np.linalg.norm(v - dn[:, None] * nn, axis=1)
-            if m["shape"] == "tube":
+            half = 0.5 * m["t"]
+            own = d / half if m["shape"] == "tube" else np.maximum(np.abs(dn) / half, dt / np.minimum(half + 0.004 * self.scale, 0.012 * self.scale))
+            if wide and m.get("layer") == "deep":
+                ok, score = (own < 1) & (own < depth), np.full(len(C), -1e9)
+            elif wide:
+                side, far = wide["side_mm"] / 1000 * self.scale, wide["out_mm"] / 1000 * self.scale
+                if m["shape"] == "tube":
+                    r = np.maximum(d - half, 0) / (0.030 * self.scale)
+                    ok = d < half + wide["tube_mm"] / 1000 * self.scale
+                    score = 0.25 + r
+                else:
+                    lim = np.where(dn > 0, far, wide["inward"] * m["t"])
+                    ok = (np.abs(dn) < lim) & (dt < side + 0.35 * np.maximum(dn, 0))
+                    score = np.where(dn > 0, dn / (0.030 * self.scale), -dn / (0.6 * m["t"])) + np.maximum(dt - 0.006 * self.scale, 0) / (0.010 * self.scale)
+                score = score - 0.25 * m["priority"]
+            elif m["shape"] == "tube":
                 r = np.where(dn > 0, d / (0.5 * m["t"] + m["outer"] * self.scale), d / (0.62 * m["t"]))
                 ok = r < 1
                 score = r * 1.1
@@ -246,9 +295,9 @@ class MuscleLayer:
                 r = np.where(dn > 0, dn / (0.5 * m["t"] + m["outer"] * self.scale), -dn / (0.75 * m["t"]))
                 ok = (r < 1) & (dt < 0.009 * self.scale)
                 score = 0.6 * r + 0.4 * dt / 0.009
-            score = score - 0.12 * m["priority"]
-            take = ok & (score < best)
-            best[take], mus[take] = score[take], k
+            score = score if wide else score - 0.12 * m["priority"]
+            take = ok if wide and m.get("layer") == "deep" else ok & (score < best)
+            best[take], mus[take], depth[take] = score[take], k, own[take]
             ai, bi = np.unravel_index(i, G.shape[:2])
             fib[take] = fu[ai[take]]
             dirn[take] = tan.reshape(-1, 3)[i[take]]
@@ -257,14 +306,20 @@ class MuscleLayer:
             belly[take] = (smooth(s, t0 * 0.6, t0 * 1.4 + 1e-3) * (1 - smooth(s, 1 - t1 * 1.4 - 1e-3, 1 - t1 * 0.6)))[take]
         if soft is not None:
             belly = np.where(soft, 0.0, belly)
-        self.cells = {"muscle": mus, "fibre": fib, "dir": dirn, "belly": belly}
+        self.cells = {"muscle": mus, "fibre": fib, "dir": dirn, "belly": belly, "depth": depth}
         self.adj = lattice.adj
         d = np.maximum(np.asarray(self.adj.sum(1)).ravel(), 1)
         self._avg = lambda E: (0.4 * E + 0.6 * ((self.adj @ E.reshape(len(E), -1)) / d[:, None]).reshape(E.shape))
         return self.cells
 
-    def cell_stretch(self, pose, state=None, smooth_steps=3):
-        """(cells, 3, 3) volume-keeping stretch every cell aims for, smooth from cell to cell."""
+    def volumes(self, lattice) -> dict:
+        """{muscle: cm3 of flesh inside the muscle's own borders} in the standing model (the fat and skin it carries are left out)."""
+        c = self.cells
+        v = lattice.fill * (lattice.h * 100) ** 3
+        return {n: round(float(v[(c["muscle"] == k) & (c["depth"] < 1)].sum()), 1) for k, n in enumerate(self.names)}
+
+    def cell_log_length(self, pose, state=None, floor=0.0):
+        """Logarithm of the belly stretch of the muscle in every cell (0 = as at rest). ``floor``: least share that also reaches tendon cells."""
         st = state or self.state(pose)
         c = self.cells
         loglam = np.zeros(len(c["muscle"]))
@@ -272,7 +327,19 @@ class MuscleLayer:
             i = np.where(c["muscle"] == k)[0]
             if len(i):
                 b = st[m["name"]]["belly"]
-                loglam[i] = np.interp(c["fibre"][i], np.arange(len(b)), np.log(b)) * c["belly"][i]
+                loglam[i] = np.interp(c["fibre"][i], np.arange(len(b)), np.log(b)) * np.maximum(c["belly"][i], floor)
+        return loglam
+
+    def cell_stretch(self, pose, state=None, smooth_steps=3, taut=1.0, active=None):
+        """(cells, 3, 3) volume-keeping stretch every cell aims for, smooth from cell to cell.
+
+        ``taut``: share of a lengthening the flesh follows without resisting (1 = v0.3, no tension). ``active``: 0..1 per cell, fades the muscles
+        out towards places where the flesh is held, because there it cannot get longer or shorter."""
+        c = self.cells
+        loglam = self.cell_log_length(pose, state)
+        loglam = np.where(loglam > 0, taut * loglam, loglam)
+        if active is not None:
+            loglam = loglam * active
         f = c["dir"]
         E = loglam[:, None, None] * (1.5 * f[:, :, None] * f[:, None, :] - 0.5 * np.eye(3))
         for _ in range(smooth_steps):
@@ -282,6 +349,9 @@ class MuscleLayer:
 
 
 # ------------------------------------------------------------------------------ helpers
+REACH = {"out_mm": 70.0, "side_mm": 28.0, "tube_mm": 35.0, "inward": 1.2}      # how far a surface muscle carries what lies above and beside it, for a stature of 1.77 m
+
+
 def smooth(x, a, b):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)

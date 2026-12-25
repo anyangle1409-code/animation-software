@@ -224,7 +224,7 @@ def build_mesh(stage, mesh, reps, index, options=None):
     o = {**OPTIONS, **(options or {})}
     base, n = stage.rest(mesh), len(reps)
     still = stage.pkg.order.index(next(q for q in stage.pkg.order if stage.pkg.bones[q].parent is None))
-    b, w = strongest_weights(mesh, 4, still)
+    b, w = strongest_weights(stage.weighted(mesh), 4, still)
     r = RuntimeMesh(mesh.name, mesh.role, base, mesh.tris, b, w, mo.vertex_normals(base, mesh.tris))
     S = {t: skin_matrices(stage.pkg, stage.pose(t)) for f in reps for t in (f, f + 0.5) if t <= stage.n - 1}
     D, want = [], []

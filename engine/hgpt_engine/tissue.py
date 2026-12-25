@@ -37,8 +37,12 @@ DEFAULTS = {
     "forearm_cut": 0.50,                   # the lattice ends here and follows the forearm
     "below_px_m": 0.20, "above_gh_m": 0.15, "trunk_fade_m": 0.06,
     "bursa_side_deg": 70.0,                # the gliding layer on the upper humerus lies under the deltoid only: up to this angle from lateral
+    "taut": 0.5,                           # share of a muscle's lengthening its flesh follows freely; the rest is tension that keeps a stretched muscle flat
+    "cut_fade_m": (0.015, 0.105),          # muscles fade out over this distance from the planes where the solved flesh ends: held flesh cannot change its length
+    "settle": 90, "settle_tol_mm": 0.02,   # at most this many plain steps after the fast ones, until the points that carry the skin rest
+    "relief": 2.5, "relief_floor": 0.35,   # how fast the relief on the skin fades as the muscle below is pulled long, and the least share that also counts over tendons
 }
-V03 = {"bursa_side_deg": 360.0}            # what v0.3 did: gliding all round the shaft, so that the insertions of chest and back muscles slid as well
+V03 = {"bursa_side_deg": 360.0, "taut": 1.0, "cut_fade_m": None, "relief": 0.0, "settle": 0}      # what v0.3 did: gliding all round the shaft, no tension, muscles active up to the cut
 
 
 def smoothstep(x, a, b):
@@ -309,6 +313,8 @@ class ShoulderTissue:
         cell = lat.locate(P[idx], -n[idx])
         near = np.linalg.norm(P[idx] - lat.centre[cell], axis=1) < 2.5 * h
         idx, cell = idx[near], cell[near]
+        if not len(idx):                                         # a shoe, for example
+            return Owned(idx, w[idx], None, lat.blend, np.zeros(0), P[idx])
         W = lat.embed(P[idx], cell)
         return Owned(idx, w[idx], W, lat.blend, smoothstep(x[idx], 0, 2.0 * h), P[idx])
 
@@ -333,10 +339,36 @@ class ShoulderTissue:
                 out.append(ap(D(a["bone"]), a["P"]))
         return xf, out
 
+    def activity(self):
+        """0..1 per cell: muscles act fully inside and not at all beside the planes where the solved flesh is cut off and held."""
+        if not self.opt["cut_fade_m"]:
+            return None
+        if not hasattr(self, "_activity"):
+            z, h, (lo, hi) = self.lattice.centre[:, 2], self.lattice.h, self.z_range
+            self._activity = smoothstep(z - lo - 1.6 * h, *self.opt["cut_fade_m"]) * smoothstep(hi - 1.6 * h - z, *self.opt["cut_fade_m"])
+        return self._activity
+
     def solve(self, pose, x=None, **kw):
         xf, tg = self.targets(pose)
-        stretch = self.muscles.cell_stretch(pose) if self.muscles is not None else None
+        stretch = self.muscles.cell_stretch(pose, taut=self.opt["taut"], active=self.activity()) if self.muscles is not None else None
+        if self.opt["settle"]:
+            if not hasattr(self, "_watch"):
+                self._watch = np.asarray(self.body.W.sum(0)).ravel() > 1e-9
+            kw = {"settle": self.opt["settle"], "tol": self.opt["settle_tol_mm"] / 1000, "watch": self._watch, **kw}
         return self.solver.solve(self.lattice.q if x is None else x, xf, tg, stretch=stretch, **kw)
+
+    def relief(self, pose, state=None):
+        """1 = the skin keeps the relief of the standing model, towards 0 = flat, for every owned body vertex (None: not used).
+
+        A muscle that is pulled long gets thin and its borders flatten; the standing relief above it has lost its cause."""
+        if self.muscles is None or not self.opt["relief"]:
+            return None
+        M = self.muscles
+        L = M.cell_log_length(pose, state, self.opt["relief_floor"])
+        d = np.maximum(np.asarray(M.adj.sum(1)).ravel(), 1)
+        for _ in range(2):
+            L = 0.5 * L + 0.5 * (M.adj @ L) / d
+        return np.exp(-self.opt["relief"] * np.maximum(self.body.B @ L, 0))
 
     def trunk(self, pose):
         b = self.thorax.bone

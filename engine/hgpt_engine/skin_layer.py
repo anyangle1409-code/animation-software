@@ -27,6 +27,7 @@ DEFAULTS = {
     "crease_reach_m": (0.010, 0.034),          # beside the edge of the hidden fold the old crease is released together with the fold: fully within the first, not at all beyond the second distance
     "membrane_mm": 4.0, "slide_mm": 95.0,      # distance over which stretch evens out
     "fold_reach_m": 0.034, "fold_open_m": (0.010, 0.045),
+    "fold_floor_m": 0.0,                       # the floor of a furrow opens with its walls where they are this near (0 = every point is judged by the wall opposite to it alone)
     "smooth_field": 8, "iterations": 60, "tolerance_mm": 0.05, "foot_every": 4,
     "limit": (0.62, 1.55), "limit_mm": 12.0,   # stretch range the skin tries to keep by sliding along the flesh
     "limit_gain": 40.0, "limit_far": 2.2, "limit_rounds": 4,       # an edge that is ``limit_far`` times outside that range pulls (1 + gain) times harder
@@ -38,7 +39,7 @@ DEFAULTS = {
     "close": 0.27,             # points nearer to each other than this part of the usual spacing are one spot of skin and move as one
     "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
-SHOULDER = {"bend_mm": 10.0, "relief_slide_mm": 25.0}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
+SHOULDER = {"bend_mm": 10.0, "relief_slide_mm": 25.0, "fold_floor_m": 0.024}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
 
 
 class SkinLayer:
@@ -131,6 +132,21 @@ class SkinLayer:
         o = np.lexsort((L, a))
         first = np.unique(a[o], return_index=True)
         self.fold_i, self.fold_j, self.fold_d = first[0], b[o][first[1]], L[o][first[1]]
+        self.floor = None
+        if self.o["fold_floor_m"] and len(self.fold_i):
+            q = t.query_pairs(self.o["fold_floor_m"], output_type="ndarray")
+            k = np.arange(len(self.P))
+            i, j = np.r_[k, q[:, 0], q[:, 1]], np.r_[k, q[:, 1], q[:, 0]]
+            m = np.argsort(i, kind="stable")
+            self.floor = j[m], np.r_[0, np.cumsum(np.bincount(i, minlength=len(k)))[:-1]]
+
+    def _floor_follows(self, u):
+        """The points at the bottom of a furrow lie close together also when its walls have opened wide; seen for themselves they would keep the standing
+        crease for ever. Whatever lies between opened walls opens with them; skin outside the furrow keeps its own value."""
+        if self.floor is None:
+            return u
+        j, first = self.floor
+        return np.maximum(u, np.minimum.reduceat(np.maximum.reduceat(u[j], first)[j], first))
 
     def opened(self, X):
         """0 = as at rest, 1 = the fold this vertex belonged to has opened."""
@@ -140,6 +156,7 @@ class SkinLayer:
             lo, hi = self.o["fold_open_m"]
             t = np.clip((d - lo) / (hi - lo), 0, 1)
             u[self.fold_i] = t * t * (3 - 2 * t)
+            u = self._floor_follows(u)
             for _ in range(3):                                   # soft edge towards the neighbours
                 u = np.maximum(u * 0.98, self.avg @ u)
         if self.crease is not None:                              # the ends of the slit never part far: they follow the fold as a whole
@@ -197,15 +214,39 @@ class SkinLayer:
         return out
 
     def carry(self, y):
-        """Each such spot turned and shifted as a whole with the skin around it; nothing else moves."""
+        """Each such spot turned and shifted as a whole with the skin around it; nothing else moves. Where the skin belongs to the hidden fold a spot is a small
+        dent that only the closed fold explains: as the fold opens it is spread evenly inside the skin around it instead."""
         y = np.array(y, float)
         new = y.copy()
+        free = self.crease * self.fold_opening(y) if self.crease is not None else None
         for k, near in self.spots:
             a, b = self.P[near] - self.P[near].mean(0), y[near] - y[near].mean(0)
             U, _, V = np.linalg.svd(a.T @ b)
             R = V.T @ np.diag([1, 1, np.sign(np.linalg.det(V.T @ U.T))]) @ U.T
             new[k] = y[k].mean(0) + (self.P[k] - self.P[k].mean(0)) @ R.T
+            c = float(free[k].mean()) if free is not None else 0.0
+            if c > 1e-3:
+                new[k] += c * (self._spread(k, y) - new[k])
         return new
+
+    def _spread(self, k, y):
+        """The points ``k`` spread inside the ring of skin around them: each at the mean of its neighbours, near neighbours counting more."""
+        inside = np.zeros(len(self.P), bool)
+        inside[k] = True
+        e = np.where(inside[self.edges].any(1))[0]
+        at = np.full(len(self.P), -1)
+        at[k] = np.arange(len(k))
+        w = 1 / np.maximum(self.edge_rest[e], 1e-5)
+        A, B = np.zeros((len(k), len(k))), np.zeros((len(k), 3))
+        for i, j in ((0, 1), (1, 0)):
+            a, b = self.edges[e, i], self.edges[e, j]
+            m = inside[a]
+            np.add.at(A, (at[a[m]], at[a[m]]), w[m])
+            q = m & inside[b]
+            np.add.at(A, (at[a[q]], at[b[q]]), -w[q])
+            q = m & ~inside[b]
+            np.add.at(B, at[a[q]], w[q, None] * y[b[q]])
+        return np.linalg.solve(A, B)
 
     def _carried(self, Y, rec):
         if not self.spots:

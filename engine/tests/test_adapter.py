@@ -112,3 +112,20 @@ def test_v02_landmark_errors_would_be_detected_by_size():
     T = {k: np.asarray(v, float) for k, v in ad.SCAPULA_TEMPLATE.items()}
     assert abs((np.linalg.norm(T["AA"] - T["TS"]) - mean) / sd) < 1.5
     assert abs((np.linalg.norm(T["SA"] - T["AI"]) - ad.PUBLISHED_SCAPULA["male"]["height_mm"][0]) / 16) < 1.5
+
+
+def test_the_elbow_turns_one_ulna_in_front_of_its_back():
+    """A rig whose forearm starts at 63 % of the elbow's depth is corrected, one within the tolerance of the rule is left alone, and v0.3 rules change nothing."""
+    a = np.linspace(0, 2 * np.pi, 400, endpoint=False)
+    r = ad.RULES["v4"]
+    oval = lambda back, front: np.column_stack([0.040 * np.cos(a) + 0.004, (front + back) / 2 * np.sin(a) + (front - back) / 2])
+    q = oval(0.072, 0.042)
+    off, (lo, hi) = ad.elbow_place(q, 1.0, r)
+    assert (off + 0.072) * 1000 == pytest.approx(r["elbow_axis_to_ulna_back_mm"] + r["elbow_skin_mm"], abs=0.05)
+    assert (lo + hi) / 2 == pytest.approx(0.004, abs=1e-4) and hi - lo < 0.079, "centred on the elbow where the hinge lies"
+    y = (off + 0.015) / 0.057
+    assert (hi - lo) / 2 == pytest.approx(0.040 * np.sqrt(1 - y * y), abs=2e-4)
+    assert (ad.elbow_place(q, 1.05, r)[0] - off) * 1000 == pytest.approx(0.05 * r["elbow_axis_to_ulna_back_mm"], abs=1e-6), "a taller person has a thicker ulna, not thicker skin"
+    near = oval(0.036, 0.060)
+    assert ad.elbow_place(near, 1.0, r) == (0.0, (near[:, 0].min(), near[:, 0].max()))
+    assert ad.elbow_place(q, 1.0, ad.RULES["v3"]) == (0.0, (q[:, 0].min(), q[:, 0].max()))

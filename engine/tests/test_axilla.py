@@ -149,6 +149,38 @@ def test_fold_that_breaks_off_is_found():
     assert abs(np.array(r["at"]["break_front"])[2]) < 0.02
 
 
+@pytest.mark.parametrize("radius", [0.020, 0.050])
+def test_the_edge_of_a_round_fold_turns_evenly_and_a_corner_is_found(radius):
+    """The back fold runs down the trunk, bends round and runs up the arm; both walls stand 35 degrees off the line into the armpit."""
+    lean = np.radians(55)                                        # what an arm raised by 70 degrees gives for straight walls
+
+    def edge(q, r):
+        """Depth of the fold's edge: straight walls joined by an arch of radius r (0 = a corner)."""
+        t = r * np.sin(lean)
+        return np.where(np.abs(q) < t, r - np.sqrt(np.maximum(r * r - np.minimum(np.abs(q), t) ** 2, 0)), r * (1 - np.cos(lean)) + (np.abs(q) - t) * np.tan(lean))
+
+    def body(r):
+        def push(q, xy):
+            m = (xy[:, 0] < -0.02) & (xy[:, 1] > 0)
+            return np.where(m[:, None], xy + np.column_stack([0 * xy[:, 0], np.full(len(xy), min(edge(q, r), 0.045))]), xy)
+        return ax.measure(*prism(lambda q: 24, step=3 * MM, length=0.17, push=push, n=160), FRAME, ARM)
+    sound, corner = body(radius), body(0.0)
+    want = np.degrees(0.015 / radius)
+    assert sound["arch_back_deg"] == pytest.approx(want, abs=8) and verdict("arch_deg", sound["arch_back_deg"]) == "ok"
+    assert corner["arch_back_deg"] == pytest.approx(104, abs=10) and verdict("arch_deg", corner["arch_back_deg"]) == "fail"
+    assert abs(corner["at"]["arch_back"][2]) < 0.012 and verdict("arch_deg", corner["arch_front_deg"]) == "ok"
+    assert verdict("break_deg", sound["break_back_deg"]) != "ok", "the older measure calls even the round fold too steep"
+
+
+def test_a_change_over_to_another_fold_is_not_a_corner_but_a_break_is():
+    line = np.column_stack([np.arange(0, 0.06, 0.004), np.full(15, 0.10), np.zeros(15)])
+    assert ax.sharpest_turn(line, 0.015)[0] == 0 and np.isnan(ax.sharpest_turn(line[:6], 0.015)[0])
+    shift = lambda q, xy: np.where(((xy[:, 0] > 0.02) & (xy[:, 1] > 0))[:, None], xy + [0, 0.030 if q > 0 else 0.0], xy)
+    V, T = prism(lambda q: 24, push=shift)
+    assert len(ax.fold_lines(V, T, FRAME)["front"]) == 1, "the skin itself drops: one edge with a corner in it"
+    assert verdict("arch_deg", ax.measure(V, T, FRAME, ARM)["arch_front_deg"]) != "ok"
+
+
 def test_new_ridges_and_creases_are_counted_and_old_ones_are_not():
     V, T = prism(lambda q: 24)
     zone = np.ones(len(V), bool)

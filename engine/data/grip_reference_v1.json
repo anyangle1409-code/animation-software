@@ -1,0 +1,17 @@
+{
+ "format": "hgpt.grip_reference/1",
+ "status": "read from search excerpts of the open-access article, not from the full text",
+ "source": "Shimawaki et al. 2019, computed tomography of the right hand gripping cylinders",
+ "links": ["https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6339738/", "https://onlinelibrary.wiley.com/doi/10.1155/2019/2839648"],
+ "population": "10 healthy Japanese men; hand size not obtained",
+ "load": "gripping a cylinder lying in the scanner; no weight, no overhead movement",
+ "convention": "flexion of the end joint, the middle joint and the knuckle in degrees, 0 = straight; mean (standard deviation)",
+ "bend_deg": {
+  "index": {"10": [[48.2, 22.7], [105.5, 9.2], [65.6, 7.9]], "60": [[35.2, 6.8], [48.0, 7.7], [39.7, 11.8]]},
+  "middle": {"10": [[64.8, 16.4], [104.8, 9.8], [75.9, 5.5]], "60": [[34.5, 7.5], [48.1, 8.1], [46.3, 15.4]]},
+  "ring": {"60": [[27.1, null], [48.7, null], [38.7, null]]},
+  "pinky": {"60": [[30.0, null], [32.8, null], [35.2, null]]}
+ },
+ "not_obtained": ["ring and little finger at 10 mm", "diameters between 10 and 60 mm", "women", "hands under load"],
+ "use": "total bend of index and middle finger, interpolated in a straight line between 10 and 60 mm (assumption); ring and little finger are not judged"
+}

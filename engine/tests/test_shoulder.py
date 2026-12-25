@@ -220,6 +220,42 @@ def test_invalid_scapular_contact_is_reported(model, press):
     assert r[("joint.gap.AC", "left")] == "fail"
 
 
+def turned_blade(sk, motion, side, line, deg):
+    """The movement with one shoulder blade turned by ``deg`` about the line through two of its own points (positive lifts the far edge off the back)."""
+    from hgpt_engine.ownership import basis_from_frame
+    from hgpt_engine.rotations import to_quat_wxyz
+    bad, b = copy.deepcopy(motion), sk.side_bone("scapula", side)
+    for f in bad["frames"]:
+        basis = basis_from_frame(f)
+        pose = sk.fk(basis)
+        a, c, far = (sk.landmark_world(pose, f"{k}_{side}") for k in line)
+        u = (c - a) / np.linalg.norm(c - a)
+        R = axis_angle(u, deg)
+        if (R @ (far - a) + a)[1] < far[1]:                       # the model faces -Y: backwards is +Y
+            R = axis_angle(u, -deg)
+        X = np.eye(4)
+        X[:3, :3], X[:3, 3] = R, a - R @ a
+        W, B = np.eye(4), np.eye(4)
+        W[:3] = np.asarray(pose[b])[:3]
+        q = np.asarray(basis.get(b, np.eye(4)))
+        B[:q.shape[0], :q.shape[1]] = q
+        B = B @ np.linalg.inv(W) @ X @ W
+        f["rot"][b], f["loc"][b] = list(map(float, to_quat_wxyz(B[:3, :3]))), B[:3, 3].tolist()
+    return bad
+
+
+def test_a_winged_blade_is_told_from_an_outer_border_that_tips_up(model, press):
+    sk, _, _ = model
+    d, m = press
+    level = lambda c, i, s: {(q["id"], q["side"]): q["level"] for q in c.rows}[(i, s)]
+    good, _ = sc.check_skeleton(sk, m, d, thorax_of(sk))
+    assert level(good, "scapula.winging", "left") == "ok"
+    winged, _ = sc.check_skeleton(sk, turned_blade(sk, m, "L", ("SB", "LB2", "MB2"), 20.0), d, thorax_of(sk))        # the inner border comes off the back
+    assert level(winged, "scapula.winging", "left") in ("warn", "fail") and level(winged, "scapula.winging", "right") == "ok"
+    tipped, _ = sc.check_skeleton(sk, turned_blade(sk, m, "L", ("TS", "AI", "LB2"), 14.0), d, thorax_of(sk))         # the outer border does, the inner one stays
+    assert level(tipped, "scapula.winging", "left") == "ok" and level(tipped, "scapula.off_ribs", "left") in ("warn", "fail")
+
+
 # --------------------------------------------------------------- reference
 def test_generator_and_validator_use_different_sources():
     ev = rf.load_evidence()

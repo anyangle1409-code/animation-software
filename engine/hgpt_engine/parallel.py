@@ -33,3 +33,25 @@ class Workers:
 
     def map(self, function, items, chunksize=1):
         return self.pool.map(function, items, chunksize=chunksize) if self.pool is not None else map(function, items)
+
+
+_SHARED = None
+
+
+def _call(i):
+    function, items = _SHARED
+    return function(items[i])
+
+
+def each(function, items, workers=None):
+    """``[function(x) for x in items]``, several at a time. The function may be a local one: the helpers are copies of this program."""
+    global _SHARED
+    w = workers if workers is not None else min(4, os.cpu_count() or 1)
+    if w < 2 or not can_share() or len(items) < 3:
+        return [function(x) for x in items]
+    old, _SHARED = _SHARED, (function, items)
+    try:
+        with Workers(w) as q:
+            return list(q.map(_call, range(len(items))))
+    finally:
+        _SHARED = old

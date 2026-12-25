@@ -285,3 +285,55 @@ def test_deep_muscles_own_cells_and_a_stretched_muscle_is_taut_not_twice_as_long
     P = freed[2][90][3]
     free, taut = (np.linalg.norm(M.cell_stretch(P, taut=k), axis=(1, 2)) for k in (1.0, 0.5))
     assert taut.max() < free.max()
+
+
+def test_the_opening_ends_where_the_crease_leaves_the_armpit():
+    """A crease that turns outward along the edge of the chest is not the side of the armpit any more; the flat bottom of the furrow does not count."""
+    z = np.arange(1.30, 1.381, 0.003)
+    out = 0.03 * np.sqrt(np.clip((z - 1.30) / 0.012, 0, 1)) + np.where(z > 1.36, 2.0 * (z - 1.36), 0)     # quickly wide at the bottom, straight up, then far outward
+    c = object.__new__(hf.Crease)
+    c.o, c.saddle, c.z = dict(hf.DEFAULTS), 1.299, z
+    c.F, c.B = np.column_stack([0 * z, -out]), np.column_stack([0 * z, 0.03 + 0 * z])
+    c.turn = np.full((len(z), 2), 90.0)
+    front, back = c.ends(1.375)
+    assert abs(front - 1.36) < 0.004 and back == pytest.approx(1.375)
+    c.o["outward"] = 5.0                                         # without the rule the cut would follow it to the end
+    assert c.ends(1.375)[0] == pytest.approx(1.375)
+
+
+def test_the_cut_ends_where_the_furrow_first_reaches_its_height():
+    """Beyond its end the furrow may come back down along the chest; that part does not belong to the armpit."""
+    z = [1.352, 1.371, 1.383, 1.374, 1.350, 1.31, 1.30, 1.32, 1.345, 1.368, 1.384, 1.390]
+    P = np.array([[0.01 * i, 0, h] for i, h in enumerate(z)])
+    line = hf._first_reach(list(range(len(z))), P, 1.375, 1.370)
+    assert line == list(range(3, 10)), "front: 1.374 is the nearest point to 1.375 on the way up, back: 1.368"
+    assert hf._first_reach([4, 5, 6, 7, 8], P, 1.40, 1.40) == [4, 5, 6, 7, 8], "a furrow that never gets there is kept whole"
+
+
+def test_the_sheet_between_rim_and_roof_is_even():
+    n = 9
+    g = np.array([(i, j) for i in range(n) for j in range(n)], float)
+    edge = (g[:, 0] == 0) | (g[:, 0] == n - 1) | (g[:, 1] == 0) | (g[:, 1] == n - 1)
+    order = np.r_[np.where(edge)[0], np.where(~edge)[0]]
+    at = np.argsort(order).reshape(n, n)
+    W = np.array([t for i in range(n - 1) for j in range(n - 1) for t in ((at[i, j], at[i + 1, j], at[i + 1, j + 1]), (at[i, j], at[i + 1, j + 1], at[i, j + 1]))])
+    q = g[order]
+    plane = 0.3 * q[:, 0] - 0.7 * q[:, 1] + 2
+    assert np.allclose(hf._film(plane[:edge.sum()], W, n * n), plane), "a flat rim carries a flat sheet"
+    wild = np.random.default_rng(3).normal(size=int(edge.sum()))
+    v = hf._film(wild, W, n * n)[edge.sum():]
+    assert wild.min() < v.min() and v.max() < wild.max(), "no point bulges beyond the rim"
+
+
+def test_the_roof_arches_straight_over_the_ends(body):
+    """Seen from below, the roof of the hollow follows the straight line between the two ends of the furrow: no hook towards the bone or the ribs."""
+    sk, P, T, d, rec, _ = body
+    for s in "RL":
+        with np.load(d / "copy" / "fold.npz") as z:
+            Y, k, n = z[f"{s}_sheet"], int(z[f"{s}_rim"]), int(z[f"{s}_roof"])
+        a, b, roof = Y[k - 1], Y[0], Y[k:k + n]
+        D = (b - a)[:2] / np.linalg.norm((b - a)[:2])
+        off = (roof - a)[:, :2] @ [-D[1], D[0]]
+        rise = roof[:, 2] - np.interp((roof - a)[:, :2] @ D, [0, np.linalg.norm((b - a)[:2])], [a[2], b[2]])
+        assert np.all(np.abs(off) <= 0.6 * np.maximum(rise, 0) + 1e-6), "never further to the side than the furrow leans"
+        assert rise.min() > 0 and np.all(np.diff(rise[:n // 2]) > 0), "it rises evenly"

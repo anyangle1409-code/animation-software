@@ -1,7 +1,7 @@
 """Solve the soft tissue of one shoulder and arm for every distinct pose of a motion (offline authoring, needs scipy).
 
     python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz [--solver v04|v03] [--cell MM] [--half F,F] [--frames F,F] [--state DIR]
-                                  [--warm DIR] [--flesh-only 1]
+                                  [--warm DIR] [--flesh-only 1] [--skin key=value,key=value]
 
 Reads the private model package, never writes to it. The result (private as well) holds, for one side, the owned
 vertices, their hand-over weights and the solved skin for each distinct pose, plus the solver's own record.
@@ -9,6 +9,7 @@ Garments (package role "garment") are carried by the same flesh and stored along
 ``--solver v03`` repeats the settings of engine v0.3 exactly (15 muscles, no tension in stretched muscles, no hidden fold). The default uses the
 27 muscles, the tension, and the hidden fold between arm and trunk when the package is an adapted copy that has one (tools/make_fold.py).
 ``--state DIR`` keeps the solved flesh of every pose, so the skin can be worked on without solving the flesh again.
+``--skin time_passes=0,bend_open_mm=25`` tries other settings of the skin step (hgpt_engine/skin_layer.py); they are written into the result's record.
 ``--warm DIR`` starts every pose from the flesh of a nearly identical motion (same frame numbers); it is still solved to the same tolerance.
 """
 from __future__ import annotations
@@ -47,6 +48,17 @@ def distinct(bases, names, tol=1e-7):
     return reps, index
 
 
+def settings(text, known):
+    """``key=value,key=value`` as a dictionary; a pair of numbers is written as 0.02:0.06. Unknown keys are an error, not ignored."""
+    out = {}
+    for q in filter(None, text.split(",")):
+        k, v = q.split("=")
+        if k not in known:
+            raise SystemExit(f"unknown setting of the skin step: {k}")
+        out[k] = tuple(float(x) for x in v.split(":")) if ":" in v else type(known[k])(float(v))
+    return out
+
+
 def main(a):
     opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
     pkg_dir, profile, adapter, motion, side, out = a[:6]
@@ -63,7 +75,7 @@ def main(a):
     M = MuscleLayer(sk, th, side, "v3" if new else "v2")
     T = tissue.ShoulderTissue(sk, th, side, rest, me.tris, muscles=M, fold=fold, options={**({} if new else tissue.V03), "cell_mm": float(opt.get("cell", 11))})
     M.bind(T.lattice, *((T.joint | T.axilla, "all") if new else (T.joint, "near")))
-    K = skin_layer.SkinLayer(rest, me.tris, T.idx, T.w, skin_layer.SHOULDER if new else {}, fold=fold)
+    K = skin_layer.SkinLayer(rest, me.tris, T.idx, T.w, {**(skin_layer.SHOULDER if new else {}), **settings(opt.get("skin", ""), skin_layer.DEFAULTS)}, fold=fold)
     worn = {}
     for g in pkg.meshes:
         if g.role == "garment":

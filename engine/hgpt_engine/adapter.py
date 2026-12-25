@@ -60,6 +60,18 @@ DEPTH_RANGE_MM = {
     "EJC": (25, 70), "RS": (2, 14), "US": (2, 14), "WJC": (12, 40),
 }
 
+# Rules that came after v0.3. They are added to a model's own ``landmark_rules`` only when they are asked for, so that every earlier calibration can be repeated.
+RULES = {
+    "v3": {},
+    "v4": {
+        # The point of the elbow has only skin over it, so the hinge lies a known distance in front of the skin at the back of the elbow: thickness of the ulna
+        # behind its notch (17.8 mm) + depth of the notch (10.2 to 11.5 mm), both measured on dry bones, at 1.77 m stature, + skin (an assumption).
+        # A rig whose forearm bone starts far too close to the bend swings the forearm round the wrong point: the bent elbow grows long and round.
+        "elbow_axis_to_ulna_back_mm": 28.6, "elbow_skin_mm": 5.0,
+        "elbow_tolerance_mm": 8.0,     # the rule is no better than this; a joint that is closer is left where the rig has it
+    },
+}
+
 
 def load_config(name_or_path) -> dict:
     p = Path(name_or_path)
@@ -182,16 +194,42 @@ class RestSurface:
         return np.column_stack([q @ xdir, q @ ydir])[keep]
 
 
+def _chord(q, y):
+    """(least, largest) x of the outline ``q`` (points in order, x and y) at the height ``y``."""
+    a, b = q, np.roll(q, -1, axis=0)
+    cut = (a[:, 1] > y) != (b[:, 1] > y)
+    if not cut.any():
+        raise ValueError("the outline does not reach this height")
+    x = a[cut, 0] + (y - a[cut, 1]) / (b[cut, 1] - a[cut, 1]) * (b[cut, 0] - a[cut, 0])
+    return float(x.min()), float(x.max())
+
+
+def elbow_place(q, s77, r):
+    """Where the hinge crosses the elbow. ``q``: outline of the elbow, x across it, y towards the front, origin at the rig's forearm bone; ``s77``: stature / 1.77 m.
+
+    Returns (metres in front of the rig's bone, (least, largest) x of the outline there). Without the rule, or closer than its tolerance, the rig is right.
+    """
+    whole = float(q[:, 0].min()), float(q[:, 0].max())
+    if "elbow_axis_to_ulna_back_mm" not in r:
+        return 0.0, whole
+    off = float(q[:, 1].min()) + (r["elbow_axis_to_ulna_back_mm"] * s77 + r["elbow_skin_mm"]) / 1000
+    if abs(off) * 1000 <= r["elbow_tolerance_mm"]:
+        return 0.0, whole
+    return off, _chord(q, off)                                   # nearer to the back the elbow is narrower, and its middle is not that of the whole section
+
+
 # ------------------------------------------------------------------------------ calibration
 def _bone(sk, base, s):
     return sk.side_bone(base, s)
 
 
-def calibrate_model(pkg, config, rest_keys=None) -> tuple[Skeleton, dict]:
-    """Skeleton with calibrated landmarks, plus the numeric calibration record."""
+def calibrate_model(pkg, config, rest_keys=None, rules="v3") -> tuple[Skeleton, dict]:
+    """Skeleton with calibrated landmarks, plus the numeric calibration record. ``rules``: which generation of :data:`RULES` is added to the model's own.
+
+    No bone of the rig is moved: a corrected joint centre is a landmark, and the movement turns the bones round the landmarks."""
     sk = _skeleton_from_package(pkg, config)
     srf = RestSurface(pkg, config, rest_keys)
-    r = config["landmark_rules"]
+    r = {**config["landmark_rules"], **RULES[rules]}
     H = float(srf.P[:, 2].max() - srf.P[:, 2].min()) if "stature_m" not in config else config["stature_m"]
     floor = float(srf.P[:, 2].min())
     fwd, up, right = sk.forward, sk.up, sk.anatomical_right
@@ -264,18 +302,21 @@ def calibrate_model(pkg, config, rest_keys=None) -> tuple[Skeleton, dict]:
         ap = unit(np.cross(hinge, u0))
         ap = ap if ap @ fwd > 0 else -ap
         q = srf.limb_section(el, unit(u0 + unit(wr - el)), hinge, ap, 0.12 * s77)
-        hw = q[:, 0].min(), q[:, 0].max()
-        ejc = el + hinge * (hw[0] + hw[1]) / 2
+        forearm = unit(wr - el - hinge * (q[:, 0].min() + q[:, 0].max()) / 2)        # the wrist is measured across the line from the rig's own elbow, whatever the rule says
+        depth = float(q[:, 1].max() - q[:, 1].min())
+        rig_share = float(-q[:, 1].min() / depth)
+        off, hw = elbow_place(q, s77, r)
+        ejc = el + hinge * (hw[0] + hw[1]) / 2 + ap * off
         half = (hw[1] - hw[0]) / 2
         half_bone = min(half - r["epicondyle_depth_mm"] / 1000, r["epicondyle_half_width_mm"] / 1000 * s77)
         hinge, elbow = oblique_hinge(unit(ejc - gh), unit(wr - ejc), hinge)
         add(f"EL_{s}", ua, ejc + hinge * half_bone, "lateral epicondyle: hinge axis, inside the elbow section")
         add(f"EM_{s}", ua, ejc - hinge * half_bone, "medial epicondyle: hinge axis, inside the elbow section")
-        add(f"EJC_{s}", ua, ejc, "elbow joint centre: middle of the arm section on the hinge axis")
+        add(f"EJC_{s}", ua, ejc, "elbow joint centre: middle of the arm section on the hinge axis" + (", one ulna and the skin in front of the back of the elbow" if "elbow_axis_to_ulna_back_mm" in r else ""))
         add(f"EJCF_{s}", fa, ejc, "elbow joint centre carried by the forearm")
 
         # wrist: styloids inside the wrist section, along the knuckle direction
-        f0 = unit(wr - ejc)
+        f0 = forearm
         kn = B[_bone(sk, "index_01", s)].head - B[_bone(sk, "pinky_01", s)].head
         kn = unit(kn - (kn @ f0) * f0)
         pal = unit(np.cross(f0, kn))
@@ -292,6 +333,7 @@ def calibrate_model(pkg, config, rest_keys=None) -> tuple[Skeleton, dict]:
         add(f"TOE_{s}", _bone(sk, "foot", s), B[_bone(sk, "toe", s)].head, "toe joint")
         joints[s] = {
             "elbow_centre_offset_from_bone_mm": round(float(np.linalg.norm(ejc - el)) * 1000, 1),
+            "elbow_depth_mm": round(depth * 1000, 1), "rig_elbow_share_from_back": round(rig_share, 3), "elbow_moved_mm": round(float((ejc - el) @ ap) * 1000, 1),
             "elbow_offset_across_hinge_mm": round(float(np.linalg.norm((ejc - el) - ((ejc - el) @ hinge) * hinge)) * 1000, 2),
             "wrist_centre_offset_from_bone_mm": round(float(np.linalg.norm(cen - wr)) * 1000, 1),
             "clavicle_tail_to_AC_mm": round(float(np.linalg.norm(B[clav].tail - ac)) * 1000, 1),

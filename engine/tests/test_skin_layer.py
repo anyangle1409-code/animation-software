@@ -230,6 +230,52 @@ def test_points_on_top_of_each_other_move_as_one():
     assert np.array_equal(new[0][others], y[others]) and 0 < rec[0]["spots_moved_mm"] < 2
 
 
+def test_a_dent_of_the_closed_fold_vanishes_as_the_fold_opens():
+    """A small pit beside the hidden fold: with the arm hanging it stays as the model has it, with the fold open it is spread evenly inside the skin around it."""
+    P, T, _ = tube_layer()
+    i, j = 30 * 28 + 7, 31 * 28 + 7
+    out = P[i] * [1, 1, 0] / np.linalg.norm(P[i][:2])
+    P[j] = P[i] + [0, 0, 0.0006]
+    P[[i, j]] -= 0.004 * out                                                   # both together 4 mm deep
+    L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"time_passes": 0})
+    assert [sorted(k) for k, _ in L.spots] == [[i, j]]
+    L.crease = np.ones(len(P))
+    ring = np.setdiff1d(L.spots[0][1], [i, j])
+    low, high, height = (P[ring] @ out).min(), (P[ring] @ out).max(), []
+    for share in (0.0, 0.5, 1.0):
+        L.fold_opening = lambda X, share=share: share
+        y = L.carry(P)
+        height.append(float(np.mean(y[[i, j]] @ out)))
+        assert np.array_equal(np.delete(y, [i, j], 0), np.delete(P, [i, j], 0)), "nothing else moves"
+    assert height[0] < low - 0.0015 and height[0] == pytest.approx(np.mean(P[[i, j]] @ out), abs=1e-12)
+    assert low < height[2] < high and height[1] == pytest.approx((height[0] + height[2]) / 2, abs=1e-9)
+    assert np.linalg.norm(y[i] - y[j]) < 2 * 0.0006, "the short edge between them is not torn long"
+
+
+def furrow(wide, n=9, step=0.003, gap=0.008, depth=0.036, flat=0.045):
+    """Flat skin, a narrow furrow with a round floor, flat skin again; ``wide``: how much further apart the walls are per metre above the floor."""
+    s = np.arange(-(flat + depth + gap / 2), flat + depth + gap / 2 + 1e-9, step)
+    a, side = np.abs(s), np.sign(s)
+    h = np.clip(a - gap / 2, 0, depth)                                          # height above the floor
+    x = side * (np.minimum(a, gap / 2) + 0.5 * wide * h + np.maximum(a - gap / 2 - depth, 0))
+    v = np.arange(n) * step
+    P = np.array([[p, q, r] for p, r in zip(x, h) for q in v])
+    i = np.arange(len(P)).reshape(len(s), n)
+    a_, b, c, d = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()
+    return P, np.vstack([np.column_stack([a_, b, c]), np.column_stack([a_, c, d])]), np.repeat(a, n), gap, depth
+
+
+def test_the_floor_of_a_furrow_opens_with_its_walls():
+    P, T, a, gap, depth = furrow(0.0)
+    X = furrow(2.6)[0]
+    alone, whole = (SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"fold_floor_m": r}).opened(X) for r in (0.0, 0.024))
+    floor, outside = a < gap / 2, a > gap / 2 + depth + 0.03
+    assert alone[floor].max() < 0.1 and whole[floor].min() > 0.9                # seen for itself the floor would keep the standing crease for ever
+    assert np.abs(whole[outside]).max() < 0.05                                 # skin beside the furrow keeps its shape
+    assert np.all(whole >= alone - 1e-12)
+    assert np.abs(SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"fold_floor_m": 0.024}).opened(P)).max() == 0      # nothing changes at rest
+
+
 def test_a_finely_built_area_is_not_taken_for_one_spot():
     x = np.r_[np.arange(0, 11, 5), np.arange(11, 16), np.arange(20, 41, 5)] / 1000.0
     n = len(x)

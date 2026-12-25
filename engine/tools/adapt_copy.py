@@ -1,12 +1,14 @@
 """Make an experimental copy of a model whose arm and trunk part at the height of a real armpit (offline authoring).
 
-    python3 tools/adapt_copy.py PACKAGE PROFILE ADAPTER NEW_PACKAGE [--report OUT.json] [--hand-edge MM] [--thumbs yes]
+    python3 tools/adapt_copy.py PACKAGE PROFILE ADAPTER NEW_PACKAGE [--report OUT.json] [--hand-edge MM] [--armpit-edge MM] [--thumbs yes] [--wrists yes]
 
 The outside of the standing model stays where it is: every original point keeps its number and its place. What is new is the hidden fold between
 the inner side of the arm and the side of the trunk, two walls that lie against each other while the arm hangs. The source package is only read;
 the copy goes to a folder that must be empty and is marked DRAFT. The report holds sizes and counts, no coordinates.
 
 ``--hand-edge 4.5``  also gives the hands a finer mesh: no edge longer than this. New points lie on the old edges, so the hands look as before.
+``--armpit-edge 9``  the same for the skin round the new folds, up to ``--armpit-reach`` (70) mm from their edges.
+``--wrists yes``     gives the skin round the wrists gradual bone weights (hgpt_engine/wrist_weights.py); the standing shape does not change.
 ``--thumbs yes``     first rebuilds the base of both thumbs (hgpt_engine/thumb_base.py), for a model whose thumbs are joined to the hand at a wrong place.
                      This is the only step that changes the standing shape; the report says by how much and where the change ends (needs scipy).
 """
@@ -22,6 +24,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine import hidden_fold as hf                        # noqa: E402
 from hgpt_engine import meshops as mo                             # noqa: E402
+from hgpt_engine import wrist_weights as ww                       # noqa: E402
 from hgpt_engine.adapter import load_config, thorax_of           # noqa: E402
 from hgpt_engine.deform import ModelPackage                       # noqa: E402
 from hgpt_engine.ownership import make_evaluator                  # noqa: E402
@@ -79,7 +82,8 @@ def main(a):
             src = Path(tmp) / Path(src).name
         me, rest = standing(src, cfg)
         finer = (hands(ModelPackage(src), sk), float(opt["hand-edge"]) / 1000) if "hand-edge" in opt else None
-        r = hf.adapt_package(src, dst, sk, thorax_of(sk), rest, finer=finer)
+        near = (float(opt.get("armpit-reach", 70)) / 1000, float(opt["armpit-edge"]) / 1000) if "armpit-edge" in opt else None
+        r = hf.adapt_package(src, dst, sk, thorax_of(sk), rest, finer=finer, round_fold=near, weights=ww.rule(sk) if opt.get("wrists") == "yes" else None)
     m2, rest2 = standing(dst, cfg)
     r["check"] = hf.check_copy(rest, me.tris, rest2, m2.tris)
     if before is not None:

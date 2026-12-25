@@ -22,8 +22,10 @@ from .deform import MeshData, polygon_edges, triangulate  # noqa: F401  (MeshDat
 
 DEFAULTS = {
     "fold_share": 0.0635,        # upper end of the arm-trunk furrow below the acromion, as a share of stature (axilla height against acromial height, ANSUR II men)
-    "roof_mm": 14.0,             # how far the roof rises above the line between the two ends of the furrow, for a stature of 1.75 m
+    "roof_mm": 14.0,             # least rise of the roof above the line between the two ends of the furrow, for a stature of 1.75 m
     "furrow_deg": 12.0,          # where the model's own crease turns less than this it has ended, and the cut ends with it
+    "outward": 1.0,              # where the crease runs further outward than up it has left the armpit: it is the line between a fold and the arm on the outside
+    "arch": 1.0,                 # shape of the roof between the two ends: 0.5 = half an ellipse (upright at the ends), 1 = a flat arch that leaves them at an angle
     "step_mm": 3.0, "spacing_mm": 6.5, "gap_mm": 0.30, "rim_gap_mm": 0.04, "snap": 0.18,
     "end_margin_mm": 8.0,        # keep this far below the top of a gap the model already has
 }
@@ -190,13 +192,28 @@ class Crease:
         d = (self.B - self.F)[np.linalg.norm(self.B - self.F, axis=1) > 0.02].mean(0)
         return d / np.linalg.norm(d)
 
+    def lean(self, top):
+        """How far the middle of the furrow moves sideways for every step up, on the way to the height ``top``."""
+        D = self._mean()
+        k = self.z <= max(top, self.z[min(3, len(self.z) - 1)])
+        m = 0.5 * (self.F + self.B)[k] @ np.array([-D[1], D[0]])
+        return float(np.clip(np.polyfit(self.z[k], m, 1)[0], -0.6, 0.6)) if k.sum() > 2 else 0.0
+
     def ends(self, level):
-        """Heights at which the furrow ends in front and at the back: at the axillary level, or lower where the model's own crease has ended before."""
+        """Heights at which the furrow ends in front and at the back: at the axillary level, or lower where the model's own crease has ended before
+        or has turned away over the outside of the body."""
         out = []
-        for k in (0, 1):
+        D = self._mean()
+        for k, (A, way) in enumerate(((self.F, -1.0), (self.B, 1.0))):
             t = np.convolve(np.pad(self.turn[:, k], 1, mode="edge"), np.ones(3) / 3, mode="valid")
             bad = np.where((t < self.o["furrow_deg"]) & (self.z > self.saddle + 0.02))[0]
             top = self.z[bad[0]] if len(bad) else self.z[-1]
+            away = way * np.gradient(A @ D, self.z) if len(self.z) > 2 else np.zeros(len(self.z))
+            up = np.where(away < self.o["outward"])[0]           # the bottom of the furrow is flat by nature; from here on it rises
+            if len(up):
+                flat = np.where(away[up[0]:] >= self.o["outward"])[0]
+                if len(flat):
+                    top = min(top, self.z[up[0] + flat[0]])
             out.append(float(min(level, top)))
         return out
 
@@ -481,8 +498,10 @@ def fill(poly, spacing):
     return G, T
 
 
-def open_side(S: Surface, crease: Crease, level, stature, options=None):
-    """Open one armpit on the surface ``S`` (changed in place). Returns the record of the fold: rims, walls, roof, middle sheet, sizes."""
+def open_side(S: Surface, crease: Crease, level, stature, options=None, armpit=None):
+    """Open one armpit on the surface ``S`` (changed in place). Returns the record of the fold: rims, walls, roof, middle sheet, sizes.
+
+    ``level``: height at which the cut ends at the latest; ``armpit``: height the roof should reach (``level`` when left out)."""
     o = {**DEFAULTS, **(options or {})}
     P0 = np.array(S.P)
     zf, zb = crease.ends(level)
@@ -503,33 +522,34 @@ def open_side(S: Surface, crease: Crease, level, stature, options=None):
     wide = np.linalg.norm(F - B, axis=1) > 0.01
     pick = lambda d, e, z: int(nodes[np.argmin(np.abs(P[nodes, 2] - z) + 1e3 * ((d > e) | ~wide))])
     start, stop = pick(df, db, zf), pick(db, df, zb)
-    line = chain(seg, start, stop, P)
+    line = _first_reach(chain(seg, start, stop, P), P, zf, zb)
+    start, stop = line[0], line[-1]
     copy = part_along(S, line)
     rimL = line
     rimR = [copy.get(v, v) for v in line]
     # the middle sheet, laid flat: along the mean way from front to back, and up
     D = crease._mean()
+    N = np.array([-D[1], D[0]])
     X = np.array([P[v] for v in line])
     flat = np.column_stack([X[:, :2] @ D, X[:, 2]])
     a, b = flat[-1], flat[0]                                     # roof from the back end over to the front end
     n = max(int(np.linalg.norm(a - b) * 1.15 / (o["spacing_mm"] / 1000)), 3)
     u = np.linspace(0, 1, n + 1)[1:-1]
     rise = o["roof_mm"] / 1000 * stature / 1.75
-    roof = a + u[:, None] * (b - a) + np.column_stack([0 * u, rise * np.sqrt(4 * u * (1 - u))])
+    rise = max(rise, min((level if armpit is None else armpit) - 0.5 * (a[1] + b[1]), 2 * rise))  # the roof reaches the height of the armpit also where the furrows end lower
+    roof = a + u[:, None] * (b - a) + np.column_stack([0 * u, rise * (4 * u * (1 - u)) ** o["arch"]])
     outline = np.vstack([flat, roof])
     area = 0.5 * np.sum(outline[:, 0] * np.roll(outline[:, 1], -1) - np.roll(outline[:, 0], -1) * outline[:, 1])
     G, W = fill(outline, o["spacing_mm"] / 1000)
-
-    def lift(q):                                                 # back into the body: on the line between the two creases at that height
-        F, B = crease.at(q[:, 1])
-        d = (B - F) @ D
-        t = (q[:, 0] - F @ D) / np.where(np.abs(d) < 1e-4, 1e-4, d)
-        return np.column_stack([F + np.clip(t, -0.3, 1.3)[:, None] * (B - F), q[:, 1]])
-    Y = np.vstack([X, lift(roof), lift(G)]) if len(G) else np.vstack([X, lift(roof)])
-    # the inner sheet meets the rim where the mesh was really cut: ease it on to the rim points
-    Y = _settle(Y, W, len(line) + len(roof), hold=len(line))
-    _, nrm = crease.side(Y)
-    nrm = np.column_stack([nrm, 0 * nrm[:, 0]])                  # towards the arm
+    # sideways the roof arches over the straight line between the two ends, leaning on as the sheet does below them; the outer grooves above the ends lead
+    # over the shoulder and have nothing to do with the armpit. Between rim and roof the sheet is as even as a soap film.
+    side = np.concatenate([X[:, :2] @ N, X[-1, :2] @ N + u * ((X[0, :2] - X[-1, :2]) @ N) + crease.lean(min(zf, zb)) * (roof[:, 1] - a[1] - u * (b[1] - a[1]))])
+    q = np.vstack([outline, G]) if len(G) else outline
+    side = _film(side, W, len(q))
+    Y = np.column_stack([q[:, :1] * D + side[:, None] * N, q[:, 1]])
+    Y[:len(line)] = X
+    nrm = mo.vertex_normals(Y, W)                                # towards the arm
+    nrm *= np.sign(np.median(np.sum(nrm[:, :2] * crease.side(Y)[1], 1)))
     k0, k1 = len(line), len(line) + len(roof)
     armL = _left_is_arm(S, line, crease)
     gap, rim = o["gap_mm"] / 2000, o["rim_gap_mm"] / 2000
@@ -576,22 +596,31 @@ def open_side(S: Surface, crease: Crease, level, stature, options=None):
             "arm": ids[arm], "trunk": ids[trunk], "rim": k0, "roof": len(roof), "sheet": Y, "sheet_tris": W, "area_sign": float(np.sign(area))}
 
 
-def _settle(Y, W, fixed, hold, rounds=40):
-    """Inner points of the sheet moved to the mean of their neighbours, a little, so that it runs evenly into its rim."""
-    n = len(Y)
-    if n <= fixed:
-        return Y
-    E = np.unique(np.sort(np.vstack([W[:, [0, 1]], W[:, [1, 2]], W[:, [2, 0]]]), axis=1), axis=0)
-    deg = np.bincount(E.ravel(), minlength=n).astype(float)
-    Z = Y.copy()
-    free = np.arange(n) >= fixed
-    for _ in range(rounds):
-        s = np.zeros_like(Z)
-        np.add.at(s, E[:, 0], Z[E[:, 1]])
-        np.add.at(s, E[:, 1], Z[E[:, 0]])
-        m = s / np.maximum(deg, 1)[:, None]
-        Z[free, :2] = 0.5 * Z[free, :2] + 0.5 * m[free, :2]      # sideways only; heights stay
-    return Z
+def _first_reach(line, P, zf, zb):
+    """The furrow from front to back, cut off where it first comes nearest to its end height on the way up from its lowest point (it may pass that height more than once)."""
+    z = np.array([P[v][2] for v in line])
+    low, ends = int(np.argmin(z)), []
+    for way, top in ((-1, zf), (1, zb)):
+        k = low
+        while 0 <= k + way < len(line) and z[k] < top:
+            k += way
+        if k != low and z[k] > top and abs(z[k - way] - top) < abs(z[k] - top):
+            k -= way
+        ends.append(k)
+    return line[ends[0]:ends[1] + 1]
+
+
+def _film(rim, W, n):
+    """Values at ``n`` points of a mesh whose first points are given: every other point is the mean of its neighbours."""
+    v = np.concatenate([rim, np.zeros(n - len(rim))])
+    free = np.arange(len(rim), n)
+    if len(free):
+        E = np.unique(np.sort(np.vstack([W[:, [0, 1]], W[:, [1, 2]], W[:, [2, 0]]]), axis=1), axis=0)
+        A = np.zeros((n, n))
+        A[E[:, 0], E[:, 1]] = A[E[:, 1], E[:, 0]] = -1.0
+        A[np.arange(n), np.arange(n)] = -A.sum(1)
+        v[free] = np.linalg.solve(A[np.ix_(free, free)], -A[np.ix_(free, np.arange(len(rim)))] @ rim)
+    return v
 
 
 def _new_point(S, p, like):
@@ -616,11 +645,14 @@ def _corner_lookup(S):
 
 
 # ------------------------------------------------------------------------------------------------ package in, package out
-def adapt_package(src, dst, sk, thorax, rest, options=None, finer=None):
+def adapt_package(src, dst, sk, thorax, rest, options=None, finer=None, round_fold=None, weights=None):
     """Write a copy of the model package ``src`` to the new folder ``dst`` whose body has the hidden fold on both sides.
 
     ``rest`` is the standing surface of the body (static shape keys applied). ``finer``: (bool per point, longest edge in m) of skin that needs a finer mesh, for
-    example the hands (:func:`refine`). Returns the record that is also stored in the package.
+    example the hands (:func:`refine`). ``round_fold``: (distance in m, longest edge in m) for the skin round the new folds, which has to bend from
+    a closed furrow to an open hollow; the place of the folds is found by a trial opening, then the skin there is refined and opened for good.
+    ``weights``: function (package, arrays of the copy) -> record that may give the copy other bone weights (:mod:`wrist_weights`).
+    Returns the record that is also stored in the package.
     """
     from .deform import ModelPackage
     src, dst = Path(src), Path(dst)
@@ -632,19 +664,28 @@ def adapt_package(src, dst, sk, thorax, rest, options=None, finer=None):
     pose = sk.fk({})
     W = lambda n: sk.landmark_world(pose, n)
     stature = float(sk.meta.get("mesh_height_m") or np.ptp(rest[:, 2]))
-    S = Surface(rest, me.tris, me.tri_loops)
-    folds = {}
-    more = refine(S, *finer) if finer is not None else 0
     centre = np.array([thorax.x0, float(np.mean(thorax.c)), 0.0])
-    for s in ("R", "L"):
-        gh, ejc = W(f"GH_{s}"), W(f"EJC_{s}")
-        acr = max(W(f"AC_{s}")[2], W(f"AA_{s}")[2])
-        level = acr - o["fold_share"] * stature
-        c = Crease(np.array(S.P), np.array(S.tris), gh, ejc, centre, sk.forward, o)
-        top = c.z[-1]
-        r = open_side(S, c, min(level, top - o["end_margin_mm"] / 1000), stature, o)
-        r["level_below_joint_mm"] = round((gh[2] - level) * 1000, 1)
-        folds[s] = r
+
+    def open_both(S):
+        folds = {}
+        for s in ("R", "L"):
+            gh, ejc = W(f"GH_{s}"), W(f"EJC_{s}")
+            acr = max(W(f"AC_{s}")[2], W(f"AA_{s}")[2])
+            level = acr - o["fold_share"] * stature
+            c = Crease(np.array(S.P), np.array(S.tris), gh, ejc, centre, sk.forward, o)
+            top = c.z[-1]
+            r = open_side(S, c, min(level, top - o["end_margin_mm"] / 1000), stature, o, armpit=level)
+            r["level_below_joint_mm"] = round((gh[2] - level) * 1000, 1)
+            folds[s] = r
+        return folds
+    S = Surface(rest, me.tris, me.tri_loops)
+    more = refine(S, *finer) if finer is not None else 0
+    near = 0
+    if round_fold is not None:
+        trial = Surface(rest, me.tris, me.tri_loops)
+        rims = np.vstack([np.array(trial.P)[np.unique(r[k][:r["rim"]])] for r in open_both(trial).values() for k in ("arm", "trunk")])
+        near = refine(S, np.ravel(mo.nearest_index(rims).query(np.array(S.P))[0]) < round_fold[0], round_fold[1])
+    folds = open_both(S)
     arrays = _arrays(pkg, me, S)
     meta = json.loads((src / "package.json").read_text())
     rec = next(m for m in meta["meshes"] if m["index"] == me.rec["index"])
@@ -656,14 +697,22 @@ def adapt_package(src, dst, sk, thorax, rest, options=None, finer=None):
                        "original_vertices": me.n, "vertices": len(S.P)}
     if finer is not None:
         meta["adapted"]["finer_mesh"] = {"points_added": more, "longest_edge_mm": round(finer[1] * 1000, 2), "points_marked": int(np.sum(finer[0]))}
+    if round_fold is not None:
+        meta["adapted"]["finer_mesh_round_the_folds"] = {"points_added": near, "within_mm_of_the_rim": round(round_fold[0] * 1000, 1), "longest_edge_mm": round(round_fold[1] * 1000, 2)}
+    fix = _repairs(dict(np.load(src / "repairs.npz")), me, S) if (src / "repairs.npz").exists() else None
+    if weights is not None:
+        if fix is not None and "w_index" in fix and json.loads(str(fix["meta"]))["mesh"] == me.name:         # repaired weights become the copy's own ones
+            from .wrist_weights import merge
+            merge(pkg, me, arrays, *(fix.pop(k) for k in ("w_index", "w_bone", "w")))
+        meta["adapted"]["bone_weights"] = weights(pkg, me, arrays, np.array(S.P))
     dst.mkdir(parents=True, exist_ok=True)
     keep = {k: pkg.arrays[k] for k in pkg.arrays.files}
     keep.update(arrays)
     np.savez_compressed(dst / "package.npz", **keep)
     (dst / "package.json").write_text(json.dumps(meta))
     np.savez_compressed(dst / "fold.npz", **{f"{s}_{k}": np.asarray(r[k]) for s, r in folds.items() for k in ("arm", "trunk", "rim", "roof", "sheet", "sheet_tris")})
-    if (src / "repairs.npz").exists():
-        np.savez_compressed(dst / "repairs.npz", **_repairs(dict(np.load(src / "repairs.npz")), me, S))
+    if fix is not None:
+        np.savez_compressed(dst / "repairs.npz", **fix)
     return meta["adapted"]
 
 

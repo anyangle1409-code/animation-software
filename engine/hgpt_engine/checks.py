@@ -3,6 +3,10 @@
 A row says what is wrong, on which side, in which region, in which frame, how much, what is
 expected, how much was actually examined, and which layer most likely causes it. Rows are only
 created through :class:`CheckList`, which refuses a row without coverage.
+
+A row that is given its limits also says how serious the value is: ``severity`` 0 is the limit of a remark, 1 the limit of a failure, 2 as far again.
+``uncertainty`` (how far the value itself may be off) and ``cause`` (only when a comparison supports it) are filled in by :mod:`check_register`
+and :mod:`causes`; a cause that nobody has established is reported as exactly that.
 """
 from __future__ import annotations
 
@@ -20,12 +24,19 @@ def grade(value, warn, fail, higher_is_worse=True):
     return "fail" if v > f else ("warn" if v > w else "ok")
 
 
+def severity(value, warn, fail):
+    """0 at the limit of a remark, 1 at the limit of a failure, on the same scale beyond; None where the two limits are one."""
+    if value is None or not np.isfinite(value) or warn is None or fail is None or warn == fail:
+        return None
+    return round(float((value - warn) / (fail - warn)), 3)
+
+
 class CheckList:
     def __init__(self, subject: str, model: str = "", version: str = ""):
         self.subject, self.model, self.version, self.rows = subject, model, version, []
 
     def add(self, id, title, level, coverage: Coverage, *, side=None, region="", frame=None, value=None, unit="",
-            expected=None, problem="", layer="", provisional=False, highlight=None, note="", source=""):
+            expected=None, problem="", layer="", provisional=False, highlight=None, note="", source="", limits=None, extra=None):
         if level not in LEVELS:
             raise ValueError(level)
         if not isinstance(coverage, Coverage):
@@ -37,6 +48,11 @@ class CheckList:
             "problem": problem if level != "ok" else "", "layer": layer if level != "ok" else "",
             "provisional": bool(provisional), "coverage": coverage.to_json(), "highlight": highlight or {},
             "note": note, "source": source})
+        if limits is not None:
+            self.rows[-1]["limits"] = [float(x) for x in limits]
+            self.rows[-1]["severity"] = severity(value, *limits)
+        if extra:
+            self.rows[-1].update(extra)
         return self.rows[-1]
 
     def series(self, id, title, values, warn, fail, coverage, *, frames=None, higher_is_worse=True, **kw):
@@ -45,6 +61,7 @@ class CheckList:
         i = int(np.nanargmax(v) if higher_is_worse else np.nanargmin(v))
         lv = grade(v[i], warn, fail, higher_is_worse)
         kw.setdefault("expected", (f"up to {warn:g}" if higher_is_worse else f"at least {warn:g}"))
+        kw.setdefault("limits", (warn, fail))
         return self.add(id, title, lv, coverage, value=v[i], frame=(frames[i] if frames is not None else i), **kw)
 
     def summary(self) -> dict:

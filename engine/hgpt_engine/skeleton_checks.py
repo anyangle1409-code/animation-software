@@ -18,6 +18,7 @@ from .reference import girdle_series, validate_carrying, validate_girdle
 from .rotations import rotation_angle, slerp, unit
 
 CONTACT = ("TS", "MB1", "MB2", "AI", "SB", "LB2", "SA")
+INNER = ("TS", "MB1", "MB2", "AI")
 CONTACT_NAME = {"TS": "inner end of the spine of the shoulder blade", "MB1": "inner border, upper part", "MB2": "inner border, lower part",
                 "AI": "lower tip", "SB": "middle of the blade", "LB2": "outer border, lower part", "SA": "upper inner corner"}
 JOINTS = {"SC": ("SC", "SCT", "collarbone and breastbone"), "AC": ("AC", "ACC", "collarbone and shoulder blade"),
@@ -144,6 +145,13 @@ def check_skeleton(sk, motion, definition, thorax, mode=FULL, step=4, subframes=
         out.series("scapula.off_ribs", "Shoulder blade stays on the ribs (no winging)", D.max(1), 8.0, 20.0, c, frames=fr, side=s,
                    region="upper back", unit="mm", problem=f"the {CONTACT_NAME[CONTACT[k]]} lifts off the rib model",
                    layer="scapular solver", note=f"worst point {CONTACT[k]}", highlight={"landmark": f"{CONTACT[k]}_{s}"})
+        # winging in the clinical sense: the inner border or the lower tip stands off; the outer border may tip up as the arm rises
+        E = D[:, [CONTACT.index(q) for q in INNER]]
+        i, k = np.unravel_index(E.argmax(), E.shape)
+        out.series("scapula.winging", "Inner border and lower tip of the shoulder blade stay on the ribs", E.max(1), 8.0, 20.0,
+                   cov(dims={"contact points": (len(INNER), len(INNER))}), frames=fr, side=s, region="upper back", unit="mm",
+                   problem=f"the {CONTACT_NAME[INNER[k]]} lifts off the rib model like a winged shoulder blade", layer="scapular solver",
+                   note=f"worst point {INNER[k]}; the outer border is judged with the whole blade in 'stays on the ribs'", highlight={"landmark": f"{INNER[k]}_{s}"})
         depth = G.min(1)
         out.series("scapula.absolute_gap", "Shoulder blade is outside the rib model", depth, 1.0, -3.0, c, frames=fr, side=s,
                    region="upper back", unit="mm", higher_is_worse=False, problem="part of the blade is inside the rib model",

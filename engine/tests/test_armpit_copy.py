@@ -129,6 +129,44 @@ def test_faults_of_a_copy_are_reported(body):
     assert hf.check_copy(P, T, X, bad, crossings=False)["wrong_windings"] == 3
 
 
+def test_finer_skin_lies_exactly_on_the_old_skin_and_carries_weights_and_repairs(body, tmp_path):
+    """A hand needs more points than a forearm: marked skin gets shorter edges; nothing moves, nothing opens, and what was stored per point is found on the new ones."""
+    from hgpt_engine import meshops as mo
+    from hgpt_engine.repair import write_repairs
+    sk, P, T, d, _, _ = body
+    src = tmp_path / "source"
+    src.mkdir()
+    for f in ("package.npz", "package.json"):
+        (src / f).write_bytes((d / "source" / f).read_bytes())
+    where = P[:, 0] > 0.30                                                      # one forearm
+    delta = np.zeros_like(P)
+    delta[where] = [0.0, 0.002, 0.0]                                            # a static repair kept beside the package
+    write_repairs(src, "skin", "TEST_REPAIR", delta, {}, 1e-9)
+    def standing(path):
+        pkg = ModelPackage(path)
+        ev = make_evaluator(pkg, {})
+        return pkg.body, pkg.body.with_keys(ev.key_values(pkg.body, ev.pose({})))
+    me, rest = standing(src)
+    assert np.abs(rest[where] - P[where] - delta[where]).max() < 1e-7
+    rec = hf.adapt_package(src, tmp_path / "copy", sk, thorax_of(sk), rest, finer=(where, 0.007))
+    new, R = standing(tmp_path / "copy")
+    c = hf.check_copy(rest, T, R, new.tris)
+    assert rec["finer_mesh"]["points_added"] > 300 and c["largest_move_of_an_original_point_mm"] < 0.05 and c["wrong_windings"] == 0
+    assert c["open_edges"] == [0, 0] and c["edges_with_more_than_two_sides"] == [0, 0] and c["self_crossings"][1] == c["self_crossings"][0]
+    n = len(P)
+    marked = np.zeros(len(R), bool)
+    marked[:n] = where
+    marked[n:n + rec["finer_mesh"]["points_added"]] = True
+    E = mo.edges_of(new.tris)
+    E = E[marked[E].all(1)]
+    assert np.linalg.norm(R[E[:, 0]] - R[E[:, 1]], axis=1).max() <= 0.007 + 1e-9
+    side = lambda X, F: np.linalg.norm(mo.face_normals(X, F, normalise=False), axis=1)
+    far = lambda X, F: (X[F][:, :, 0].min(1) > 0.31)
+    assert side(R, new.tris)[far(R, new.tris)].sum() == pytest.approx(side(rest, T)[far(rest, T)].sum(), rel=0.02)
+    i = np.arange(n, n + rec["finer_mesh"]["points_added"])
+    assert np.abs(new.w[i].sum(1) - 1).max() < 1e-6 and set(np.unique(new.w_bone[i][new.w[i] > 0])) <= set(np.unique(me.w_bone[where][me.w[where] > 0]))
+
+
 # ---------------------------------------------------------------------------------------------- flesh and skin
 def test_the_fold_opens_into_a_hollow_where_the_web_was(body, freed, webbed):
     sk = body[0]

@@ -1,14 +1,14 @@
 {
  "format": "hgpt.test_results/1",
  "summary": {
-  "passed": 324,
+  "passed": 337,
   "failed": 0,
   "skipped": 0
  },
  "files": [
   {
    "file": "test_a41.py",
-   "seconds": 1.2,
+   "seconds": 1.0,
    "passed": 22,
    "failed": 0,
    "skipped": 0,
@@ -58,8 +58,8 @@
   },
   {
    "file": "test_armpit_copy.py",
-   "seconds": 31.1,
-   "passed": 14,
+   "seconds": 41.7,
+   "passed": 15,
    "failed": 0,
    "skipped": 0,
    "tests": [
@@ -67,6 +67,7 @@
     "test_deep_muscles_lie_on_their_side_of_the_bone",
     "test_deep_muscles_own_cells_and_a_stretched_muscle_is_taut_not_twice_as_long",
     "test_faults_of_a_copy_are_reported",
+    "test_finer_skin_lies_exactly_on_the_old_skin_and_carries_weights_and_repairs",
     "test_the_carrier_needs_solved_flesh_on_both_sides",
     "test_the_copy_keeps_every_point_and_stays_closed",
     "test_the_flesh_comes_to_rest",
@@ -82,7 +83,7 @@
   },
   {
    "file": "test_axilla.py",
-   "seconds": 33.9,
+   "seconds": 33.5,
    "passed": 17,
    "failed": 0,
    "skipped": 0,
@@ -109,7 +110,7 @@
   },
   {
    "file": "test_blender.py",
-   "seconds": 6.4,
+   "seconds": 7.2,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -123,7 +124,7 @@
   },
   {
    "file": "test_cloth.py",
-   "seconds": 5.2,
+   "seconds": 5.9,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -163,7 +164,7 @@
   },
   {
    "file": "test_correctives.py",
-   "seconds": 1.2,
+   "seconds": 1.5,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -187,7 +188,7 @@
   },
   {
    "file": "test_deform.py",
-   "seconds": 2.7,
+   "seconds": 2.3,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -211,7 +212,7 @@
   },
   {
    "file": "test_diagnosis.py",
-   "seconds": 1.7,
+   "seconds": 2.2,
    "passed": 13,
    "failed": 0,
    "skipped": 0,
@@ -234,7 +235,7 @@
   },
   {
    "file": "test_engine.py",
-   "seconds": 27.0,
+   "seconds": 23.5,
    "passed": 24,
    "failed": 0,
    "skipped": 0,
@@ -268,7 +269,7 @@
   },
   {
    "file": "test_equipment.py",
-   "seconds": 1.7,
+   "seconds": 2.2,
    "passed": 11,
    "failed": 0,
    "skipped": 0,
@@ -289,7 +290,7 @@
   },
   {
    "file": "test_export.py",
-   "seconds": 1.9,
+   "seconds": 2.0,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -310,8 +311,24 @@
    "not_passed": []
   },
   {
+   "file": "test_finger_chain.py",
+   "seconds": 83.3,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_bone_can_turn_about_a_point_beside_its_own_head",
+    "test_a_digit_is_taken_for_as_wide_and_as_thick_as_it_is",
+    "test_every_point_keeps_its_share_of_the_hand_and_changes_segment_at_the_joints",
+    "test_joints_are_found_in_the_skin_wherever_the_rig_has_them",
+    "test_presets_name_only_settings_that_exist",
+    "test_the_closing_hand_wraps_every_finger_round_handles_of_any_size"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_grip.py",
-   "seconds": 23.4,
+   "seconds": 22.6,
    "passed": 9,
    "failed": 0,
    "skipped": 0,
@@ -330,7 +347,7 @@
   },
   {
    "file": "test_inspection.py",
-   "seconds": 3.9,
+   "seconds": 2.6,
    "passed": 13,
    "failed": 0,
    "skipped": 0,
@@ -353,7 +370,7 @@
   },
   {
    "file": "test_mesh_checks.py",
-   "seconds": 1.5,
+   "seconds": 2.1,
    "passed": 10,
    "failed": 0,
    "skipped": 0,
@@ -407,7 +424,7 @@
   },
   {
    "file": "test_muscles.py",
-   "seconds": 49.9,
+   "seconds": 67.0,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -432,7 +449,7 @@
   },
   {
    "file": "test_portability.py",
-   "seconds": 4.6,
+   "seconds": 4.4,
    "passed": 9,
    "failed": 0,
    "skipped": 0,
@@ -451,7 +468,7 @@
   },
   {
    "file": "test_regions.py",
-   "seconds": 2.5,
+   "seconds": 2.7,
    "passed": 6,
    "failed": 0,
    "skipped": 0,
@@ -480,7 +497,7 @@
   },
   {
    "file": "test_review_pictures.py",
-   "seconds": 0.5,
+   "seconds": 0.4,
    "passed": 3,
    "failed": 0,
    "skipped": 0,
@@ -493,7 +510,7 @@
   },
   {
    "file": "test_shading.py",
-   "seconds": 1.6,
+   "seconds": 1.7,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -507,7 +524,7 @@
   },
   {
    "file": "test_shoulder.py",
-   "seconds": 45.0,
+   "seconds": 61.8,
    "passed": 19,
    "failed": 0,
    "skipped": 0,
@@ -536,7 +553,7 @@
   },
   {
    "file": "test_skin_layer.py",
-   "seconds": 17.3,
+   "seconds": 14.0,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -574,8 +591,24 @@
    "not_passed": []
   },
   {
+   "file": "test_thumb_base.py",
+   "seconds": 6.1,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_misplaced_thumb_is_joined_where_its_first_bone_leaves_the_hand",
+    "test_a_sound_thumb_is_left_attached_where_it_is",
+    "test_a_thumb_whose_pad_faces_the_wrong_way_is_turned_about_its_middle_line",
+    "test_everything_outside_the_thumbs_base_stays_where_it_was",
+    "test_skin_covers_the_bone_and_the_ball_of_the_thumb",
+    "test_the_test_hand_is_closed_and_its_thumb_joins_at_the_wrong_place"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_tissue.py",
-   "seconds": 2.5,
+   "seconds": 2.3,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -593,7 +626,7 @@
   },
   {
    "file": "test_viewer.py",
-   "seconds": 43.2,
+   "seconds": 48.2,
    "passed": 9,
    "failed": 0,
    "skipped": 0,

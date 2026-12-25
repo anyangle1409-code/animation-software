@@ -1,7 +1,9 @@
 """Exercise definition + model -> motion with a solved grip (offline authoring; the grip needs scipy).
 
-    python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve] [--prior GUIDE.json]
+    python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve] [--hands v04|v03] [--prior GUIDE.json]
 
+``--hands``: v04 (default) finds the finger joints from the hand's own skin, closes the fingers until the flesh on the handle stops them and takes digits
+for oval; v03 repeats the grips of version 0.3 (joints as rigged, round digits, no closing pull).
 ``--prior`` replaces the engine's own guide for the shoulder girdle (data/girdle_prior_v2.json), for example by one made from an imported
 rule table (tools/import_a41.py). The motion records which guide was used.
 
@@ -25,7 +27,7 @@ from hgpt_engine.adapter import load_config, thorax_of            # noqa: E402
 from hgpt_engine.arm import ArmChain                               # noqa: E402
 from hgpt_engine.deform import ModelPackage                        # noqa: E402
 from hgpt_engine.girdle import GirdleSolver                        # noqa: E402
-from hgpt_engine.grip import GripSolver, HandModel, HandSkin, contact_report  # noqa: E402
+from hgpt_engine.grip import CLOSED_HAND, POWER_GRIP, GripSolver, HandModel, HandSkin, contact_report  # noqa: E402
 from hgpt_engine.ownership import make_evaluator                   # noqa: E402
 from hgpt_engine.press import ExerciseGenerator2, load_definition  # noqa: E402
 from hgpt_engine.skeleton import Skeleton                          # noqa: E402
@@ -40,31 +42,36 @@ def setup(pkg_dir, profile, adapter, prior=None):
     return sk, pkg, cfg, make_evaluator(pkg, cfg), ArmChain(sk, GirdleSolver(sk, thorax_of(sk), prior=guide))
 
 
+HANDS = {"v04": ("skin", POWER_GRIP, CLOSED_HAND, "elastic"), "v03": ("rig", None, None, "auto")}
+
+
 def solve_hand(args):
-    pkg_dir, profile, adapter, exercise, out, side, keep, prior = args
+    pkg_dir, profile, adapter, exercise, out, side, keep, prior, version = args
+    joints, how_to_grip, skin, flesh = HANDS[version]
     sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, prior)
     d = load_definition(exercise)
     e = next(q for q in d["equipment"] if q["hand"] == side)
     me, solid = pkg.body, DumbbellSolid(e)
     rest = me.with_keys(ev.key_values(me, ev.pose({})))
-    h = HandModel(pkg, sk, side, ch.side[side], rest, me.tris)
+    h = HandModel(pkg, sk, side, ch.side[side], rest, me.tris, joints=joints)
     f, t = Path(out) / f"grip_{side}.json", time.time()
     if keep and f.exists():
         rep = json.loads(f.read_text())
     else:
-        G = GripSolver(h, solid)
+        G = GripSolver(h, solid, how_to_grip)
         rep, _, dh, dp = G.result(G.solve())
         rep["bones_only_contact"] = contact_report(h, dh, dp)
+        rep["hands"] = version
         f.write_text(json.dumps(rep))
-    K = HandSkin(pkg, ev, h, solid, rest)
-    y, w, rec = K.solve(rep)
+    K = HandSkin(pkg, ev, h, solid, rest, skin)
+    y, w, rec = K.solve(rep, flesh)
     rec["thumb_gap_mm"], total = round(1000 * K.thumb_gap(y, rep), 2), 0.0
     for _ in range(3):                                           # an irregular thumb stops short of the finger it should rest on: close it by what the real skins leave open
         if rec["thumb_gap_mm"] <= 1.0:
             break
         total += rec["thumb_gap_mm"] / 1000
-        r = GripSolver(h, solid).close_thumb(rep, total)
-        a = K.solve(r)
+        r = GripSolver(h, solid, how_to_grip).close_thumb(rep, total)
+        a = K.solve(r, flesh)
         a[2]["thumb_gap_mm"], a[2]["thumb_closed_by_mm"] = round(1000 * K.thumb_gap(a[0], r), 2), r["thumb_closed_by_mm"]
         bad = lambda q: (q["crossings"], q["too_deep"], q["thumb_gap_mm"])
         if bad(a[2]) >= bad(rec):
@@ -81,7 +88,7 @@ def main(a):
     pkg_dir, profile, adapter, exercise, out = a[:5]
     Path(out).mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(2) as ex:
-        for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior")) for s in "RL"]):
+        for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior"), opt.get("hands", "v04")) for s in "RL"]):
             print(side, json.dumps(rec), flush=True)
     sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, opt.get("prior"))
     ch.grip = {s: json.loads((Path(out) / f"grip_{s}.json").read_text()) for s in "RL"}

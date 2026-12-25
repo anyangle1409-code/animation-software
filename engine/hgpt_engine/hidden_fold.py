@@ -292,6 +292,49 @@ def cut(S: Surface, phi, region, snap):
     return seg, dead
 
 
+def refine(S: Surface, where, longest):
+    """Halve the edges of the marked skin that are longer than ``longest`` (m), the longest first, until none is left. Returns the number of new points.
+
+    Every new point lies in the middle of an old edge: the standing surface stays exactly the same, it only gets more places where it can bend."""
+    import heapq
+    where = list(np.asarray(where, bool)) + [True] * (len(S.P) - len(where))
+    users, heap, first = {}, [], len(S.P)
+    key = lambda a, b: (a, b) if a < b else (b, a)
+
+    def enter(i):
+        t = S.tris[i]
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            e = key(int(a), int(b))
+            if e not in users and where[a] and where[b]:
+                d = float(np.linalg.norm(S.P[e[0]] - S.P[e[1]]))
+                if d > longest:
+                    heapq.heappush(heap, (-d, e))
+            users.setdefault(e, set()).add(i)
+    for i in range(len(S.tris)):
+        enter(i)
+    while heap:
+        _, e = heapq.heappop(heap)
+        ts = users.pop(e, ())
+        if not ts:
+            continue
+        m = S.between(e[0], e[1], 0.5)
+        where.append(True)
+        for i in list(ts):
+            t, c = S.tris[i], S.corner[i]
+            k = next(k for k in range(3) if key(int(t[k]), int(t[(k + 1) % 3])) == e)
+            a, b, d = (t[(k + j) % 3] for j in range(3))
+            ca, cb, cd = (c[(k + j) % 3] for j in range(3))
+            cm = blend(ca, cb, 0.5)
+            for x, y in ((b, d), (d, a)):
+                users[key(int(x), int(y))].discard(i)
+            S.tris[i], S.corner[i] = (a, m, d), (ca, cm, cd)
+            S.tris.append((m, b, d))
+            S.corner.append((cm, cb, cd))
+            enter(i)
+            enter(len(S.tris) - 1)
+    return len(S.P) - first
+
+
 def _share(S, p, a, b):
     d = S.P[b] - S.P[a]
     return float(np.clip((S.P[p] - S.P[a]) @ d / max(d @ d, 1e-18), 0, 1))
@@ -573,10 +616,11 @@ def _corner_lookup(S):
 
 
 # ------------------------------------------------------------------------------------------------ package in, package out
-def adapt_package(src, dst, sk, thorax, rest, options=None):
+def adapt_package(src, dst, sk, thorax, rest, options=None, finer=None):
     """Write a copy of the model package ``src`` to the new folder ``dst`` whose body has the hidden fold on both sides.
 
-    ``rest`` is the standing surface of the body (static shape keys applied). Returns the record that is also stored in the package.
+    ``rest`` is the standing surface of the body (static shape keys applied). ``finer``: (bool per point, longest edge in m) of skin that needs a finer mesh, for
+    example the hands (:func:`refine`). Returns the record that is also stored in the package.
     """
     from .deform import ModelPackage
     src, dst = Path(src), Path(dst)
@@ -590,6 +634,7 @@ def adapt_package(src, dst, sk, thorax, rest, options=None):
     stature = float(sk.meta.get("mesh_height_m") or np.ptp(rest[:, 2]))
     S = Surface(rest, me.tris, me.tri_loops)
     folds = {}
+    more = refine(S, *finer) if finer is not None else 0
     centre = np.array([thorax.x0, float(np.mean(thorax.c)), 0.0])
     for s in ("R", "L"):
         gh, ejc = W(f"GH_{s}"), W(f"EJC_{s}")
@@ -609,6 +654,8 @@ def adapt_package(src, dst, sk, thorax, rest, options=None):
     small = {s: {k: v for k, v in r.items() if k not in ("arm", "trunk", "sheet", "sheet_tris")} for s, r in folds.items()}
     meta["adapted"] = {"what": "hidden fold between arm and trunk", "status": "DRAFT, experimental copy", "from": str(src.name), "options": o, "sides": small,
                        "original_vertices": me.n, "vertices": len(S.P)}
+    if finer is not None:
+        meta["adapted"]["finer_mesh"] = {"points_added": more, "longest_edge_mm": round(finer[1] * 1000, 2), "points_marked": int(np.sum(finer[0]))}
     dst.mkdir(parents=True, exist_ok=True)
     keep = {k: pkg.arrays[k] for k in pkg.arrays.files}
     keep.update(arrays)
@@ -616,8 +663,41 @@ def adapt_package(src, dst, sk, thorax, rest, options=None):
     (dst / "package.json").write_text(json.dumps(meta))
     np.savez_compressed(dst / "fold.npz", **{f"{s}_{k}": np.asarray(r[k]) for s, r in folds.items() for k in ("arm", "trunk", "rim", "roof", "sheet", "sheet_tris")})
     if (src / "repairs.npz").exists():
-        (dst / "repairs.npz").write_bytes((src / "repairs.npz").read_bytes())
+        np.savez_compressed(dst / "repairs.npz", **_repairs(dict(np.load(src / "repairs.npz")), me, S))
     return meta["adapted"]
+
+
+def _repairs(z, me, S):
+    """The static repair kept beside the package, carried on to the new points that lie between repaired ones."""
+    if json.loads(str(z["meta"]))["mesh"] != me.name:
+        return z
+    at, own = {int(i): k for k, i in enumerate(z["index"])}, set(int(i) for i in z.get("w_index", ()))
+    index, delta, wi, wb, wv = [], [], [], [], []
+    for i in range(me.n, len(S.P)):
+        q = S.mix[i]
+        if q and q[0] == "wall":
+            continue
+        d = sum((w * z["delta"][at[k]] for k, w in q if k in at), np.zeros(3))
+        if np.abs(d).max() > 1e-9:
+            index.append(i)
+            delta.append(d)
+        if own and any(k in own for k, _ in q):
+            r = {}
+            for k, w in q:
+                for b, v in zip(me.w_bone[k], me.w[k]):
+                    if v > 0:
+                        r[int(b)] = r.get(int(b), 0.0) + w * float(v)
+            n = z["w"].shape[1]
+            top = sorted(r.items(), key=lambda x: -x[1])[:n]
+            s = sum(v for _, v in top)
+            wi.append(i)
+            wb.append([b for b, _ in top] + [0] * (n - len(top)))
+            wv.append([v / s for _, v in top] + [0.0] * (n - len(top)))
+    if index:
+        z["index"], z["delta"] = np.concatenate([z["index"], np.array(index, z["index"].dtype)]), np.vstack([z["delta"], np.array(delta)])
+    if wi:
+        z["w_index"], z["w_bone"], z["w"] = np.concatenate([z["w_index"], np.array(wi, z["w_index"].dtype)]), np.vstack([z["w_bone"], np.array(wb, z["w_bone"].dtype)]), np.vstack([z["w"], np.array(wv)])
+    return z
 
 
 def _arrays(pkg, me, S):

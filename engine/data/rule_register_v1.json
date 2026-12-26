@@ -342,20 +342,26 @@
    "applies_to": "both"
   },
   {
-   "id": "trunk.still",
+   "id": "trunk.upper_back",
    "group": "legs and trunk",
-   "rule": "In the press trunk and legs keep the standing posture.",
-   "basis": "assumption",
+   "rule": "When both arms go overhead the upper back bends backwards by about 11 degrees, from shoulder height on and in step with the arms. Hips and lower back stay, the face stays level.",
+   "basis": "published",
    "sources": [
-    "mckean_2015_overhead_press"
+    "edmondston_2012_arm_elevation",
+    "crosbie_2008_spine_and_arms",
+    "thoracic_low_elevation_2026",
+    "thoracic_regions_review"
    ],
    "where": [
-    "exercise"
+    "upper_back",
+    "press",
+    "moves",
+    "body"
    ],
    "tests": [
-    "test_engine"
+    "test_upper_back"
    ],
-   "limits": "people bend the upper back 12 to 15 degrees in an overhead press",
+   "limits": "measured on men without a load; used for women and for a loaded press as well. The rib cage of the rigs is one piece, so a part of the bend shows at the neck. One arm alone: half (assumption)",
    "applies_to": "both"
   },
   {
@@ -549,13 +555,13 @@
    },
    "other": {
     "who": "engine",
-    "says": "30 degrees backwards"
+    "says": "29 degrees backwards"
    },
    "evidence": [
     "mcclure_2001_scapula"
    ],
    "controlled_test": "both movements measured with the same axes at equal shares of the lift",
-   "decision": "engine's rule kept: living people tip it backwards (4 to 52 degrees at this height of the arm)",
+   "decision": "engine's rule kept: living people tip it backwards (4 to 50 degrees at this height of the arm)",
    "status": "decided"
   },
   {
@@ -567,14 +573,14 @@
    },
    "other": {
     "who": "engine",
-    "says": "39 degrees, from the start"
+    "says": "38 degrees, from the start"
    },
    "evidence": [
     "mcclure_2001_scapula",
     "braman_2009_rhythm"
    ],
    "controlled_test": "as above",
-   "decision": "engine's rule kept: the published range is 38 to 56 degrees",
+   "decision": "engine's rule kept: the published range is 36 to 54 degrees",
    "status": "decided"
   },
   {
@@ -582,11 +588,11 @@
    "about": "height of the shoulder joint at the top",
    "one": {
     "who": "press made by hand for the female model (r78, same movement in r79 and r80)",
-    "says": "88 mm above standing, collarbone up 18 degrees"
+    "says": "55 mm against the chest, collarbone up 18 degrees"
    },
    "other": {
     "who": "engine",
-    "says": "28 mm above standing, collarbone up 7 degrees"
+    "says": "27 mm against the chest, collarbone up 6 degrees"
    },
    "evidence": [
     "ludewig_reynolds_2009_clavicle"
@@ -614,6 +620,25 @@
    "status": "decided"
   },
   {
+   "id": "upper_back",
+   "about": "movement of the upper back",
+   "one": {
+    "who": "press made by hand for the female model (r78, same movement in r79 and r80)",
+    "says": "leans back 2 to 3 degrees all the time, no further at the top"
+   },
+   "other": {
+    "who": "engine, press up to version 3",
+    "says": "none"
+   },
+   "evidence": [
+    "edmondston_2012_arm_elevation",
+    "mckean_2015_overhead_press"
+   ],
+   "controlled_test": "the same press made with and without it: with it the arm goes 7 to 8 degrees less far against the chest at the top, and the weight stays where it was over the shoulder",
+   "decision": "both corrected: from version 4 the upper back bends backwards with the raised arms, as in people",
+   "status": "decided"
+  },
+  {
    "id": "hands_apart",
    "about": "distance of the weights from the middle at the top",
    "one": {
@@ -622,7 +647,7 @@
    },
    "other": {
     "who": "engine",
-    "says": "190 mm, forearms almost upright"
+    "says": "187 mm, forearms almost upright"
    },
    "evidence": [],
    "controlled_test": "none possible: both are good technique",

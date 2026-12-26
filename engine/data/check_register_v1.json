@@ -267,6 +267,26 @@
    "blind": "as balance.over_feet"
   },
   {
+   "ids": "trunk.upper_back",
+   "measures": "how far the chest is bent backwards at the top of an overhead movement, against hips and standing",
+   "basis": "published",
+   "why": "12 to 15 degrees were measured in a seated overhead press; 5 degrees beyond are within the spread between people, 10 are not",
+   "sources": [
+    "mckean_2015_overhead_press"
+   ],
+   "blind": "the rib cage of the rig is one rigid piece, so the bend cannot be judged vertebra by vertebra; measured seated, used standing"
+  },
+  {
+   "ids": "trunk.lower_back",
+   "measures": "change of the lower back against standing in an overhead movement",
+   "basis": "assumption",
+   "why": "the study of the press found the normal shape of the lower back in men; 3 and 8 degrees are choices",
+   "sources": [
+    "mckean_2015_overhead_press"
+   ],
+   "blind": "the lower back is two stiff pieces in the rig"
+  },
+  {
    "ids": "trunk.*",
    "measures": "side bend and twist of the trunk",
    "basis": "assumption",

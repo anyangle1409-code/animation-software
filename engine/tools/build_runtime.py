@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine.case import Case                # noqa: E402
+from hgpt_engine.reference_clip import refuse    # noqa: E402
 from hgpt_engine.runtime import Runtime          # noqa: E402
 
 
@@ -25,6 +26,7 @@ AS_IT_IS = {"sigma": 0.0, "rounds": 0}
 def main(a):
     opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
     t, case = time.time(), Case.load(a[0])
+    refuse(case.motion, "build_runtime.py")
     st, body = case.stage, case.stage.body.name
     only, all_names = opt.get("only"), [body] + [m.name for m in case.others]
     names = {None: all_names, "BODY": [body], "OTHERS": all_names[1:]}.get(only) or only.split(",")

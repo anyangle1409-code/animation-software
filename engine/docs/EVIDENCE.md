@@ -1,7 +1,8 @@
 # Where the movement comes from, and what judges it
 
-Data: `data/evidence_v1.json` (all sources), `data/girdle_prior_v2.json` (the guide). Code: `hgpt_engine/girdle.py` (uses the guide), `hgpt_engine/reference.py` (the judge).
-Tests: `tests/test_shoulder.py`.
+Data: `data/evidence_v1.json` and `data/evidence_v2.json` (all sources; the second file adds those of version 0.4), `data/girdle_prior_v2.json` (the guide for the shoulder),
+`data/upper_back_v1.json` (the guide for the upper back). Code: `hgpt_engine/girdle.py` and `hgpt_engine/upper_back.py` (use the guides), `hgpt_engine/reference.py` and `hgpt_engine/body_checks.py` (the judges).
+Which rule rests on which source: `docs/RULES.md`. Tests: `tests/test_shoulder.py`, `tests/test_upper_back.py`, `tests/test_conventions.py`, `tests/test_rules.py`.
 
 ## 1. Read this first
 
@@ -14,12 +15,12 @@ All records are therefore marked *unverified against the full text*, and every c
 
 A movement that is made from a table will always agree with that table. v0.2 did exactly that: it generated from remembered values and then checked against the same values.
 
-In v0.3 every source has one role, and a test makes sure that no source has two:
+Since v0.3 every source has one role, and a test makes sure that no source has two:
 
 | Role | Sources | Used by |
 |---|---|---|
-| Guide | Braman 2009 (rhythm), Ludewig and Reynolds 2009 (collarbone) | the solver |
-| Judge | McClure 2001, Sahara 2007, inclinometer study 2012, Van Roy 2005, Paraskevas 2004; Ichihashi 2014 for directions | the checks |
+| Guide | Braman 2009 (rhythm), Ludewig and Reynolds 2009 (collarbone); since v0.4 Inman 1944 (soft start of the shoulder blade), Edmondston 2012 and Crosbie 2008 (upper back), Kono 2018 (turn of the shin) | the solver |
+| Judge | McClure 2001, Sahara 2007, inclinometer study 2012, Van Roy 2005, Paraskevas 2004; Ichihashi 2014 for directions; since v0.4 McKean and Burkett 2015 (upper back in a press), Shimawaki 2019 (closed hand) | the checks |
 | Size | rib cage from CT, shoulder-blade measurements, standing posture | calibration |
 
 When the judge disagreed with the movement, the guide was **not** adjusted to please it. Such disagreements are in the reports as warnings.
@@ -68,7 +69,10 @@ What v0.3 still misses, always by a small amount:
 ## 6. Not modelled
 
 - Lowering has a slightly different rhythm from raising (2.7 against 2.3 in Braman 2009). Here lowering is the exact reverse of raising.
-- In real presses the upper back straightens by 12–15° (McKean and Burkett 2015). Here the trunk is still.
+- The upper back was still up to version 0.3. Since version 0.4 it bends backwards with the raised arms (`hgpt_engine/upper_back.py`): 11° when both arms are fully raised, from
+  the radiographs and photographs of 21 men (Edmondston 2012). McKean and Burkett 2015 found 12–15° in a seated press and judge the result. The rib cage of the rigs is one rigid
+  piece: 9° of the 11 turn the chest, the rest shows at the base of the neck. Leaning and turning with a single raised arm is not modelled.
+- Breathing, swaying and blinking.
 - Fatigue, load and differences between people.
 
 ## 7. What was not found
@@ -218,7 +222,7 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 
 ### Overhead shoulder press - In-front of the head or behind the head?
 
-`mckean_2015_overhead_press` · **BACKGROUND: not used by any rule**
+`mckean_2015_overhead_press` · **JUDGE: compared with the movement, may not shape it**
 
 | | |
 |---|---|
@@ -226,7 +230,7 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 | Year | 2015 |
 | Where | J Sport Health Sci 4(3):250-257; doi 10.1016/j.jshs.2013.11.007 |
 | How it was measured | 3D motion capture |
-| Who | 33 participants |
+| Who | 33 participants, men and women |
 | Movement | seated barbell overhead press |
 | Plane of the arm | front and behind |
 | Load | barbell |
@@ -235,7 +239,7 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 | Kind of number | range |
 | Values | `thoracic_extension_range` 12 / 15 |
 | Spread | reported per group in the paper |
-| What it says about a standing dumbbell press | shows that the trunk extends in real presses; this engine still holds the trunk still |
+| What it says about a standing dumbbell press | judges how far the upper back bends backwards in the press (check trunk.upper_back) and that the lower back keeps its shape, since version 0.4; the movement rule itself is made from other studies. Up to version 0.3 the engine held the trunk still |
 | Confidence | medium |
 
 ### Arthro-kinematics of the elbow: study of the carrying angle
@@ -704,5 +708,81 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 | Spread | deltoid SD 1 percentage point |
 | What it says about a standing dumbbell press | order of size of the engine's muscle volumes; the sets of muscles differ, so it judges nothing |
 | Confidence | medium |
+
+### Clinical and radiological investigation of thoracic spine extension motion during bilateral arm elevation (title from memory)
+
+`edmondston_2012_arm_elevation` · **GUIDE: shapes the movement, may not judge it**
+
+| | |
+|---|---|
+| Authors | Edmondston SJ, et al. |
+| Year | 2012 |
+| Where | https://ro.ecu.edu.au/ecuworks2012/448 |
+| How it was measured | lateral radiographs and photographs |
+| Who | 21 asymptomatic men |
+| Movement | raising both arms |
+| Plane of the arm | both arms, plane not in the excerpt |
+| Load | none |
+| Zero position | arms down |
+| Kind of number | change from arms down |
+| Values | `thoracic_extension_radiographs_deg` 12.8; `thoracic_extension_photographs_deg` 10.5 |
+| Spread | SD 7.6 (radiographs) and 4.4 (photographs): people differ a lot |
+| What it says about a standing dumbbell press | how far the upper back bends backwards when both arms go overhead; the rule uses 11 degrees for women as well, which is an assumption |
+| Confidence | medium |
+
+### Scapulohumeral rhythm and associated spinal motion
+
+`crosbie_2008_spine_and_arms` · **GUIDE: shapes the movement, may not judge it**
+
+| | |
+|---|---|
+| Authors | Crosbie J, Kilbreath SL, Hollmann L, York S |
+| Year | 2008 |
+| Where | Clin Biomech 23:184-192 (from memory); https://researchers.westernsydney.edu.au/en/publications/scapulohumeral-rhythm-and-associated-spinal-motion/ |
+| How it was measured | three-dimensional tracking (kind not in the excerpt) |
+| Who | 32 women |
+| Movement | raising one arm and both arms |
+| Load | none |
+| Values | `used` the thoracic spine moves in step with the arms |
+| Spread | no degrees in the excerpt |
+| What it says about a standing dumbbell press | shape of the rule above shoulder height |
+| Confidence | low-medium |
+
+### Thoracic angle while both arms are raised with a light load
+
+`thoracic_low_elevation_2026` · **GUIDE: shapes the movement, may not judge it**
+
+| | |
+|---|---|
+| Authors | not in the excerpt |
+| Year | 2026 |
+| Where | Rigakuryoho Kagaku 41(3):63; https://www.jstage.jst.go.jp/article/rika/41/3/41_63/_article/-char/en |
+| How it was measured | not in the excerpt |
+| Who | seated healthy adult men (count not in the excerpt) |
+| Movement | raising both arms from 15 to 90 degrees |
+| Load | 0.5 kg |
+| Zero position | seated |
+| Values | `used` the thoracic angle changed little between 15 and 90 degrees |
+| Spread | not in the excerpt |
+| What it says about a standing dumbbell press | why the rule starts at shoulder height |
+| Confidence | medium |
+
+### Thoracic spine function, assessment and self-management
+
+`thoracic_regions_review` · **GUIDE: shapes the movement, may not judge it**
+
+| | |
+|---|---|
+| Authors | review in a coaching journal |
+| Year | not in the excerpt |
+| Where | https://cdn.uksca.org.uk/assets/pdfs/UkscaIqPdfs/thoracic-spine-function-assessment-and-self-management-636821226638540721.pdf |
+| How it was measured | review; the study behind the figures is not named |
+| Who | not stated |
+| Movement | raising both arms |
+| Load | none |
+| Values | `upper_thoracic_deg` 3.7; `lower_thoracic_deg` 7.0 |
+| Spread | not stated |
+| What it says about a standing dumbbell press | how the bend is shared between the chest of the rig and the base of its neck |
+| Confidence | low |
 
 <!-- end of sources -->

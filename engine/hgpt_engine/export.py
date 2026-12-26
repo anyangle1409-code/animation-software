@@ -9,6 +9,7 @@ import numpy as np
 from . import meshops as mo
 from .equipment_checks import equipment_pose
 from .gltf import C, Glb, continuous, xyzw
+from .reference_clip import refuse
 
 SKIN = {"body": ((.72, .53, .42), .62), "garment": ((.035, .037, .042), .8), "footwear": ((.05, .05, .055), .6), "hair": ((.09, .055, .035), .75)}
 
@@ -51,6 +52,7 @@ def solid_parts(solid):
 
 def export_case(case, path, textures=None, equipment=None, fps=20.0, name=None):
     """Write ``case`` (which must have its played form) to ``path``. ``textures``: {mesh name: picture file}; ``equipment``: real mesh (npz)."""
+    refuse(case.motion, "the export")
     st = case.stage
     if st.runtime is None:
         raise ValueError("build the played form first (tools/build_runtime.py)")

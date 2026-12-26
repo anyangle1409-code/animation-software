@@ -39,6 +39,7 @@ from hgpt_engine.grip import CLOSED_HAND, POWER_GRIP, GripSolver, HandModel, Han
 from hgpt_engine.legs import LegChain                              # noqa: E402
 from hgpt_engine.moves import generator, load_definition           # noqa: E402
 from hgpt_engine.ownership import make_evaluator                   # noqa: E402
+from hgpt_engine.reference_clip import refuse                      # noqa: E402
 from hgpt_engine.skeleton import Skeleton                          # noqa: E402
 from hgpt_engine.solids import DumbbellSolid                       # noqa: E402
 
@@ -96,7 +97,9 @@ def solve_hand(args):
 def take_hands(folder, out, equipment):
     """Copies the grips of another exercise, if its dumbbells have the same shape."""
     shape = lambda e: {k: v for k, v in e.items() if k not in ("id", "mass_kg")}
-    old = json.loads((folder / "motion.json").read_text())["equipment"]
+    old = json.loads((folder / "motion.json").read_text())
+    refuse(old, "generate_motion.py")
+    old = old["equipment"]
     for e in equipment:
         s = e["hand"]
         if s not in old or shape(old[s]["definition"]) != shape(e):

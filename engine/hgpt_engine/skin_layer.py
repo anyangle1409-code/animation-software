@@ -36,12 +36,13 @@ DEFAULTS = {
     "time_passes": 2, "time_sigma": 1.5, "time_weight": 1.5,            # steadiness over a run of poses (sigma in poses)
     "settle_sigma": 0.0,       # the rounds below switch a correction on in one pose and not in the next: a last pass applies all of them, coming and going over about this many
                                # frames, and decides nothing anew (0 = no such pass, as in v0.3)
+    "even_sigma": 0.0,         # and at the very end the slide of the skin over the flesh is evened out over about this many frames (0 = not)
     "crease_mm": 10.0, "crease_gain": 1.35, "crease_keep": 0.75, "crease_max_mm": 16.0,     # a crossing within one small crease is smoothed instead
     "fold_deg": 50.0, "fold_rest_deg": 40.0, "fold_rounds": 12,       # an edge bent further than this (and not so at rest) is a pinched triangle, not a fold: rounded off
     "close": 0.27,             # points nearer to each other than this part of the usual spacing are one spot of skin and move as one
     "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
-SHOULDER = {"bend_mm": 10.0, "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
+SHOULDER = {"bend_mm": 10.0, "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "even_sigma": 1.2}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
 
 
 class SkinLayer:
@@ -165,11 +166,12 @@ class SkinLayer:
             u = np.maximum(u, self.crease * self.fold_opening(X))
         return u
 
-    def relax_sequence(self, Xs, Fs, reliefs=None, index=None, loop=True):
+    def relax_sequence(self, Xs, Fs, reliefs=None, index=None, loop=True, turns=None):
         """Skin for a run of neighbouring poses: solved one after the other, then once more close to its own
         path smoothed over time, so that the skin never picks a different slide from one pose to the next.
-        ``index``: the pose every frame of the exercise shows (:mod:`timeline`); without it the poses follow each other as given and the ends are held."""
-        from .lattice import polar
+        ``index``: the pose every frame of the exercise shows (:mod:`timeline`); without it the poses follow each other as given and the ends are held.
+        ``turns``: how the limb has turned at every point, per pose ((n, 3, 3) each); the slide is compared between poses as seen from there. Best taken from the
+        bones that carry the skin: without it the turn is read off the flesh, and where flesh is squeezed flat that turn can flip over from one pose to the next."""
         from .timeline import held, weights
         o, state, Y, rec, E = self.o, None, [], [], []
         reliefs = [None] * len(Xs) if reliefs is None else reliefs
@@ -185,7 +187,7 @@ class SkinLayer:
         self.o = o
         if not again:
             return self._carried(Y, rec)
-        R = [polar(self._smooth(F))[0] for F in Fs]
+        R = [self.turn(F) for F in Fs] if turns is None else [np.asarray(q, float) for q in turns]
         if index is None:
             i = np.clip(np.arange(len(Xs))[:, None] + np.arange(-6, 7)[None], 0, len(Xs) - 1)      # the end poses are held
             Wt, k = np.zeros((len(Xs),) * 2), np.exp(-0.5 * (np.arange(-6, 7) / o["time_sigma"]) ** 2)
@@ -213,7 +215,57 @@ class SkinLayer:
                 Y.append(y)
                 new.append({**r, "crossings_first_pass": rec[f].get("crossings_first_pass", rec[f]["crossings"])})
             rec = new
+        if o["even_sigma"]:
+            Y, rec = self.even_out(Xs, R, Y, rec, weights(np.arange(len(Xs)) if index is None else index, len(Xs), o["even_sigma"], loop and index is not None))
         return self._carried(Y, rec)
+
+    def turn(self, F):
+        """The rotation in a field of 3x3 matrices (one per point), smoothed along the skin."""
+        from .lattice import polar
+        return polar(self._smooth(F))[0]
+
+    def joined(self, y, base, w):
+        """Skin ``y`` that does not cross itself where it hands over to the rig's own skin ``base`` with the weights ``w``: (y, crossings before, crossings left).
+
+        The two surfaces differ by up to centimetres beside a deeply bent joint, so their mixture can cross itself although neither of them does."""
+        mix = lambda q: (1 - w)[:, None] * base + w[:, None] * q
+        J = mix(y)
+        n0 = len(self.split_known(self.crossings(J))[0])
+        if not n0:
+            return y, 0, 0
+        Z, _ = SkinLayer.part(J, self.T, np.arange(len(J)), {**self.o, "relief_slide_mm": 0.0, "limit_gain": 0.0, "fold_rounds": 0}, self.defect)
+        m = (w > 0.2) & ~self.pin
+        new = y + np.where(m[:, None], (Z - J) / np.maximum(w, 0.2)[:, None], 0.0)
+        n1 = len(self.split_known(self.crossings(mix(new)))[0])
+        return (new, n0, n1) if n1 < n0 else (y, n0, n0)
+
+    def even_out(self, Xs, R, Ys, rec, W):
+        """The slide of the skin over the flesh evened out over time (``W``: weights between the poses, :func:`timeline.weights`), as seen from the turning limb ``R``.
+
+        Every pose has found its own balance between sliding, bending and touching. Where two balances are nearly equal it changes over from one to the other
+        within a single frame although the flesh beneath moves evenly; damped tissue cannot do that. Where the average of two skins crosses itself, the
+        pose keeps its own skin there, and its surroundings lead over to it."""
+        slide = np.tensordot(W, np.stack([np.einsum("cji,cj->ci", Rk, y - X) for Rk, y, X in zip(R, Ys, Xs)]), axes=(1, 0))
+        out, new = [], []
+        for Rk, X, y, s, r in zip(R, Xs, Ys, slide, rec):
+            full = X + np.einsum("cij,cj->ci", Rk, s)
+            full[self.pin] = y[self.pin]
+            z, own = full, np.zeros(len(y), bool)
+            for rings in (2, 3, 4, 6, 8, 10):
+                bad = self.split_known(self.crossings(z))[0]
+                if len(bad) <= r["crossings"]:
+                    break
+                own |= self._rings(bad, rings)
+                m = own.astype(float)
+                for _ in range(4):
+                    m = np.maximum(own, 0.5 * m + 0.5 * (self.avg @ m))
+                z = full + m[:, None] * (y - full)
+            else:
+                if len(self.split_known(self.crossings(z))[0]) > r["crossings"]:
+                    z, own = y, ~own | own
+            out.append(z)
+            new.append({**r, "evened_mm": round(float(np.linalg.norm(z - y, axis=1).max()) * 1000, 2), "kept_own": int(own.sum())})
+        return out, new
 
     def _spots(self):
         """Groups of points that lie far closer together than the mesh usually is: (members, members and their neighbours)."""

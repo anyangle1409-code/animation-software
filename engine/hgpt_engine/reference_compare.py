@@ -28,7 +28,7 @@ MEASURES = [("arm_raised", "Arm raised against the chest", "deg", None), ("arm_p
             ("elbow_bend", "Elbow bend", "deg", None), ("elbow_sideways", "Elbow bends sideways, change from standing", "deg", None), ("forearm_turn", "Forearm turned, palm inwards positive", "deg", None),
             ("forearm_in", "Forearm leans to the middle", "deg", None), ("forearm_forward", "Forearm leans forward", "deg", None),
             ("wrist_back", "Wrist bent back", "deg", None), ("wrist_side", "Wrist bent to the thumb side", "deg", None),
-            ("shoulder_lift", "Centre of the shoulder joint, height above standing", "mm", None), ("elbow_out", "Elbow, distance from the middle of the body", "mm", None),
+            ("shoulder_lift", "Centre of the shoulder joint, height against the chest above standing", "mm", None), ("chest_back", "Chest tipped back, change from standing", "deg", None), ("elbow_out", "Elbow, distance from the middle of the body", "mm", None),
             ("elbow_front", "Elbow in front of the standing shoulder joint", "mm", None),
             ("weight_height", "Weight, height above the standing shoulder joint", "mm", None), ("weight_out", "Weight, distance from the middle of the body", "mm", None),
             ("weight_front", "Weight in front of the standing shoulder joint", "mm", None), ("weight_tilt", "Handle, slope against level", "deg", None),
@@ -37,9 +37,12 @@ TITLE = {k: t for k, t, _, _ in MEASURES}
 
 
 def course(sk, motion, poses=None):
-    """{side: {measure: value per frame}}"""
+    """{side: {measure: value per frame}}. Places in the room are counted from where the model stands in this clip: a clip may put the whole model higher, lower or
+    beside its standing place, and that must not be taken for a movement."""
     poses = poses or poses_from_motion(sk, motion)
     rest = sk.fk({})
+    stands = poses[0]["pelvis"][:3, 3] - rest["pelvis"][:3, 3]
+    chest = [P["spine_03"] @ np.linalg.inv(rest["spine_03"]) for P in poses]
     up, fwd, right = (np.asarray(v, float) for v in (sk.up, sk.forward, sk.anatomical_right))
     girdle = girdle_series(sk, poses)
     out = {}
@@ -55,11 +58,12 @@ def course(sk, motion, poses=None):
              "collar_roll": col(G, "SC_posterior_rotation"), "elbow_bend": col(arm, "flexion"), "elbow_sideways": col(arm, "sideways"), "forearm_turn": col(arm, "rotation"),
              "forearm_in": col(arm, "lean_in"), "forearm_forward": col(arm, "lean_forward"), "wrist_back": col(arm, "wrist_back"), "wrist_side": col(arm, "wrist_side")}
         middle = 0.5 * (np.asarray(sk.landmark_world(rest, "GH_R")) + np.asarray(sk.landmark_world(rest, "GH_L")))
-        gh, el = np.array([at(P, "GH") for P in poses]), np.array([at(P, "EJC") for P in poses])
-        q |= {"shoulder_lift": (gh - g0) @ up * 1000, "elbow_out": (el - middle) @ lateral * 1000, "elbow_front": (el - g0) @ fwd * 1000}
+        el = np.array([at(P, "EJC") for P in poses]) - stands
+        gh = np.array([D[:3, :3].T @ (at(P, "GH") - D[:3, 3]) for P, D in zip(poses, chest)])       # as seen from the chest
+        q |= {"shoulder_lift": (gh - g0) @ up * 1000, "chest_back": np.degrees([np.arctan2(-(D[:3, :3] @ up) @ fwd, (D[:3, :3] @ up) @ up) for D in chest]), "elbow_out": (el - middle) @ lateral * 1000, "elbow_front": (el - g0) @ fwd * 1000}
         if s in motion.get("equipment", {}):
             eq = [equipment_pose(motion["equipment"][s], f) for f in range(len(poses))]
-            c, z = np.array([e[0] for e in eq]), np.array([e[1][:, 2] for e in eq])
+            c, z = np.array([e[0] for e in eq]) - stands, np.array([e[1][:, 2] for e in eq])
             z = z * np.sign(-(z @ lateral))[:, None]                 # towards the middle of the body
             q |= {"weight_height": (c - g0) @ up * 1000, "weight_out": (c - middle) @ lateral * 1000, "weight_front": (c - g0) @ fwd * 1000,
                   "weight_tilt": np.degrees(np.arcsin(np.clip(z @ up, -1, 1))), "weight_turn": np.degrees(np.arctan2(-(z @ fwd), -(z @ lateral)))}

@@ -11,9 +11,11 @@ from pathlib import Path
 import numpy as np
 
 from . import __version__
+from .arm import carried
 from .exercise import EASINGS, ExerciseError
 from .ik import solve_pose
 from .rotations import to_quat_wxyz, unit
+from .upper_back import UpperBack
 
 SCHEMA = "hgpt.exercise/2"
 FIELDS = ("elbow_flexion", "forearm_lean_in", "forearm_lean_forward", "elbow_flare", "palm_yaw", "wrist_extension")
@@ -36,6 +38,8 @@ def validate_definition(d):
         return errs
     if d["drive"] != "forearm_led":
         errs.append(f"drive {d['drive']!r} is not implemented")
+    if d.get("modules", {}).get("upper_back", "still") not in ("still", "with_arms"):
+        errs.append("modules.upper_back must be 'still' or 'with_arms'")
     for n, k in d["keyposes"].items():
         for s in ("R", "L"):
             q = k.get(s, k.get("both"))
@@ -77,15 +81,34 @@ class ExerciseGenerator2:
         self.sk, self.d, self.chain = sk, definition, chain
         self.fields = fields_of(definition)
         self.followers = followers or {}
+        self.back = UpperBack(sk) if definition.get("modules", {}).get("upper_back") == "with_arms" else None
         self.paths = {}
 
     def _spec(self, name, s):
         k = self.d["keyposes"][name]
         return np.array([float(k.get(s, k.get("both"))[f]) for f in self.fields])
 
-    def _pose(self, s, q, way=0.0):
+    def _pose(self, s, q, way=0.0, room=None):
         kw = dict(zip(("flexion", "lean_in", "lean_forward", "flare", "handle_yaw" if "handle_yaw" in self.fields else "palm_yaw", "wrist_extension"), q))
-        return self.chain.pose(s, **kw, **({"way": way} if way else {}))
+        return self.chain.pose(s, **kw, **({"way": way} if way else {}), **({} if room is None else {"room": room}))
+
+    def _both(self, q, way=0.0):
+        """Both arms for the values ``q`` ({side: values}) on a chest that follows them: (world rotations, heads, report); everything as the room sees it."""
+        bend, B = 0.0, {}
+        if self.back:
+            bend = self.back.bend([self.chain.elevation_of(s, self.chain.press_turn(s, *q[s][:4])[0]) for s in "RL"])
+            B = self.back.movement(bend)
+        D = B.get("spine_03")
+        world, heads, info = {b: T[:3, :3] @ self.chain.rest[b][:3, :3] for b, T in B.items()}, {}, {}
+        for s in "RL":
+            a = self._pose(s, q[s], way, None if D is None else D[:3, :3])
+            w, h, i = a if D is None else carried(*a, D)
+            world.update(w)
+            heads.update(h)
+            info[s] = {**i, "spec": dict(zip(self.fields, np.asarray(q[s], float).tolist()))}
+        if self.back:
+            info["body"] = {"upper_back": bend}
+        return world, heads, info
 
     def _height(self, info):
         return (info.get("handle") or info["wjc"])[int(np.argmax(np.abs(self.sk.up)))]
@@ -99,8 +122,8 @@ class ExerciseGenerator2:
         key = (a, b, s)
         if key not in self.paths:
             u = np.linspace(0, 1, n)
-            q0, q1 = self._spec(a, s), self._spec(b, s)
-            h = np.array([self._height(self._pose(s, q0 + (q1 - q0) * v)[2]) for v in u])
+            q0, q1 = ({r: self._spec(k, r) for r in "RL"} for k in (a, b))
+            h = np.array([self._height(self._both({r: q0[r] + (q1[r] - q0[r]) * v for r in "RL"})[2][s]) for v in u])
             t = (h - h[0]) / (h[-1] - h[0])
             if np.any(np.diff(t) <= 0):
                 raise ExerciseError(f"the hand does not travel monotonically from {a} to {b} ({s})")
@@ -145,7 +168,7 @@ class ExerciseGenerator2:
     def solve_frame(self, frame):
         ph, tau = self.phase_at(frame)
         way = self.way_at(frame)
-        world, heads, info = {}, {}, {"frame": frame, "phase": ph.get("name", "")}
+        values = {}
         for s in ("R", "L"):
             a, b = ph["start"], ph["end"]
             if a == b:
@@ -159,11 +182,9 @@ class ExerciseGenerator2:
                     t, u = self.paths[(b, a, s)]
                     v = 1 - float(np.interp(1 - tau, t, u))
                 q = self._spec(a, s) + (self._spec(b, s) - self._spec(a, s)) * v
-            w, h, i = self._pose(s, q, way)
-            world.update(w)
-            heads.update(h)
-            i["spec"] = dict(zip(self.fields, q.tolist()))
-            info[s] = i
+            values[s] = q
+        world, heads, info = self._both(values, way)
+        info = {"frame": frame, "phase": ph.get("name", ""), **info}
         basis, pose = solve_pose(self.sk, world, heads)
         rest = self.chain.rest
         for s in ("R", "L"):
@@ -197,7 +218,8 @@ class ExerciseGenerator2:
                 eq[s].append({"centre": c, "axis": a, "rotation": to_quat_wxyz(H @ cache[s])})
             infos.append(info)
         turn = {"forearm_turn": dict(self.chain.twist_share)} if isinstance(self.chain.twist_share, dict) else {}
-        return {"format": "hgpt.motion/1", "engine_version": __version__, **turn, "exercise": self.d["id"],
+        more = {"modules": self.d["modules"], "checks": self.d.get("checks", {})} if "modules" in self.d else {}
+        return {"format": "hgpt.motion/1", "engine_version": __version__, **turn, **more, "exercise": self.d["id"],
                 "exercise_version": self.d.get("version"), "skeleton": self.sk.name, "fps": self.d["fps"],
                 "frame_count": self.d["frame_count"],
                 "basis_convention": "Blender pose-bone matrix_basis: rot = rotation_quaternion (w,x,y,z), loc = location (bone-local, metres); bones not listed are at rest",

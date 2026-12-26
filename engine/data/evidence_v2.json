@@ -409,6 +409,100 @@
    "applicability": "order of size of the engine's muscle volumes; the sets of muscles differ, so it judges nothing",
    "confidence": "medium",
    "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "edmondston_2012_arm_elevation",
+   "role": "generator_prior",
+   "title": "Clinical and radiological investigation of thoracic spine extension motion during bilateral arm elevation (title from memory)",
+   "authors": "Edmondston SJ, et al.",
+   "year": 2012,
+   "location": "https://ro.ecu.edu.au/ecuworks2012/448",
+   "method": "lateral radiographs and photographs",
+   "population": "21 asymptomatic men",
+   "movement": "raising both arms",
+   "plane": "both arms, plane not in the excerpt",
+   "loading": "none",
+   "reference_posture": "arms down",
+   "convention": "-",
+   "angle_type": "change from arms down",
+   "values": {
+    "thoracic_extension_radiographs_deg": 12.8,
+    "thoracic_extension_photographs_deg": 10.5
+   },
+   "variability": "SD 7.6 (radiographs) and 4.4 (photographs): people differ a lot",
+   "applicability": "how far the upper back bends backwards when both arms go overhead; the rule uses 11 degrees for women as well, which is an assumption",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "crosbie_2008_spine_and_arms",
+   "role": "generator_prior",
+   "title": "Scapulohumeral rhythm and associated spinal motion",
+   "authors": "Crosbie J, Kilbreath SL, Hollmann L, York S",
+   "year": 2008,
+   "location": "Clin Biomech 23:184-192 (from memory); https://researchers.westernsydney.edu.au/en/publications/scapulohumeral-rhythm-and-associated-spinal-motion/",
+   "method": "three-dimensional tracking (kind not in the excerpt)",
+   "population": "32 women",
+   "movement": "raising one arm and both arms",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "used": "the thoracic spine moves in step with the arms"
+   },
+   "variability": "no degrees in the excerpt",
+   "applicability": "shape of the rule above shoulder height",
+   "confidence": "low-medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "thoracic_low_elevation_2026",
+   "role": "generator_prior",
+   "title": "Thoracic angle while both arms are raised with a light load",
+   "authors": "not in the excerpt",
+   "year": 2026,
+   "location": "Rigakuryoho Kagaku 41(3):63; https://www.jstage.jst.go.jp/article/rika/41/3/41_63/_article/-char/en",
+   "method": "not in the excerpt",
+   "population": "seated healthy adult men (count not in the excerpt)",
+   "movement": "raising both arms from 15 to 90 degrees",
+   "plane": "-",
+   "loading": "0.5 kg",
+   "reference_posture": "seated",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "used": "the thoracic angle changed little between 15 and 90 degrees"
+   },
+   "variability": "not in the excerpt",
+   "applicability": "why the rule starts at shoulder height",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "thoracic_regions_review",
+   "role": "generator_prior",
+   "title": "Thoracic spine function, assessment and self-management",
+   "authors": "review in a coaching journal",
+   "year": "not in the excerpt",
+   "location": "https://cdn.uksca.org.uk/assets/pdfs/UkscaIqPdfs/thoracic-spine-function-assessment-and-self-management-636821226638540721.pdf",
+   "method": "review; the study behind the figures is not named",
+   "population": "not stated",
+   "movement": "raising both arms",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "upper_thoracic_deg": 3.7,
+    "lower_thoracic_deg": 7.0
+   },
+   "variability": "not stated",
+   "applicability": "how the bend is shared between the chest of the rig and the base of its neck",
+   "confidence": "low",
+   "access": "secondary sources only (search-engine excerpts); the original was not seen"
   }
  ]
 }

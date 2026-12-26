@@ -1,7 +1,7 @@
 """Solve the soft tissue of one shoulder and arm for every distinct pose of a motion (offline authoring, needs scipy).
 
     python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz [--solver v04|v03] [--cell MM] [--half F,F] [--frames F,F] [--state DIR]
-                                  [--warm DIR] [--flesh-only 1] [--skin key=value,key=value]
+                                  [--warm DIR] [--flesh-only 1] [--skin key=value,key=value] [--study 1]
 
 Reads the private model package, never writes to it. The result (private as well) holds, for one side, the owned
 vertices, their hand-over weights and the solved skin for each distinct pose, plus the solver's own record.
@@ -11,6 +11,7 @@ Garments (package role "garment") are carried by the same flesh and stored along
 Every pose is solved twice: at rest, then near its own path evened out over the exercise's timeline, because tissue is damped and cannot snap into a fold.
 ``--state DIR`` keeps the solved flesh of every pose (both times), so the skin can be worked on without solving the flesh again.
 ``--skin time_passes=0,bend_open_mm=25`` tries other settings of the skin step (hgpt_engine/skin_layer.py); they are written into the result's record.
+``--study 1`` allows a recorded reference as MOTION: the same bones with the engine's flesh and skin, to compare two surfaces. Refused otherwise.
 ``--warm DIR`` starts every pose from the flesh of a nearly identical motion (same frame numbers); it is still solved to the same tolerance.
 """
 from __future__ import annotations
@@ -25,10 +26,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine.adapter import load_config, thorax_of          # noqa: E402
-from hgpt_engine.deform import ModelPackage                      # noqa: E402
+from hgpt_engine.carrier import Carrier                          # noqa: E402
+from hgpt_engine.deform import ModelPackage, blend_matrices, skin_matrices  # noqa: E402
 from hgpt_engine.hidden_fold import load_fold                   # noqa: E402
 from hgpt_engine.muscle_layer import MuscleLayer                 # noqa: E402
 from hgpt_engine.ownership import make_evaluator                 # noqa: E402
+from hgpt_engine.reference_clip import refuse                    # noqa: E402
 from hgpt_engine.skeleton import Skeleton                        # noqa: E402
 from hgpt_engine.skeleton_checks import interpolate_basis, motion_bases  # noqa: E402
 from hgpt_engine import skin_layer, tissue                      # noqa: E402
@@ -68,6 +71,8 @@ def main(a):
     t0 = time.time()
     sk, pkg, cfg = Skeleton.from_profile(profile), ModelPackage(pkg_dir), load_config(adapter)
     me, m = pkg.body, json.loads(Path(motion).read_text())
+    if opt.get("study") != "1":                                  # flesh and skin on a recorded reference: only to compare surfaces, never for a movement of the engine
+        refuse(m, "solve_tissue.py")
     ev, th = make_evaluator(pkg, cfg), thorax_of(sk)
     B = [ev.on_the_trunk(b) for b in motion_bases(m)]            # solved on a standing trunk; Stage carries the result along when the trunk moves
     rest = me.with_keys(ev.key_values(me, ev.pose({})))
@@ -156,7 +161,17 @@ def main(a):
                 g[1].append(T.skin(x, P, g[0]))
     if "flesh-only" in opt:
         return
-    Y, sk_rec = K.relax_sequence(*zip(*flesh), **({"index": shown, "loop": loop} if new else {}))
+    more = {}
+    if new:                                                      # the slide of the skin is compared over time as seen from the bones that carry it
+        more = {"index": shown, "loop": loop, "turns": [K.turn(blend_matrices(me, skin_matrices(pkg, P))[T.idx][:, :, :3]) for P in Ps]}
+    Y, sk_rec = K.relax_sequence(*zip(*flesh), **more)
+    if new:                                                      # beside a deeply bent elbow the solved skin hands over to skin that lies centimetres away from it
+        share = np.zeros(me.n)
+        share[T.idx] = T.w
+        C = Carrier(pkg, ev, sk, cfg, lambda q: share if q.name == me.name else np.zeros(q.n), turn=m.get("forearm_turn"))
+        for i, P in enumerate(Ps):
+            Y[i], before, after = K.joined(Y[i], C.positions(me, P, True)[T.idx], T.w)
+            sk_rec[i]["crossings_at_hand_over"] = [before, after]
     for r, y, s in zip(rec, Y, sk_rec):
         res[r["frame"]], r["skin"] = y, s
         print(f"  frame {r['frame']:g} skin {s}", flush=True)

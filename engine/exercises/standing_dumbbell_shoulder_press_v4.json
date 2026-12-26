@@ -1,0 +1,215 @@
+{
+ "schema": "hgpt.exercise/2",
+ "id": "standing_dumbbell_shoulder_press",
+ "version": "4.0.0-draft",
+ "title": "Standing dumbbell shoulder press",
+ "status": "DRAFT",
+ "fps": 20,
+ "frame_count": 160,
+ "repetitions": 2,
+ "stance": {
+  "feet": "fixed",
+  "note": "legs, hips and lower back keep the model's standing posture; the upper back bends backwards with the raised arms (hgpt_engine/upper_back.py), the face stays level"
+ },
+ "modules": {
+  "arms": "forearm",
+  "legs": "fixed",
+  "upper_back": "with_arms"
+ },
+ "drive": "forearm_led",
+ "drive_note": "The dumbbell is balanced over the elbow, so the forearm direction, elbow flexion and elbow flare define the pose. Upper-arm elevation, shoulder-girdle motion and the dumbbell path are results.",
+ "equipment": [
+  {
+   "id": "dumbbell_R",
+   "type": "dumbbell",
+   "hand": "R",
+   "mass_kg": 10,
+   "shape": "hex",
+   "handle_radius": 0.016,
+   "clear_length": 0.135,
+   "head_length": 0.083,
+   "head_circumradius": 0.0694
+  },
+  {
+   "id": "dumbbell_L",
+   "type": "dumbbell",
+   "hand": "L",
+   "mass_kg": 10,
+   "shape": "hex",
+   "handle_radius": 0.016,
+   "clear_length": 0.135,
+   "head_length": 0.083,
+   "head_circumradius": 0.0694
+  }
+ ],
+ "equipment_note": "dimensions measured on the approved dumbbell asset (handle radius 15.5-16.8 mm, clear handle 135 mm, total 301 mm). The v1 definition used invented round plates.",
+ "keyposes": {
+  "rack": {
+   "description": "bottom: elbows a little below the shoulders and 30 deg in front of the frontal plane, forearms vertical, dumbbells beside the head",
+   "both": {
+    "elbow_flexion": 102,
+    "forearm_lean_in": 0,
+    "forearm_lean_forward": 0,
+    "elbow_flare": 30,
+    "handle_yaw": 20,
+    "wrist_extension": 12
+   }
+  },
+  "lockout": {
+   "description": "top: elbows soft, elbow creases turned slightly inward, dumbbells over the shoulder joints",
+   "both": {
+    "elbow_flexion": 10,
+    "forearm_lean_in": 2,
+    "forearm_lean_forward": -6,
+    "elbow_flare": -10,
+    "handle_yaw": 20,
+    "wrist_extension": 12
+   }
+  }
+ },
+ "handle_note": "handle_yaw: direction of the dumbbell seen from above, 0 = straight across, positive = thumb end back. 20 deg is about the mean of the four hands of version 2.0.0 (22, 27, 15 and 12 deg), where the palm's direction was given and the dumbbells therefore differed from hand to hand; no measured value was found (assumption)",
+ "timeline": [
+  {
+   "name": "rack_hold_1",
+   "from": 0,
+   "to": 9,
+   "start": "rack",
+   "end": "rack"
+  },
+  {
+   "name": "press_1",
+   "from": 10,
+   "to": 39,
+   "start": "rack",
+   "end": "lockout",
+   "easing": "minimum_jerk"
+  },
+  {
+   "name": "lockout_1",
+   "from": 40,
+   "to": 49,
+   "start": "lockout",
+   "end": "lockout"
+  },
+  {
+   "name": "lower_1",
+   "from": 50,
+   "to": 79,
+   "start": "lockout",
+   "end": "rack",
+   "easing": "minimum_jerk"
+  },
+  {
+   "name": "rack_hold_2",
+   "from": 80,
+   "to": 89,
+   "start": "rack",
+   "end": "rack"
+  },
+  {
+   "name": "press_2",
+   "from": 90,
+   "to": 119,
+   "start": "rack",
+   "end": "lockout",
+   "easing": "minimum_jerk"
+  },
+  {
+   "name": "lockout_2",
+   "from": 120,
+   "to": 129,
+   "start": "lockout",
+   "end": "lockout"
+  },
+  {
+   "name": "lower_2",
+   "from": 130,
+   "to": 159,
+   "start": "lockout",
+   "end": "rack",
+   "easing": "minimum_jerk"
+  }
+ ],
+ "timing": "minimum-jerk in a blend of dumbbell height and joint angle",
+ "limits_override": {
+  "EL.flexion": [
+   3,
+   120
+  ]
+ },
+ "checks": {
+  "elbow_min_flexion_deg": 3,
+  "forearm_vertical_tolerance_deg": 15,
+  "head_clearance_m": 0.03,
+  "dumbbell_clearance_m": 0.01,
+  "symmetry_tolerance_deg": 3,
+  "loop": true,
+  "technique": [
+   {
+    "id": "hips_still",
+    "title": "The hips stay still",
+    "measure": "pelvis_tilt",
+    "from_start": true,
+    "warn": 3,
+    "fail": 8,
+    "problem": "the hips swing or the lower back gives way while the weight goes up"
+   },
+   {
+    "id": "no_lean_back",
+    "title": "The press does not turn into a press lying back",
+    "measure": "trunk_lean",
+    "from_start": true,
+    "warn": 15,
+    "fail": 25,
+    "problem": "the chest leans back so far that the chest muscles take over"
+   },
+   {
+    "id": "face_level",
+    "title": "The face stays level",
+    "measure": "head_tilt",
+    "from_start": true,
+    "warn": 5,
+    "fail": 15,
+    "region": "head",
+    "problem": "the head tips with the back"
+   }
+  ]
+ },
+ "muscle_expectations": {
+  "press_": {
+   "shorten": [
+    "deltoid_anterior",
+    "deltoid_middle",
+    "supraspinatus",
+    "trapezius_upper",
+    "serratus_anterior",
+    "triceps_lateral"
+   ],
+   "lengthen": [
+    "latissimus_dorsi",
+    "teres_major",
+    "pectoralis_major_sternal",
+    "brachialis",
+    "rhomboid_major"
+   ]
+  },
+  "lower_": {
+   "shorten": [
+    "latissimus_dorsi",
+    "teres_major",
+    "pectoralis_major_sternal",
+    "brachialis",
+    "rhomboid_major"
+   ],
+   "lengthen": [
+    "deltoid_anterior",
+    "deltoid_middle",
+    "supraspinatus",
+    "trapezius_upper",
+    "serratus_anterior",
+    "triceps_lateral"
+   ]
+  }
+ },
+ "muscle_expectations_note": "expected muscle-tendon length change over each phase from the joint motion; not a statement of activation"
+}

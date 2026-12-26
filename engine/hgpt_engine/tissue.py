@@ -34,7 +34,7 @@ DEFAULTS = {
     "ligament_mm": 20.0, "ligament": 3.0,  # how far the ligament from the coracoid lifts the armpit floor, and how firmly it holds
     "ligament_width_mm": 22.0,             # half its width from front to back
     "ligament_deg": (50.0, 95.0),          # it tightens while the arm rises from the first to the second angle from the trunk
-    "fade": (0.20, 0.36),                  # share of the forearm over which the result hands over to the rig's skinning
+    "fade": (0.28, 0.46),                  # share of the forearm over which the result hands over to the rig's skinning (v0.3: 0.20-0.36, still within reach of the bent elbow's crease)
     "forearm_cut": 0.50,                   # the lattice ends here and follows the forearm
     "below_px_m": 0.20, "above_gh_m": 0.15, "trunk_fade_m": 0.06,
     "bursa_side_deg": 70.0,                # the gliding layer on the upper humerus lies under the deltoid only: up to this angle from lateral
@@ -46,7 +46,7 @@ DEFAULTS = {
     "crook_reach": (0.25, 0.44),           # so far round the joint, as shares of the upper arm's length: fully within the first, not at all beyond the second
     "relief": 2.5, "relief_floor": 0.35,   # how fast the relief on the skin fades as the muscle below is pulled long, and the least share that also counts over tendons
 }
-V03 = {"bursa_side_deg": 360.0, "taut": 1.0, "cut_fade_m": None, "crook_deg": None, "relief": 0.0, "settle": 0, "steady": 0.0}      # what v0.3 did: gliding all round the shaft, no tension, muscles active up to the cut
+V03 = {"fade": (0.20, 0.36), "bursa_side_deg": 360.0, "taut": 1.0, "cut_fade_m": None, "crook_deg": None, "relief": 0.0, "settle": 0, "steady": 0.0}      # what v0.3 did: gliding all round the shaft, no tension, muscles active up to the cut
 
 
 def smoothstep(x, a, b):

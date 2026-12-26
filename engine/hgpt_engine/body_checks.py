@@ -73,8 +73,9 @@ def measures(sk, poses, motion=None, times=None, balance=None, body_kg=BODY_KG):
     for k, P in enumerate(poses):
         turn = lambda bone: M @ P[bone][:3, :3] @ rest[bone][:3, :3].T @ M.T
         c, p, h = turn(spine), turn(pelvis), turn("head") if "head" in sk.bones else np.eye(3)
+        loins = turn("spine_01") if "spine_01" in sk.bones else p
         fwd = lambda R: math.degrees(math.atan2((R @ up)[0], (R @ up)[1]))
-        q = {"trunk_lean": fwd(c), "pelvis_tilt": fwd(p), "spine_flexion": fwd(p.T @ c), "neck_extension": -fwd(c.T @ h),
+        q = {"trunk_lean": fwd(c), "pelvis_tilt": fwd(p), "spine_flexion": fwd(p.T @ c), "neck_extension": -fwd(c.T @ h), "head_tilt": fwd(h), "lower_back": fwd(p.T @ loins), "chest_back": -fwd(p.T @ c),
              "trunk_sideways": math.degrees(math.asin(float(np.clip((c @ up)[2], -1, 1)))), "trunk_twist": math.degrees(math.atan2(-(c[2, 0]), c[0, 0]))}
         if balance is not None:
             loads = []
@@ -134,6 +135,8 @@ def check_body(sk, motion, definition, balance=None, mode=FULL, step=4, subframe
                    unit="mm to one side", problem="the body leans to one side", layer="exercise definition / body solver", provisional=True)
     for key, title, name in (("trunk_sideways", "The trunk does not lean to one side", "trunk.sideways"), ("trunk_twist", "The trunk does not twist", "trunk.twist")):
         out.series(name, title, np.abs([q[key] for q in m["body"]]), 2.0, 6.0, cov(), frames=fr, region="full body", unit="deg", problem="the exercise is meant to be the same on both sides", layer="body solver")
+    if definition.get("modules", {}).get("upper_back") == "with_arms":
+        _upper_back(out, m, fr, cov())
     lim, over = JointLimits(limits or DATA / "joint_limits_v3.json"), definition.get("limits_override", {})
     rank = {"ok": 0, "warn": 1, "fail": 2}
     for key, (name, title) in LIMITS.items():
@@ -154,6 +157,25 @@ def check_body(sk, motion, definition, balance=None, mode=FULL, step=4, subframe
                    note="largest change of acceleration from one frame to the next, relative to the movement's own acceleration (counted as at least 1 mm per frame and frame, below which nobody sees it)")
     series = {"frames": fr, **{f"body.{k}": [{a: round(b, 2) for a, b in q.items()} for q in v] for k, v in m.items()}}
     return out, series
+
+
+def _upper_back(out, m, fr, cov):
+    """How far the chest bends back against the hips when the arms go overhead, held against a study that the movement was not made from."""
+    from .reference import load_evidence
+    lo, hi = next(r for r in load_evidence()["records"] if r["id"] == "mckean_2015_overhead_press")["values"]["thoracic_extension_range"]
+    up = np.array([min(m["R"][k]["arm_from_plumb"], m["L"][k]["arm_from_plumb"]) for k in range(len(fr))])
+    back = np.array([q["chest_back"] for q in m["body"]])
+    if up.max() >= 140:                                          # both arms overhead: the published figures are about this only
+        k = int(up.argmax())
+        change = float(back[k] - back[int(up.argmin())])
+        off = max(lo - change, change - hi, 0.0)
+        out.add("trunk.upper_back", "The upper back bends backwards with the raised arms, as in people", "ok" if off <= 5 else "warn" if off <= 10 else "fail", cov, side="both", region="full body", frame=fr[k],
+                value=change, unit="deg from the lowest to the highest arm", expected=f"{lo:g} to {hi:g} in people, up to 5 beside it accepted (fails beyond 10)", problem="the chest stays rigid or leans back too far", layer="upper back rule",
+                provisional=True, source="mckean_2015_overhead_press",
+                note="mean values of a seated overhead press with a barbell, 33 men and women; the spread between people is not in the excerpt. The rib cage of the rig is one piece: the part of the bend between its "
+                     "upper ribs shows at the neck and is not counted here")
+    out.series("trunk.lower_back", "The lower back keeps its shape", np.abs([q["lower_back"] for q in m["body"]]), 3.0, 8.0, cov, frames=fr, side="both", region="full body", unit="deg", provisional=True,
+               problem="the lower back gives way (hollow back) while the arms go up", layer="upper back rule", source="mckean_2015_overhead_press")
 
 
 def _technique(out, m, fr, definition, cov):

@@ -295,3 +295,70 @@ def test_spots_are_left_alone_where_that_would_make_the_skin_cross(monkeypatch):
     monkeypatch.setattr(mo, "intersecting_triangles", lambda *a, **k: (np.zeros((len(calls), 2), int), calls.append(1)))
     Y, rec = L._carried([X], [{}])
     assert len(calls) == 2 and np.array_equal(Y[0], X) and rec[0]["spots_moved_mm"] == 0.0
+
+
+# ---------------------------------------------------------------------------------------------- the last step over time
+def run_of_turning_limbs(n=9):
+    """A tube that turns 6 degrees per pose while its skin slides evenly; in one pose the skin slips."""
+    P, T, L = tube_layer({"even_sigma": 1.2}, rings=41, seg=18)
+    turn = lambda k: np.array([[1, 0, 0], [0, np.cos(k), -np.sin(k)], [0, np.sin(k), np.cos(k)]])
+    R = [turn(np.radians(6 * k)) for k in range(n)]
+    slide = lambda k: np.column_stack([0 * P[:, 0], 0 * P[:, 0], (0.002 * k + 0.003 * (k == 4)) * np.sin(np.pi * P[:, 2] / 0.36) ** 2])
+    Xs = [P @ r.T for r in R]
+    Ys = [(P + slide(k)) @ r.T for k, r in enumerate(R)]
+    return P, T, L, R, Xs, Ys, slide
+
+
+def test_a_slip_is_evened_out_as_seen_from_the_turning_limb():
+    from hgpt_engine.timeline import weights
+    P, T, L, R, Xs, Ys, slide = run_of_turning_limbs()
+    W = weights(np.arange(9), 9, 1.2, False)
+    field = [np.broadcast_to(r, (len(P), 3, 3)) for r in R]
+    out, rec = L.even_out(Xs, field, Ys, [{"crossings": 0}] * 9, W)
+    own = np.stack([(y @ r) - P for y, r in zip(out, R)])                          # the slide as the limb sees it
+    jump = lambda S: np.linalg.norm(np.diff(S, 2, axis=0), axis=2).max()
+    before = np.stack([slide(k) for k in range(9)])
+    assert jump(before) > 0.0055 and jump(own) < 0.0021
+    assert np.abs(own[:, :, :2]).max() < 1e-9, "sliding along the limb stays sliding along the limb while it turns"
+    assert all(r["kept_own"] == 0 for r in rec)
+    flipped, i = [f.copy() for f in field], int(np.abs(slide(4)[:, 2]).argmax())
+    flipped[4][i] = np.diag([-1.0, 1, -1]) @ flipped[4][i]                         # what squashed flesh did: the turn read off it flips over in one pose
+    bad, _ = L.even_out(Xs, flipped, Ys, [{"crossings": 0}] * 9, W)
+    path = np.stack([(y @ r) - P for y, r in zip(bad, R)])[:, i]
+    assert np.linalg.norm(np.diff(path, 2, axis=0), axis=1).max() > 0.008, "which is why the solving tool hands over the bones' turn"
+
+
+def test_where_the_average_would_cross_itself_a_pose_keeps_its_own_skin(monkeypatch):
+    from hgpt_engine.timeline import weights
+    P, T, L, R, Xs, Ys, _ = run_of_turning_limbs()
+    real = L.crossings
+    spot = L.T[len(L.T) // 2]
+    want = Ys[4][spot].copy()
+    # the made-up rule of this test: pose 4 crosses itself wherever these three points are not where its own skin has them
+    monkeypatch.setattr(L, "crossings", lambda y: np.array([[len(L.T) // 2, 0]]) if np.linalg.norm(y[spot] - Xs[4][spot], axis=1).max() < 0.03 and np.abs(y[spot] - want).max() > 1e-9 else real(y))
+    out, rec = L.even_out(Xs, [np.broadcast_to(r, (len(P), 3, 3)) for r in R], Ys, [{"crossings": 0}] * 9, weights(np.arange(9), 9, 1.2, False))
+    assert np.abs(out[4][spot] - want).max() < 1e-12 and 0 < rec[4]["kept_own"] < len(P) / 2
+    assert rec[2]["kept_own"] == 0 and rec[4]["evened_mm"] > 0.1, "only there, and only in that pose"
+
+
+def test_skin_does_not_cross_itself_where_it_hands_over():
+    """Two walls that face each other: neither surface crosses itself, their mixture does, and the step parts it."""
+    n = 21
+    u, v = np.meshgrid(np.linspace(-0.05, 0.05, n), np.linspace(-0.05, 0.05, n), indexing="ij")
+    wall = lambda x, back: np.column_stack([np.full(n * n, x), u.ravel(), v.ravel()])
+    q = np.arange(n * n).reshape(n, n)
+    T = np.vstack([np.column_stack([q[:-1, :-1].ravel(), q[1:, :-1].ravel(), q[1:, 1:].ravel()]), np.column_stack([q[:-1, :-1].ravel(), q[1:, 1:].ravel(), q[:-1, 1:].ravel()])])
+    P = np.vstack([wall(0.0, 0), wall(0.004, 1)])
+    TT = np.vstack([T[:, ::-1], T + n * n])                                       # flesh is outside of the gap between the two walls
+    L = SkinLayer(P, TT, np.arange(len(P)), np.ones(len(P)))
+    bump = 0.007 * np.exp(-(u.ravel() ** 2 + v.ravel() ** 2) / (2 * 0.015 ** 2))
+    y, base = P.copy(), P.copy()
+    y[:n * n, 0] += bump                                                          # in the one surface the first wall bulges and the second gives way ...
+    y[n * n:, 0] += bump + 0.001
+    w = np.r_[np.full(n * n, 0.95), np.full(n * n, 0.25)]                         # ... in the other both are flat
+    mix = lambda a: (1 - w)[:, None] * base + w[:, None] * a
+    assert not len(L.crossings(y)) and not len(L.crossings(base)) and len(L.crossings(mix(y)))
+    new, before, after = L.joined(y, base, w)
+    assert before > 0 and after == 0 and not len(L.crossings(mix(new)))
+    assert np.linalg.norm(mix(new) - mix(y), axis=1).max() < 0.004
+    assert L.joined(P, P, w)[1:] == (0, 0)

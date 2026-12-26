@@ -152,7 +152,7 @@ def check_equipment(stage, motion, definition=None, mode=FULL, step=4, subframes
                    includes=[m.name for m in extra] + ["exact handle and head solids", f"{len(seen)} distinct poses among {len(times)} evaluated moments"])
     cl = CheckList("equipment", stage.pkg.meta["name"], version)
     lim = motion.get("checks", {})
-    path = "exercise path" if "modules" in motion else "press path"
+    path = "press path" if motion.get("modules", {}).get("arms", "forearm") == "forearm" else "exercise path"
     for s, r in rows.items():
         a = {k: np.array(v, float) for k, v in r.items()}
         i = int(a["surface"].argmax())

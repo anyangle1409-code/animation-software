@@ -18,12 +18,13 @@ from pathlib import Path
 import numpy as np
 
 from . import __version__, press
-from .arm import frame
+from .arm import carried
 from .body import FIELDS as BODY, BodyChain
 from .exercise import EASINGS, ExerciseError
 from .ik import solve_pose
 from .press import ExerciseGenerator2, dumbbell_axes
 from .rotations import axis_angle, to_quat_wxyz, unit
+from .upper_back import UpperBack
 
 SCHEMA = "hgpt.exercise/3"
 ARM = ("elbow_flexion", "crease", "wrist_extension")
@@ -47,6 +48,8 @@ def validate(d):
         errs.append("modules.legs must be 'fixed' or 'planted'")
     if m.get("timing", "hand") not in ("hand", "hips"):
         errs.append("modules.timing must be 'hand' or 'hips'")
+    if m.get("upper_back", "still") not in ("still", "with_arms"):
+        errs.append("modules.upper_back must be 'still' or 'with_arms': whether the thoracic spine follows raised arms")
     hands = set()
     for n, k in d["keyposes"].items():
         for s in "RL":
@@ -109,6 +112,7 @@ class ExerciseGenerator3(ExerciseGenerator2):
             if legs is None or balance is None:
                 raise ExerciseError("this exercise moves the legs: the generator needs the leg chain and the balance")
             self.body = BodyChain(sk, legs, balance)
+        self.back = UpperBack(sk) if self.m.get("upper_back") == "with_arms" else None
         self.mass = {e["hand"]: float(e.get("mass_kg", 0.0)) for e in definition.get("equipment", [])}
         self.body_mass = float(definition.get("body_mass_kg", 75.0))
         self.keys = {n: self._key(k) for n, k in definition["keyposes"].items()}
@@ -121,22 +125,35 @@ class ExerciseGenerator3(ExerciseGenerator2):
             b = k.get("body", {})
             body = {f: self.body.standing[f] if b.get(f, "standing") == "standing" else float(b[f]) for f in BODY}
         arms = {}
-        for s in "RL":
-            q = k["arms"] if isinstance(k["arms"], str) else k["arms"].get(s, k["arms"].get("both"))
-            q = self.chain.standing(s) if q == "standing" else {f: float(v) for f, v in q.items()}
-            hand = next(f for f in HAND if f in q)
-            a = {"elbow_flexion": q["elbow_flexion"], hand: q[hand], "wrist_extension": q["wrist_extension"]}
-            a["Q"] = self.chain.upper_arm(s, q["elevation"], q["plane"], q["crease"]) if "elevation" in q else self._hand_towards(s, a, q["hand_elevation"], q["hand_plane"], q["crease"], body)
-            arms[s] = a
+        for _ in range(8 if self.back else 1):                   # the chest follows the arms, and the arms are set up from the chest: they settle within a few rounds
+            lean = self._lean({"arms": arms, "body": body})
+            for s in "RL":
+                q = k["arms"] if isinstance(k["arms"], str) else k["arms"].get(s, k["arms"].get("both"))
+                q = self.chain.standing(s) if q == "standing" else {f: float(v) for f, v in q.items()}
+                hand = next(f for f in HAND if f in q)
+                a = {"elbow_flexion": q["elbow_flexion"], hand: q[hand], "wrist_extension": q["wrist_extension"]}
+                a["Q"] = self.chain.upper_arm(s, q["elevation"], q["plane"], q["crease"]) if "elevation" in q else self._hand_towards(s, a, q["hand_elevation"], q["hand_plane"], q["crease"], lean)
+                arms[s] = a
         return {"arms": arms, "body": body}
 
-    def _lean(self, body):
-        """Turn of the chest from standing."""
-        return self.body.trunk(body["trunk_lean"], body["lumbar_flexion"])["spine_03"][:3, :3] if body else np.eye(3)
+    def _bend(self, state):
+        """Backward bend of the upper back that goes with the arms of this state, degrees."""
+        return self.back.bend([self.chain.elevation_of(s, a["Q"]) for s, a in state["arms"].items()]) if self.back and state["arms"] else 0.0
 
-    def _hand_towards(self, s, a, elevation, plane, crease, body):
+    def _trunk(self, state):
+        """Movement of trunk, neck and head from standing: {bone: 4x4}; the legs' part is left out."""
+        body, bend = state["body"], self._bend(state)
+        if body:
+            return self.body.trunk(body["trunk_lean"], body["lumbar_flexion"], body["neck_extension"], extra=self.back.joints(bend) if bend else None)
+        return self.back.movement(bend) if bend else {}
+
+    def _lean(self, state):
+        """Turn of the chest from standing."""
+        return self._trunk(state).get("spine_03", np.eye(4))[:3, :3]
+
+    def _hand_towards(self, s, a, elevation, plane, crease, lean):
         """The upper arm's turn for which the line from the shoulder to the hand (to what it holds) has the given direction; a loaded arm that hangs has it plumb."""
-        lean, M = self._lean(body), self.chain.side[s]["M"]
+        M = self.chain.side[s]["M"]
         way = lambda e, p: np.array([math.sin(math.radians(e)) * math.sin(math.radians(p)), -math.cos(math.radians(e)), math.sin(math.radians(e)) * math.cos(math.radians(p))])
         want = way(elevation, plane)
         v = want.copy()
@@ -166,37 +183,36 @@ class ExerciseGenerator3(ExerciseGenerator2):
     # ------------------------------------------------------------------ one pose
     def assemble(self, state, way=0.0):
         """(world rotations, heads, report, trunk's movement) of the complete body for one state."""
-        lean = self._lean(state["body"])
+        lean = self._lean(state)
         arms = {s: self._arm(s, state["arms"][s], lean, way) for s in "RL"}
         info = {s: arms[s][2] for s in "RL"}
 
         def with_arms(world, heads, D):
             world, heads = dict(world), dict(heads)
-            for w, h, _ in arms.values():
-                world.update({b: D[:3, :3] @ R for b, R in w.items()})
-                heads.update({b: D[:3, :3] @ p + D[:3, 3] for b, p in h.items()})
+            for a in arms.values():
+                w, h, _ = carried(*a, D)
+                world.update(w)
+                heads.update(h)
             return world, heads
         D, report = np.eye(4), None
         if self.body:
             loads = [(self.mass[s] / self.body_mass, lambda T, s=s: T[:3, :3] @ np.asarray(info[s].get("handle", info[s]["wjc"]), float) + T[:3, 3]) for s in self.mass if self.mass[s]]
-            world, heads, B, report = self.body.solve(state["body"], lambda w, h, T: solve_pose(self.sk, *with_arms(w, h, T))[1], loads)
+            bend = self._bend(state)
+            world, heads, B, report = self.body.solve(state["body"], lambda w, h, T: solve_pose(self.sk, *with_arms(w, h, T))[1], loads, extra=self.back.joints(bend) if bend else None)
             D = B["spine_03"]
         else:
-            world, heads = {}, {}
+            B = self._trunk(state)
+            world, heads, D = {b: T[:3, :3] @ self.chain.rest[b][:3, :3] for b, T in B.items()}, {}, B.get("spine_03", D)
+        if self.back:
+            report = {**(report or {}), "upper_back": self._bend(state)}
         world, heads = with_arms(world, heads, D)
         for s in "RL":                                           # points and directions of the report belong to the room
-            i = info[s]
-            for k in ("gh", "ejc", "wjc", "handle"):
-                if k in i:
-                    i[k] = (D[:3, :3] @ np.asarray(i[k]) + D[:3, 3]).tolist()
-            if "handle_axis" in i:
-                i["handle_axis"] = (D[:3, :3] @ np.asarray(i["handle_axis"])).tolist()
-            i["spec"] = {k: float(v) for k, v in state["arms"][s].items() if k != "Q"}
+            info[s] = {**carried({}, {}, info[s], D)[2], "spec": {k: float(v) for k, v in state["arms"][s].items() if k != "Q"}}
         return world, heads, info, D, report
 
     # ------------------------------------------------------------------ timing
     def _travel(self, a, b, v):
-        _, _, info, D, report = self.assemble(self.between(a, b, v))
+        _, _, info, _, report = self.assemble(self.between(a, b, v))
         up = np.asarray(self.sk.up, float)
         if self.m["timing"] == "hips":
             return -report["hips_down_mm"] / 1000

@@ -1,0 +1,20 @@
+{
+ "id": "hgpt_upper_back_v1",
+ "format": "hgpt.upper_back/1",
+ "status": "UNVERIFIED_AGAINST_FULL_TEXT",
+ "full_deg": 11.0,
+ "full_at_deg": 165.0,
+ "onset_deg": [75.0, 105.0],
+ "chest_share": 0.82,
+ "joints": {"spine_02": 0.22, "spine_03": 0.78},
+ "neck_share": 0.5,
+ "sources": ["edmondston_2012_arm_elevation", "crosbie_2008_spine_and_arms", "thoracic_low_elevation_2026", "thoracic_regions_review"],
+ "notes": {
+  "full_deg": "backward bend of the whole thoracic spine with both arms raised fully, unloaded, standing men: 12.8 (SD 7.6) on radiographs and 10.5 (SD 4.4) on photographs; 11 lies between them. No figure for women was found; women bent as far as men in a seated press (mckean_2015_overhead_press, which judges the result and is not used here)",
+  "full_at_deg": "full elevation of healthy adults taken as 165 degrees in the room (assumption)",
+  "onset_deg": "little change between 15 and 90 degrees of elevation; above that in step with the arms. The soft start over 30 degrees round 90 is an assumption",
+  "chest_share": "about 7 of 10.7 degrees happen in the lower half of the thoracic spine and 3.7 in the upper half; the chest of the rig takes the lower part and half of the upper one",
+  "joints": "which of the two joints below the ribs takes how much (assumption: mostly the one inside the thoracic spine)",
+  "neck_share": "tilt of the rigid neck bone as a share of the tilt at its base; the face stays level (assumption)"
+ }
+}

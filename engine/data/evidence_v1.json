@@ -182,13 +182,13 @@
   },
   {
    "id": "mckean_2015_overhead_press",
-   "role": "context",
+   "role": "validator",
    "title": "Overhead shoulder press - In-front of the head or behind the head?",
    "authors": "McKean MR, Burkett BJ",
    "year": 2015,
    "location": "J Sport Health Sci 4(3):250-257; doi 10.1016/j.jshs.2013.11.007",
    "method": "3D motion capture",
-   "population": "33 participants",
+   "population": "33 participants, men and women",
    "movement": "seated barbell overhead press",
    "plane": "front and behind",
    "loading": "barbell",
@@ -202,7 +202,7 @@
     ]
    },
    "variability": "reported per group in the paper",
-   "applicability": "shows that the trunk extends in real presses; this engine still holds the trunk still",
+   "applicability": "judges how far the upper back bends backwards in the press (check trunk.upper_back) and that the lower back keeps its shape, since version 0.4; the movement rule itself is made from other studies. Up to version 0.3 the engine held the trunk still",
    "confidence": "medium",
    "access": "search-engine excerpt of the abstract or a review; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
   },

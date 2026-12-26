@@ -32,6 +32,18 @@ def frame(a, b):
     return np.column_stack([a, b, np.cross(a, b)])
 
 
+def carried(world, heads, info, D):
+    """An arm solved on the standing trunk, taken along by the trunk's movement ``D`` (4x4): (world rotations, heads, report in the room)."""
+    R, t = np.asarray(D)[:3, :3], np.asarray(D)[:3, 3]
+    out = dict(info)
+    for k in ("gh", "ejc", "wjc", "handle"):
+        if k in out:
+            out[k] = (R @ np.asarray(out[k]) + t).tolist()
+    if "handle_axis" in out:
+        out["handle_axis"] = (R @ np.asarray(out["handle_axis"])).tolist()
+    return {b: R @ Q for b, Q in world.items()}, {b: R @ p + t for b, p in heads.items()}, out
+
+
 class ArmChain:
     """``twist_share``: how much of the hand's turn about the forearm the forearm's skin bones take. A number (v0.3): only the lower one, counted from the
     line between the styloids. A table such as :data:`EVEN_TURN` (v0.4): each bone its share of the turn the hand itself makes from the resting posture, so
@@ -93,7 +105,7 @@ class ArmChain:
 
     # ------------------------------------------------------------------ forearm-led pose
     def pose(self, s, flexion, lean_in=0.0, lean_forward=0.0, flare=30.0, palm_yaw=0.0, wrist_extension=0.0,
-             level_handle=True, handle_yaw=None, way=0.0):
+             level_handle=True, handle_yaw=None, way=0.0, room=None):
         """World rotations and head positions for one arm.
 
         ``flexion`` elbow flexion about the hinge; ``lean_in``/``lean_forward`` tilt of the forearm from vertical
@@ -103,15 +115,27 @@ class ArmChain:
         positive: thumb end back, as the palms turn towards each other). How the hand lies on the handle differs from hand to hand; the handle is what the
         exercise prescribes, and the forearm turns as far as this hand needs.
         ``way``: 0 while the arm is raised ... 1 while it is lowered; only a girdle that was given a load tells them apart.
+        ``room``: turn of the trunk from standing (3x3, armature space). All directions are the room's (a load is balanced against gravity, not against the chest); the
+        result is in the frame of the trunk as it stands, see :func:`carried`.
         """
-        d = self.side[s]
+        Qh, f_t = self.press_turn(s, flexion, lean_in, lean_forward, flare)
+        if room is None:
+            return self._finish(s, Qh, f_t, flexion, palm_yaw, wrist_extension, level_handle, handle_yaw, way)
+        M = self.side[s]["M"]
+        R = M @ np.asarray(room, float) @ M.T
+        return self._finish(s, R.T @ Qh, R.T @ f_t, flexion, palm_yaw, wrist_extension, level_handle, handle_yaw, way, R)
+
+    def press_turn(self, s, flexion, lean_in=0.0, lean_forward=0.0, flare=30.0):
+        """(turn of the upper arm from standing, direction of the forearm) in the room, space of the side, for the values of :meth:`pose`."""
         ti, tf = math.tan(math.radians(lean_in)), math.tan(math.radians(lean_forward))
         f_t = unit(np.array([tf, 1.0, -ti]))
         q = math.radians(flare)
         g = np.array([-math.cos(q), 0.0, math.sin(q)])           # direction of the lateral epicondyle
-        f_r = self.forearm_rest_dir(s, flexion)
-        Qh = frame(f_t, g) @ frame(f_r, d["h"]).T                # keeps the hinge-to-forearm angle exactly
-        return self._finish(s, Qh, f_t, flexion, palm_yaw, wrist_extension, level_handle, handle_yaw, way)
+        return frame(f_t, g) @ frame(self.forearm_rest_dir(s, flexion), self.side[s]["h"]).T, f_t      # keeps the hinge-to-forearm angle exactly
+
+    def elevation_of(self, s, Qh):
+        """Elevation of the upper arm from hanging, degrees, for its turn ``Qh``."""
+        return math.degrees(math.acos(float(np.clip(-(Qh @ self.side[s]["u"])[1], -1, 1))))
 
     # ------------------------------------------------------------------ upper-arm-led pose
     def reach(self, s, flexion, elevation, plane=0.0, crease=0.0, palm=None, palm_yaw=0.0, wrist_extension=0.0, level_handle=True, handle_yaw=None, way=0.0,

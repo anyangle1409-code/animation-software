@@ -1,5 +1,6 @@
 """Recorded references: read exactly, compared fairly, never the source of a movement."""
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -105,6 +106,34 @@ def test_a_reference_is_never_taken_as_a_source():
         rc.refuse({"origin": "reference"}, "this tool")
 
 
+def test_every_tool_that_makes_something_from_a_movement_asks_first(tmp_path, monkeypatch):
+    """Export, played form, hands of another movement and flesh: none of them starts from a recorded reference."""
+    import importlib.util
+    from types import SimpleNamespace
+    from hgpt_engine.export import export_case
+    tools = Path(__file__).resolve().parent.parent / "tools"
+
+    def tool(name):
+        spec = importlib.util.spec_from_file_location(name, tools / f"{name}.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+    reference = {"origin": "reference", "equipment": {}, "frames": []}
+    case = SimpleNamespace(motion=reference, stage=SimpleNamespace(runtime=None))
+    with pytest.raises(rc.ReferenceProblem):
+        export_case(case, tmp_path / "x.glb")
+    build = tool("build_runtime")
+    monkeypatch.setattr(build.Case, "load", lambda p: case)
+    with pytest.raises(rc.ReferenceProblem):
+        build.main(["case.json", str(tmp_path / "x.npz")])
+    (tmp_path / "motion.json").write_text(json.dumps(reference))
+    with pytest.raises(rc.ReferenceProblem):
+        tool("generate_motion").take_hands(tmp_path, tmp_path, [])
+    source = (tools / "solve_tissue.py").read_text()
+    assert source.index("refuse(m,") < source.index("make_evaluator(pkg"), "before anything is solved"
+    assert not list(tmp_path.glob("x.*"))
+
+
 def test_only_surfaces_recorded_point_by_point_are_used(sk, tmp_path):
     clip = recording(tmp_path / "a", sk, lift(sk), extra=[("body", 10), ("hair", 7)])
     np.save(tmp_path / "a" / "rest_body.npy", np.zeros((10, 3)))
@@ -161,3 +190,16 @@ def test_the_turn_of_a_frame_survives_the_round_trip(sk):
     R = axis_angle([0.3, -0.5, 0.8], 200)
     assert np.allclose(rc.nearest_rotation(R * 1.3), R)
     assert abs(np.linalg.norm(to_quat_wxyz(R)) - 1) < 1e-12
+
+
+def test_a_clip_that_stands_elsewhere_is_the_same_movement(sk, tmp_path):
+    """The whole model lifted by 33 mm and moved aside is not a lifted shoulder."""
+    a, _ = rc.motion_of(recording(tmp_path / "a", sk, lift(sk, 60, 21), 21), sk, "press", "x", {})
+    root = np.eye(4)
+    root[:3, 3] = [0.4, -0.1, 0.033]
+    clip = recording(tmp_path / "b", sk, lift(sk, 60, 21), 21)
+    clip.bones = root @ clip.bones
+    np.savez(tmp_path / "b" / "things.npz", **{k: (root @ v if k.startswith("M|") else v) for k, v in np.load(tmp_path / "b" / "things.npz").items()})
+    b, notes = rc.motion_of(clip, sk, "press", "y", {})
+    assert notes["bones_that_leave_their_joint_mm"]
+    assert max(abs(r["largest_difference"]) for r in cmp.compare(sk, a, b)["rows"]) < 0.11

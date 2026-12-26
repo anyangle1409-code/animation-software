@@ -43,15 +43,16 @@ class BodyChain:
         self.foot = (float(heel), float(toes))
         self._start = np.zeros(2)
 
-    def trunk(self, lean, lumbar=0.0, neck=0.0, shift=(0.0, 0.0)):
-        """Movement of pelvis, spine, neck and head from standing: {bone: 4x4 in armature space}. ``shift``: (forward, down) of the middle of the hips, metres."""
+    def trunk(self, lean, lumbar=0.0, neck=0.0, shift=(0.0, 0.0), extra=None):
+        """Movement of pelvis, spine, neck and head from standing: {bone: 4x4 in armature space}. ``shift``: (forward, down) of the middle of the hips, metres.
+        ``extra``: {bone: further turn against the bone below it, degrees}, for example from :mod:`upper_back`."""
         a, H = self.side_axis, lambda b: self.rest[b][:3, 3]
         T = np.eye(4)
         T[:3, 3] = np.asarray(self.sk.forward, float) * shift[0] - np.asarray(self.sk.up, float) * shift[1]
         out = {"pelvis": T @ _about(a, lean - lumbar, self.hip)}
         last = "pelvis"
         for b, k in SPINE + tuple((b, -k) for b, k in NECK):
-            out[b] = out[last] @ _about(a, k * (lumbar if b.startswith("spine") else neck), H(b))
+            out[b] = out[last] @ _about(a, k * (lumbar if b.startswith("spine") else neck) + (extra or {}).get(b, 0.0), H(b))
             last = b
         return out
 
@@ -64,7 +65,7 @@ class BodyChain:
             heads.update(h)
         return world, heads, info
 
-    def solve(self, q, pose_of, loads=()):
+    def solve(self, q, pose_of, loads=(), extra=None):
         """World rotations, heads and a report for the values ``q``.
 
         ``pose_of(world, heads, D)``: the complete pose with arms on this trunk; ``loads``: [(share of the body's mass, function of the trunk's movement -> point)]."""
@@ -73,7 +74,7 @@ class BodyChain:
         want = self.weight0 + q["weight_forward"] * (self.foot[1] - self.foot[0])
 
         def at(x):
-            D = self.trunk(q["trunk_lean"], q["lumbar_flexion"], q["neck_extension"], x)
+            D = self.trunk(q["trunk_lean"], q["lumbar_flexion"], q["neck_extension"], x, extra)
             world, heads, info = self._legs(D)
             for b, T in D.items():
                 world[b] = T[:3, :3] @ self.rest[b][:3, :3]

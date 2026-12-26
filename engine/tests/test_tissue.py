@@ -204,3 +204,19 @@ def test_standing_creases_fade_in_the_crook_of_a_closing_elbow_only():
     assert (share[90][1:] == 0).all()                                          # neither the tip of the elbow nor the biceps loses its shape
     me.opt = {**DEFAULTS, **V03}
     assert (ShoulderTissue.crook(me, closed(90)) == 0).all()                    # v0.3 stays as it was
+
+
+def test_a_point_in_the_flesh_of_the_wrong_wall_follows_its_neighbours():
+    a, ta = box((0, 0, 0), (.05, .05, .20))
+    b, tb = box((.054, 0, 0), (.10, .05, .20))
+    V, T = np.vstack([a, b]), np.vstack([ta, tb + len(a)])
+    L = lt.Lattice(V, T, (-.02, -.02, -.02), (.12, .07, .22), h=.010, sub=5)
+    right = L.locate(V, -mo.vertex_normals(V, T))
+    E = mo.edges_of(T)
+    same, moved = L.agree(V, right, E)
+    assert len(moved) == 0 and np.array_equal(same, right)                         # nothing happens where all is well
+    i = int(np.argmin(np.linalg.norm(a - [.05, .025, .10], axis=1)))
+    wrong = right.copy()
+    wrong[i] = L.locate(np.array([[.060, .025, .10]]))[0]
+    cell, moved = L.agree(V, wrong, E)
+    assert moved.tolist() == [i] and L.centre[cell[i], 0] < .052

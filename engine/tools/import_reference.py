@@ -35,8 +35,9 @@ def main(a):
         raise SystemExit(f"not imported: {e}") from None
     use, stand, left = rc.surfaces(clip, pkg)
     notes |= {"same_source_file": pkg.meta.get("source_sha256") == clip.info["source_sha256"], "surfaces": list(use), "standing_surfaces": list(stand), "surfaces_left_out": left}
-    files["_motion.json"].write_text(json.dumps(motion))
-    files["_notes.json"].write_text(json.dumps(notes, indent=1))
+    text = {"_motion.json": json.dumps(motion), "_notes.json": json.dumps(notes, indent=1)}      # both can be written, or neither is
+    for k, v in text.items():
+        files[k].write_text(v)
     out.write_text(json.dumps({"label": opt.get("label", f"reference: {clip.info['source_file']}"), "version": "reference", "reference": True, "package": str(Path(package).resolve()), "adapter": adapter,
                                "profile": str(Path(profile).resolve()), "equipment": equipment, "motion": str(files["_motion.json"].resolve()), "followers": "rest", "hidden": "model",
                                "recorded": use, "recorded_rest": stand}, indent=1))

@@ -1,0 +1,33 @@
+{
+ "id": "hgpt_evidence_v3",
+ "format": "hgpt.evidence/1",
+ "status": "UNVERIFIED_AGAINST_FULL_TEXT",
+ "extends": "hgpt_evidence_v2",
+ "records": [
+  {
+   "id": "finger_web_position",
+   "role": "calibration",
+   "title": "Position and slope of the normal skin web between the fingers",
+   "authors": "surgical descriptions of the normal web (three texts)",
+   "year": "various",
+   "location": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5115922; https://musculoskeletalkey.com/syndactyly/; https://www.ncbi.nlm.nih.gov/books/NBK557704/",
+   "method": "descriptive anatomy",
+   "population": "not stated",
+   "movement": "none",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "open hand",
+   "convention": "seen from the side of the finger",
+   "angle_type": "-",
+   "values": {
+    "slope_deg": 45,
+    "palm_side_edge": "about the middle of the first finger bone",
+    "other_text": "about two thirds of the length of the first finger bone"
+   },
+   "variability": "not in the excerpts; the texts disagree between one half and two thirds of the first bone",
+   "applicability": "where fingers that a model has joined by skin should part; one half is used, the other texts would part them less",
+   "confidence": "medium",
+   "access": "search-engine excerpts; the full texts could not be opened in this session"
+  }
+ ]
+}

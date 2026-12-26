@@ -129,3 +129,33 @@ def test_the_elbow_turns_one_ulna_in_front_of_its_back():
     near = oval(0.036, 0.060)
     assert ad.elbow_place(near, 1.0, r) == (0.0, (near[:, 0].min(), near[:, 0].max()))
     assert ad.elbow_place(q, 1.0, ad.RULES["v3"]) == (0.0, (q[:, 0].min(), q[:, 0].max()))
+
+
+def test_a_calibration_is_carried_over_only_to_the_same_skeleton(monkeypatch):
+    import copy
+    import types
+
+    import synthetic
+    from hgpt_engine import adapter as ad
+    known = synthetic.calibrated()
+    pkg = types.SimpleNamespace(meta={"source_sha256": "new"})
+    monkeypatch.setattr(ad, "RestSurface", lambda *a: None)
+    monkeypatch.setattr(ad, "validate_landmarks", lambda *a: [])
+
+    def carried(change=lambda sk: None, sex=known.meta["sex"]):
+        sk = copy.deepcopy(known)
+        sk.landmarks = {}
+        change(sk)
+        monkeypatch.setattr(ad, "_skeleton_from_package", lambda *a: sk)
+        return ad.carry_calibration(pkg, {"sex": sex, "model": "later"}, known)[0]
+    sk = carried()
+    assert sk.landmarks == known.landmarks and sk.meta["source_sha256"] == "new" and sk.meta["adapter"] == "later"
+
+    def moved(sk):
+        sk.bones["scapula_l"].rest[0, 3] += 0.0005
+    with pytest.raises(ValueError, match="moved: scapula_l"):
+        carried(moved)
+    with pytest.raises(ValueError, match="missing: scapula_l"):
+        carried(lambda sk: sk.bones.pop("scapula_l"))
+    with pytest.raises(ValueError, match="sex"):
+        carried(sex="female")

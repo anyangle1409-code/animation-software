@@ -46,7 +46,7 @@ DEFAULTS = {
     "crook_reach": (0.25, 0.44),           # so far round the joint, as shares of the upper arm's length: fully within the first, not at all beyond the second
     "relief": 2.5, "relief_floor": 0.35,   # how fast the relief on the skin fades as the muscle below is pulled long, and the least share that also counts over tendons
 }
-V03 = {"fade": (0.20, 0.36), "bursa_side_deg": 360.0, "taut": 1.0, "cut_fade_m": None, "crook_deg": None, "relief": 0.0, "settle": 0, "steady": 0.0}      # what v0.3 did: gliding all round the shaft, no tension, muscles active up to the cut
+V03 = {"fade": (0.20, 0.36), "bursa_side_deg": 360.0, "taut": 1.0, "cut_fade_m": None, "crook_deg": None, "relief": 0.0, "settle": 0, "steady": 0.0, "neighbours_vote": False}      # what v0.3 did: gliding all round the shaft, no tension, muscles active up to the cut
 
 
 def smoothstep(x, a, b):
@@ -319,6 +319,11 @@ class ShoulderTissue:
         idx, cell = idx[near], cell[near]
         if not len(idx):                                         # a shoe, for example
             return Owned(idx, w[idx], None, lat.blend, np.zeros(0), P[idx])
+        if self.opt.get("neighbours_vote", True):
+            at = np.full(len(P), -1)
+            at[idx] = np.arange(len(idx))
+            E = at[mo.edges_of(np.asarray(tris))]
+            cell, self.reattached = lat.agree(P[idx], cell, E[(E >= 0).all(1)])
         W = lat.embed(P[idx], cell)
         return Owned(idx, w[idx], W, lat.blend, smoothstep(x[idx], 0, 2.0 * h), P[idx])
 

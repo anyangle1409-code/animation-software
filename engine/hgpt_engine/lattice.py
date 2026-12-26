@@ -121,6 +121,40 @@ class Lattice:
             out[todo] = self.label[tuple(nz[i].T)] - 1
         return out
 
+    def agree(self, X, cell, edges, steps=6, rounds=4):
+        """Cells of surface points after a vote of their neighbours on the skin.
+
+        Where two walls lie against each other a point can land in the flesh of the wrong wall. Then the way through the tissue to the cells of most of its neighbours is long
+        (more than ``steps`` cells); such a point takes over the cell of its nearest neighbour among them. Returns (cells, points changed)."""
+        _, sp, _, _ = _scipy()
+        cell, edges = np.array(cell), np.asarray(edges, int).reshape(-1, 2)
+        A = (self.adj.astype(np.int32) + sp.identity(len(self.cells), dtype=np.int32, format="csr")).tocsr()
+        X, moved = np.asarray(X, float), set()
+        for _ in range(rounds):
+            used, inv = np.unique(cell, return_inverse=True)
+            near = sp.identity(len(self.cells), format="csr", dtype=np.int32)[used]
+            for _ in range(steps):
+                near = (near @ A).tocsr()
+                near.data[:] = 1
+            linked = np.asarray(near[inv[edges[:, 0]], cell[edges[:, 1]]]).ravel() > 0
+            both = np.bincount(edges.ravel(), minlength=len(cell))
+            bad = np.bincount(edges[~linked].ravel(), minlength=len(cell))
+            lost = np.where(2 * bad > both)[0]
+            if not len(lost):
+                break
+            new = cell.copy()
+            for v in lost:
+                e = edges[(edges == v).any(1) & ~linked]
+                n = np.where(e[:, 0] == v, e[:, 1], e[:, 0])
+                n = n[~np.isin(n, lost)]
+                if len(n):
+                    new[v] = cell[n[np.argmin(np.linalg.norm(X[n] - X[v], axis=1))]]
+                    moved.add(int(v))
+            if np.array_equal(new, cell):
+                break
+            cell = new
+        return cell, np.array(sorted(moved), int)
+
     def embed(self, X, cell, radius=1.9, detour=1):
         """Sparse matrix W with x(X) = W @ node_positions: smooth, exact for every affine motion.
 

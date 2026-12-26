@@ -35,3 +35,11 @@ def test_a_conflict_without_evidence_is_never_called_decided():
 
 def test_the_document_is_current():
     assert subprocess.run([sys.executable, str(ROOT / "tools" / "rule_table.py"), "--check"]).returncode == 0
+
+
+def test_every_rule_taken_over_points_to_one_of_ours():
+    d = json.loads((ROOT / "data" / "rule_register_v1.json").read_text())
+    ours, rows = {r["id"] for r in d["rules"]}, d["taken_over"]["rules"]
+    assert len({r["their_rule"] for r in rows}) == len(rows) == 54
+    for r in rows:
+        assert (r["our_rule"] in ours) if r["result"] in ("adopted", "same as ours", "see the conflicts") else r["note"] or r["result"] == "facts of one model", r["their_rule"]

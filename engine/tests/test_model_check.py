@@ -182,3 +182,15 @@ def test_the_file_itself_is_read_when_it_is_there(tmp_path):
     f.write_bytes(b"another rig")
     got = answers(mc.check_model(pkg, adapter(prof, source_sha256=sha), source=f))
     assert got["model.source"]["level"] == "warn" and got["model.package"]["level"] == "fail"
+
+
+@pytest.mark.parametrize("sheet, level", [(0.008, "fail"), (None, "ok")])
+def test_fingers_joined_almost_to_the_tip_are_found(tmp_path, sheet, level):
+    pytest.importorskip("scipy")
+    from hgpt_engine.checks import CheckList
+    from test_finger_webs import hand
+    sk, pkg = hand(tmp_path / "hand", sheet)
+    cl = CheckList("model", "hands", "")
+    mc._fingers(cl, pkg, {}, sk, pkg.body.co, lambda **q: mc.Coverage(mc.FULL, {k: (v, v) for k, v in q.items()}, includes=["hands"]))
+    assert [(r["id"], r["level"]) for r in cl.rows] == [("model.fingers", level)] * 2
+    assert sheet is None or "index-middle" in cl.rows[0]["problem"] and "--fingers" in cl.rows[0]["problem"]

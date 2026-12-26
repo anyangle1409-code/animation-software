@@ -289,12 +289,32 @@ def surface_net(f, lo, hi, h):
     return P, np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
 
 
+def write_skin(path, sk, P, T, W, name):
+    """One skin with bone weights ``W`` (points x bones in the skeleton's order) as a model package without shape keys."""
+    import json
+    from pathlib import Path
+    W = np.maximum(W, 0)
+    W /= W.sum(1, keepdims=True)
+    r, g = np.nonzero(W > 1e-4)
+    w = W[r, g] / np.bincount(r, W[r, g])[r]
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    bones = [{"name": n, "parent": b.parent, "deform": True, "length": 0.1, "matrix_local": b.rest.tolist(), "inherit_rotation": True, "inherit_scale": "FULL", "use_local_location": True,
+              "use_connect": False, "rotation_mode": "XYZ", "constraints": []} for n, b in sk.bones.items()]
+    p = "m0_"
+    np.savez(path / "package.npz", **{p + "co": P, p + "loop_v": T.ravel(), p + "poly_start": np.arange(len(T)) * 3, p + "poly_total": np.full(len(T), 3), p + "poly_smooth": np.zeros(len(T), bool),
+                                      p + "poly_mat": np.zeros(len(T), int), p + "w_start": np.concatenate([[0], np.cumsum(np.bincount(r, minlength=len(P)))]), p + "w_group": g, p + "w_val": w})
+    meta = {"format": "hgpt.model_package/1", "name": name, "source_file": "", "source_sha256": "", "blender": "", "armature": "R", "armature_matrix_identity": True, "armature_action": None,
+            "bones": bones, "bone_drivers": [], "privacy": "synthetic",
+            "meshes": [{"index": 0, "name": "skin", "role": "body", "vertices": len(P), "polygons": len(T), "vertex_groups": list(sk.bones), "smooth_polygons": 0, "custom_normals": False, "modifiers": [], "materials": [],
+                        "shape_keys": None, "uv": False}]}
+    (path / "package.json").write_text(json.dumps(meta))
+
+
 def upper_body(path=None, h=0.011, web=0.045, sk=None):
     """Trunk and both arms of the ``calibrated`` skeleton as one skin whose arms are joined to the trunk by a web down to well below the armpit, as standing
     models usually have it. Returns (skeleton, points, triangles) and, with ``path``, writes it as a model package with plain bone weights whose shoulder bones
     also reach over the trunk (as on a real rig)."""
-    import json
-    from pathlib import Path
     sk = sk or calibrated()
     pose = sk.fk({})
     J = {(n, s): sk.landmark_world(pose, f"{n}_{s}") for n in ("GH", "EJC", "WJC") for s in "RL"}
@@ -324,9 +344,8 @@ def upper_body(path=None, h=0.011, web=0.045, sk=None):
     P, T = surface_net(f, (-0.53, -0.16, 0.86), (0.53, 0.17, 1.58), h)
     if path is None:
         return sk, P, T
-    names = list(sk.bones)
-    W = np.zeros((len(P), len(names)))
-    ix = {n: i for i, n in enumerate(names)}
+    ix = {n: i for i, n in enumerate(sk.bones)}
+    W = np.zeros((len(P), len(ix)))
     tr = np.maximum(trunk(P), 0)
     W[:, ix["spine_03"]] = 1
     for s in "RL":
@@ -340,20 +359,5 @@ def upper_body(path=None, h=0.011, web=0.045, sk=None):
         for n, w in (("upperarm", limb * (1 - fore)), ("forearm", limb * fore), ("scapula", blade)):
             W[:, ix[sk.side_bone(n, s)]] += w
         W[:, ix["spine_03"]] -= limb + blade
-    W = np.maximum(W, 0)
-    W /= W.sum(1, keepdims=True)
-    r, g = np.nonzero(W > 1e-4)
-    w = W[r, g] / np.bincount(r, W[r, g])[r]
-    path = Path(path)
-    path.mkdir(parents=True, exist_ok=True)
-    bones = [{"name": n, "parent": b.parent, "deform": True, "length": 0.1, "matrix_local": b.rest.tolist(), "inherit_rotation": True, "inherit_scale": "FULL", "use_local_location": True,
-              "use_connect": False, "rotation_mode": "XYZ", "constraints": []} for n, b in sk.bones.items()]
-    p = "m0_"
-    np.savez(path / "package.npz", **{p + "co": P, p + "loop_v": T.ravel(), p + "poly_start": np.arange(len(T)) * 3, p + "poly_total": np.full(len(T), 3), p + "poly_smooth": np.zeros(len(T), bool),
-                                      p + "poly_mat": np.zeros(len(T), int), p + "w_start": np.concatenate([[0], np.cumsum(np.bincount(r, minlength=len(P)))]), p + "w_group": g, p + "w_val": w})
-    meta = {"format": "hgpt.model_package/1", "name": "synthetic upper body", "source_file": "", "source_sha256": "", "blender": "", "armature": "R", "armature_matrix_identity": True, "armature_action": None,
-            "bones": bones, "bone_drivers": [], "privacy": "synthetic",
-            "meshes": [{"index": 0, "name": "skin", "role": "body", "vertices": len(P), "polygons": len(T), "vertex_groups": names, "smooth_polygons": 0, "custom_normals": False, "modifiers": [], "materials": [],
-                        "shape_keys": None, "uv": False}]}
-    (path / "package.json").write_text(json.dumps(meta))
+    write_skin(path, sk, P, T, W, "synthetic upper body")
     return sk, P, T

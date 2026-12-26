@@ -55,7 +55,7 @@ def fit(clip, sk):
     out = {"missing": [n for n in sk.order if n not in at], "extra": [n for n in clip.names if n not in sk.bones]}
     shift = [float(np.linalg.norm(clip.rest[at[n], :3, 3] - sk.bones[n].rest[:3, 3]) * 1000) for n in both]
     turn = [float(rotation_angle(nearest_rotation(clip.rest[at[n], :3, :3]).T @ sk.bones[n].rest[:3, :3])) for n in both]
-    out["shift_mm"], out["turn_deg"] = [round(max(shift), 4), both[int(np.argmax(shift))]], [round(max(turn), 4), both[int(np.argmax(turn))]]
+    out["shift_mm"], out["turn_deg"] = [round(float(max(shift)), 4), both[int(np.argmax(shift))]], [round(float(max(turn)), 4), both[int(np.argmax(turn))]]
     out["same"] = not out["missing"] and max(shift) <= SHIFT_MM and max(turn) <= TURN_DEG
     return out
 
@@ -86,8 +86,8 @@ def poses_to_frames(clip, sk):
             if np.linalg.norm(B[k, :3, 3]) > 1e-7:
                 frames[k]["loc"][n] = [float(v) for v in B[k, :3, 3]]
     grown = {n: float(np.abs(size[:, at[n]] / np.linalg.norm(clip.rest[at[n], :3, :3], axis=0) - 1).max()) for n in sk.order}
-    return frames, {"skeleton": f, "bones_that_leave_their_joint_mm": {n: round(v, 2) for n, v in sorted(slip.items(), key=lambda q: -q[1]) if v > 0.05},
-                    "bones_that_change_size": {n: round(v, 4) for n, v in grown.items() if v > 1e-4}}
+    return frames, {"skeleton": f, "bones_that_leave_their_joint_mm": {n: round(float(v), 2) for n, v in sorted(slip.items(), key=lambda q: -q[1]) if v > 0.05},
+                    "bones_that_change_size": {n: round(float(v), 4) for n, v in grown.items() if v > 1e-4}}
 
 
 def dumbbell_frame(P):
@@ -135,7 +135,7 @@ def dumbbells(clip, sk, definition):
         if A[0, :, 1] @ np.asarray(sk.up, float) < 0:
             A = A * np.array([-1.0, -1.0, 1.0])
         scale = np.linalg.norm(M[0, :3, :3], axis=0)
-        noted[name] = {"hand": s, "size_mm": [round(float(v) * 1000, 1) for v in size * np.abs(F.T @ scale)] if np.ptp(scale) > 1e-6 else [round(float(v) * 1000 * scale[0], 1) for v in size]}
+        noted[name] = {"hand": s, "size_mm": [round(float(v) * 1000, 1) for v in size * np.abs(F.T @ scale)] if np.ptp(scale) > 1e-6 else [round(float(v * 1000 * scale[0]), 1) for v in size]}
         out[s] = {"definition": {**definition, "id": f"dumbbell_{s}", "hand": s},
                   "frames": [{"centre": X[k].tolist(), "axis": A[k, :, 2].tolist(), "rotation": [float(v) for v in to_quat_wxyz(A[k])]} for k in range(clip.n)]}
     return out, noted

@@ -181,6 +181,8 @@ def test_a_thinner_arm_loses_volume_and_gets_a_step(body):
         return X - (0.15 * ((u > 0.4) & (u < 1.05) & (d < 0.075)))[:, None] * r
     q = rows(make, thin)
     assert q[k]["value"] == pytest.approx((1 - 0.85 ** 2) * 100, abs=3) and q[k]["level"] == "fail"
+    g = ("shape.girth.upper", "right")
+    assert abs(base[g]["value"]) < 3 and base[g]["level"] == "ok" and q[g]["value"] == pytest.approx(-15, abs=2) and q[g]["level"] == "fail"
     assert q["shape.volume.upper_arm", "left"]["value"] == pytest.approx(base["shape.volume.upper_arm", "left"]["value"], abs=0.2)
 
     def groove(t, X, pose):

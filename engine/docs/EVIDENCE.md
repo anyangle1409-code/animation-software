@@ -785,4 +785,24 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 | What it says about a standing dumbbell press | how the bend is shared between the chest of the rig and the base of its neck |
 | Confidence | low |
 
+### Position and slope of the normal skin web between the fingers
+
+`finger_web_position` · **SIZE: used to build the rib cage and the shoulder blade**
+
+| | |
+|---|---|
+| Authors | surgical descriptions of the normal web (three texts) |
+| Year | various |
+| Where | https://pmc.ncbi.nlm.nih.gov/articles/PMC5115922; https://musculoskeletalkey.com/syndactyly/; https://www.ncbi.nlm.nih.gov/books/NBK557704/ |
+| How it was measured | descriptive anatomy |
+| Who | not stated |
+| Movement | none |
+| Load | none |
+| Zero position | open hand |
+| Angle convention | seen from the side of the finger |
+| Values | `slope_deg` 45; `palm_side_edge` about the middle of the first finger bone; `other_text` about two thirds of the length of the first finger bone |
+| Spread | not in the excerpts; the texts disagree between one half and two thirds of the first bone |
+| What it says about a standing dumbbell press | where fingers that a model has joined by skin should part; one half is used, the other texts would part them less |
+| Confidence | medium |
+
 <!-- end of sources -->

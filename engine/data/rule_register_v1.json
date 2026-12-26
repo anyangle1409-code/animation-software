@@ -4,7 +4,6 @@
  "status": "DRAFT",
  "note": "Every rule of movement and shape the engine works with. basis: definition = follows from what the thing is; published = a published finding, read from excerpts; assumption = chosen, reason given in the code. sources: records of the evidence register. Rules of other development sessions enter through tools/import_a41.py and are listed here once they were tested.",
  "waiting": [
-  "rules of the male development (a41 to a43)",
   "rules of the female handover package"
  ],
  "rules": [
@@ -685,6 +684,409 @@
    "controlled_test": "none possible",
    "decision": "a question of technique, set in the exercise file",
    "status": "open: technique, for the owner"
+  },
+  {
+   "id": "shoulder_rise_range",
+   "about": "how far the shoulder joint must rise in a press",
+   "one": {
+    "who": "male handover package",
+    "says": "25 to 75 mm from bottom to top"
+   },
+   "other": {
+    "who": "engine",
+    "says": "17 and 18 mm; all other limits of the package are met"
+   },
+   "evidence": [
+    "ludewig_reynolds_2009_clavicle",
+    "sahara_2007_clavicle_ac"
+   ],
+   "controlled_test": "the package's own comparison script run on the engine's press",
+   "decision": "movement left as it is: the 25 mm are worked out, not measured, for a press that starts lower; the collarbone's lift lies inside the published range. The missed limit stays reported",
+   "status": "open: no measurement of the joint's rise in a dumbbell press was found"
+  },
+  {
+   "id": "trunk_lean",
+   "about": "trunk during a press",
+   "one": {
+    "who": "male handover package",
+    "says": "leans at most 2 degrees"
+   },
+   "other": {
+    "who": "engine",
+    "says": "hips and lower back still, upper back bends backwards 9 to 10 degrees"
+   },
+   "evidence": [
+    "edmondston_2012_arm_elevation",
+    "mckean_2015_overhead_press"
+   ],
+   "controlled_test": "the same press made with and without it",
+   "decision": "engine's rule kept: both studies saw the upper back move, with a normal lower back",
+   "status": "decided"
+  },
+  {
+   "id": "blade_turns_out",
+   "about": "outward turn of the shoulder blade",
+   "one": {
+    "who": "press made by hand for the male model (a43, K3v1)",
+    "says": "about 1 degree"
+   },
+   "other": {
+    "who": "engine",
+    "says": "about 1 degree the same way"
+   },
+   "evidence": [
+    "mcclure_2001_scapula"
+   ],
+   "controlled_test": "both measured with the same axes",
+   "decision": "none: people measured without a load turn it out much further (24 degrees on average, with a wide spread); neither movement reaches the average",
+   "status": "open: a known gap of both movements"
+  },
+  {
+   "id": "elbow_sideways_male",
+   "about": "sideways bend of the elbow in the male reference",
+   "one": {
+    "who": "press made by hand for the male model (a43, K3v1)",
+    "says": "3 degrees off the plane, by the package's own measure"
+   },
+   "other": {
+    "who": "engine's measure of the same movement",
+    "says": "33 to 56 degrees on the way up, against the elbow axis of the standing model"
+   },
+   "evidence": [
+    "vanroy_2005_carrying"
+   ],
+   "controlled_test": "the same bones measured in both ways",
+   "decision": "not settled which turn of the upper arm the reference means; the engine's own press bends about one fixed axis by either measure",
+   "status": "open: question for the model session"
   }
- ]
+ ],
+ "taken_over": {
+  "from": "handover package of the male model (a43)",
+  "rules": [
+   {
+    "their_rule": "U-CONV-01",
+    "result": "same as ours",
+    "our_rule": "skeleton.isb",
+    "note": "the chest landmarks lie elsewhere (up to 56 mm), so angles against the chest are compared as changes only"
+   },
+   {
+    "their_rule": "U-GIRDLE-01",
+    "result": "see the conflicts",
+    "our_rule": "girdle.on_the_ribs",
+    "note": "their curves come from the study that judges our movement; they serve as a second comparison, not as a source"
+   },
+   {
+    "their_rule": "U-GIRDLE-02",
+    "result": "same as ours",
+    "our_rule": "skeleton.lengths",
+    "note": ""
+   },
+   {
+    "their_rule": "U-GIRDLE-03",
+    "result": "same as ours",
+    "our_rule": "girdle.on_the_ribs",
+    "note": ""
+   },
+   {
+    "their_rule": "U-GIRDLE-04",
+    "result": "same as ours",
+    "our_rule": "girdle.collarbone",
+    "note": "our press stays inside their range"
+   },
+   {
+    "their_rule": "U-GIRDLE-05",
+    "result": "same as ours",
+    "our_rule": "girdle.rhythm",
+    "note": ""
+   },
+   {
+    "their_rule": "U-CONTACT-01",
+    "result": "same as ours",
+    "our_rule": "girdle.on_the_ribs",
+    "note": "their tolerance is 4 mm on lines of points; ours looks at the whole inner face"
+   },
+   {
+    "their_rule": "U-ELBOW-01",
+    "result": "same as ours",
+    "our_rule": "elbow.hinge",
+    "note": "measured in different ways, see the conflict"
+   },
+   {
+    "their_rule": "U-ELBOW-02",
+    "result": "same as ours",
+    "our_rule": "elbow.axis",
+    "note": "their angle is taken between rig bones, ours between joint centres"
+   },
+   {
+    "their_rule": "U-FOREARM-01",
+    "result": "same as ours",
+    "our_rule": "forearm.turn",
+    "note": ""
+   },
+   {
+    "their_rule": "U-WRIST-01",
+    "result": "same as ours",
+    "our_rule": "hand.wrist",
+    "note": ""
+   },
+   {
+    "their_rule": "U-VOLUME-01",
+    "result": "adopted",
+    "our_rule": "flesh.volume",
+    "note": "their girth bands are now a check (shape.girth)"
+   },
+   {
+    "their_rule": "U-SKIN-01",
+    "result": "same as ours",
+    "our_rule": "skin.slides",
+    "note": ""
+   },
+   {
+    "their_rule": "U-SKIN-02",
+    "result": "same as ours",
+    "our_rule": "skin.steady",
+    "note": ""
+   },
+   {
+    "their_rule": "U-SKIN-03",
+    "result": "same as ours",
+    "our_rule": "skin.slides",
+    "note": ""
+   },
+   {
+    "their_rule": "U-AXILLA-01",
+    "result": "same as ours",
+    "our_rule": "flesh.armpit",
+    "note": ""
+   },
+   {
+    "their_rule": "U-PEC-01",
+    "result": "same as ours",
+    "our_rule": "flesh.muscles",
+    "note": ""
+   },
+   {
+    "their_rule": "U-DELT-01",
+    "result": "same as ours",
+    "our_rule": "flesh.muscles",
+    "note": ""
+   },
+   {
+    "their_rule": "U-LAT-01",
+    "result": "same as ours",
+    "our_rule": "flesh.muscles",
+    "note": ""
+   },
+   {
+    "their_rule": "U-TRUNK-01",
+    "result": "see the conflicts",
+    "our_rule": "trunk.upper_back",
+    "note": ""
+   },
+   {
+    "their_rule": "U-TIME-01",
+    "result": "same as ours",
+    "our_rule": "skin.steady",
+    "note": ""
+   },
+   {
+    "their_rule": "X-CARRY-01",
+    "result": "same as ours",
+    "our_rule": "elbow.axis",
+    "note": "follows from each skeleton"
+   },
+   {
+    "their_rule": "X-BREAST-01",
+    "result": "same as ours",
+    "our_rule": "cloth.gives_way",
+    "note": ""
+   },
+   {
+    "their_rule": "X-SOFT-01",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "no thickness was given; the standing surface of each model decides"
+   },
+   {
+    "their_rule": "X-FRAME-01",
+    "result": "same as ours",
+    "our_rule": "skeleton.first",
+    "note": ""
+   },
+   {
+    "their_rule": "X-GIRDLE-01",
+    "result": "same as ours",
+    "our_rule": "girdle.rhythm",
+    "note": ""
+   },
+   {
+    "their_rule": "M-RIG-01",
+    "result": "facts of one model",
+    "our_rule": "",
+    "note": "kept in the adapter"
+   },
+   {
+    "their_rule": "M-RIG-02",
+    "result": "facts of one model",
+    "our_rule": "",
+    "note": "kept in the adapter"
+   },
+   {
+    "their_rule": "M-RIG-03",
+    "result": "facts of one model",
+    "our_rule": "",
+    "note": "kept in the adapter"
+   },
+   {
+    "their_rule": "M-RIG-04",
+    "result": "facts of one model",
+    "our_rule": "",
+    "note": "not used: the engine solves the contact itself"
+   },
+   {
+    "their_rule": "M-WEIGHT-01",
+    "result": "facts of one model",
+    "our_rule": "",
+    "note": ""
+   },
+   {
+    "their_rule": "M-KEYS-01",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "shapes sculpted for this one press"
+   },
+   {
+    "their_rule": "M-DEFORM-01",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "smoothing that hides faults"
+   },
+   {
+    "their_rule": "M-MESH-01",
+    "result": "facts of one model",
+    "our_rule": "",
+    "note": "both sides are solved separately"
+   },
+   {
+    "their_rule": "M-MESH-02",
+    "result": "adopted",
+    "our_rule": "flesh.armpit",
+    "note": "the cause of the web; opened on a copy"
+   },
+   {
+    "their_rule": "M-CLOTH-01",
+    "result": "facts of one model",
+    "our_rule": "",
+    "note": ""
+   },
+   {
+    "their_rule": "M-STAND-01",
+    "result": "facts of one model",
+    "our_rule": "",
+    "note": "decision of the owner"
+   },
+   {
+    "their_rule": "E-PRESS-01",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "timing of the reference; ours is set in the exercise file"
+   },
+   {
+    "their_rule": "E-PRESS-02",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "their lowest pose is deeper than they document themselves"
+   },
+   {
+    "their_rule": "E-PRESS-03",
+    "result": "see the conflicts",
+    "our_rule": "girdle.collarbone",
+    "note": ""
+   },
+   {
+    "their_rule": "E-PRESS-04",
+    "result": "same as ours",
+    "our_rule": "hand.power_grip",
+    "note": ""
+   },
+   {
+    "their_rule": "E-PRESS-05",
+    "result": "same as ours",
+    "our_rule": "weight.over_elbow",
+    "note": ""
+   },
+   {
+    "their_rule": "E-PRESS-06",
+    "result": "see the conflicts",
+    "our_rule": "trunk.upper_back",
+    "note": ""
+   },
+   {
+    "their_rule": "E-PRESS-07",
+    "result": "adopted",
+    "our_rule": "girdle.rhythm",
+    "note": "no claim is made outside it"
+   },
+   {
+    "their_rule": "E-PRESS-08",
+    "result": "same as ours",
+    "our_rule": "girdle.on_the_ribs",
+    "note": "the same limit is met here"
+   },
+   {
+    "their_rule": "T-01",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "a workaround by the package's own words"
+   },
+   {
+    "their_rule": "T-02",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "a workaround by the package's own words"
+   },
+   {
+    "their_rule": "T-03",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "a workaround by the package's own words"
+   },
+   {
+    "their_rule": "T-04",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "a workaround by the package's own words"
+   },
+   {
+    "their_rule": "T-05",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "a workaround by the package's own words"
+   },
+   {
+    "their_rule": "T-06",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "a workaround by the package's own words"
+   },
+   {
+    "their_rule": "T-07",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "a workaround by the package's own words"
+   },
+   {
+    "their_rule": "T-08",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "a workaround by the package's own words"
+   },
+   {
+    "their_rule": "T-09",
+    "result": "not adopted",
+    "our_rule": "",
+    "note": "a workaround by the package's own words"
+   }
+  ]
+ }
 }

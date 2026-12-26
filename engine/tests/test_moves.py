@@ -221,3 +221,16 @@ def test_solved_flesh_rides_on_the_trunk_and_goes_over_into_the_loins(tmp_path):
     assert np.allclose(st.positions(0)[idx], P, atol=1e-12)
     assert np.allclose(st.positions(1)[idx], P @ D[:3, :3].T + D[:3, 3], atol=1e-9)
     assert st.carried(pkg.body, 0) is None
+
+
+def test_skin_between_a_raised_arm_and_the_chest_is_carried_like_its_neighbours(tmp_path):
+    """Half on the arm and half on the chest: blended, two bones that point in opposite ways squash this skin flat, which must not spoil how it is carried."""
+    pkg = leaning_package(tmp_path)
+    st = Stage(pkg)
+    st.bases, st.n = [{"arm": axis_angle((0, 0, 1), 179.9), "pelvis": axis_angle((0, 0, 1), 9)}], 1
+    B = st.matrices(pkg.body, 0)[:, :, :3]
+    assert np.abs(np.linalg.det(B)).min() < 0.05, "the example has such skin"
+    D = st.ev.trunk_motion(st.pose(0))
+    on = np.where(np.isin(pkg.body.w_bone, [pkg.bone_index["pelvis"]]), pkg.body.w, 0).sum(1) == 0
+    M = st.carried(pkg.body, 0)[on]
+    assert on.any() and np.allclose(M, D[:3], atol=1e-9)

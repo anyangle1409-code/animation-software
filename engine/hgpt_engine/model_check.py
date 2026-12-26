@@ -26,7 +26,8 @@ FINGERS = [f"{f}_0{i}" for f in ("thumb", "index", "middle", "ring", "pinky") fo
 LENGTHS = {"upper arm": ("upperarm", "forearm"), "forearm": ("forearm", "hand"), "thigh": ("thigh", "shin"), "shin": ("shin", "foot")}
 # shares of the stature, from memory after de Leva 1996 (100 men, 15 women); her thigh ends at another hip point, so legs are compared as a whole
 SHARE = {"male": {"upper arm": 0.162, "forearm": 0.154, "leg": 0.492}, "female": {"upper arm": 0.159, "forearm": 0.152, "leg": 0.462}}
-LIMITS = {"stature_m": (1.4, 2.1), "floor_mm": (30, 200), "faces_deg": (35, 70), "pair_pct": (5, 20), "share_pct": 15, "far_m": 0.30, "shown_mm": (1.0, None), "same_bone_mm": (0.01, 1.0), "same_turn_deg": (0.01, 0.5)}
+LIMITS = {"stature_m": (1.4, 2.1), "floor_mm": (30, 200), "faces_deg": (35, 70), "pair_pct": (5, 20), "share_pct": 15, "far_m": 0.30, "shown_mm": (1.0, None), "same_bone_mm": (0.01, 1.0), "same_turn_deg": (0.01, 0.5), "web_mm": (12, 25)}
+HAND_POINTS = 200                             # a hand with fewer points has no fingers that could be followed
 
 
 def _seg(P, a, b):
@@ -80,6 +81,29 @@ def standing_surfaces(pkg, cfg):
     keys = {m.name: ev.key_values(m, pose) for m in pkg.meshes}
     S = skin_matrices(pkg, pose)
     return {m.name: apply(blend_matrices(m, S), m.with_keys(keys[m.name])) for m in pkg.meshes}, keys
+
+
+def _fingers(cl, pkg, cfg, sk, X, whole):
+    """Neighbouring fingers must be separate down to where a real web begins, otherwise they cannot close round a handle one by one."""
+    from . import finger_webs as fw
+    from .adapter import _skeleton_from_package
+    sk, me, lim = sk or _skeleton_from_package(pkg, cfg), pkg.body, LIMITS["web_mm"]
+    if not all(sk.side_bone(f"{f}_0{j}", s) in pkg.bone_index for f in fw.FINGERS for j in (1, 2, 3) for s in "RL"):
+        return                                                   # model.bones has said so already
+    for s, side in (("R", "right"), ("L", "left")):
+        own, tris = fw.hand_part(sk, s, pkg.bone_index, me.w_bone, me.w, me.tris)
+        if own.sum() < HAND_POINTS:
+            continue
+        what = dict(side=side, region="hand", unit="mm", expected=f"joined at most {lim[0]} mm beyond a real web", layer="mesh")
+        fr = fw.frame(sk, s)
+        try:
+            rows = fw.measure((X - fr["o"]) @ fr["R"].T, tris, own, fr)[0]
+        except ValueError as e:
+            cl.add("model.fingers", "Neighbouring fingers are separate down to the web", "warn", whole(vertices=int(own.sum())), problem=f"the fingers could not be followed: {e}", **what)
+            continue
+        k = max(rows, key=lambda q: rows[q]["beyond_the_web_mm"])
+        cl.add("model.fingers", "Neighbouring fingers are separate down to the web", grade(rows[k]["beyond_the_web_mm"], *lim), whole(vertices=int(own.sum())), value=rows[k]["beyond_the_web_mm"],
+               problem=f"{k} joined by skin almost to the tip; part them on a copy: adapt_copy.py --fingers yes", limits=lim, provisional=True, **what)
 
 
 def check_model(pkg, cfg, sk=None, shown=None, against=None, source=None, version=""):
@@ -168,6 +192,8 @@ def check_model(pkg, cfg, sk=None, shown=None, against=None, source=None, versio
         p, _ = mo.intersecting_triangles(X, me.tris)
         cl.add("model.crossings", "The standing surface does not pass through itself", "ok" if not len(p) else "warn", c, region=me.name, value=len(p), unit="triangle pairs", expected="none", problem="skin or cloth cuts through itself before anything moves",
                layer="mesh", highlight={"vertices": np.unique(me.tris[p.ravel()])[:200].tolist()} if len(p) else None)
+
+    _fingers(cl, pkg, cfg, sk, stand[body.name], whole)
 
     # ---- what else moves the surface
     helpers = sorted({n for n, r in pkg.bone_rec.items() if r["constraints"]} | {q["data_path"].split('"')[1] for q in pkg.meta.get("bone_drivers", []) if '"' in q["data_path"]})

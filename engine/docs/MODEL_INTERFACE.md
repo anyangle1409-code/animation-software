@@ -8,13 +8,16 @@ The same steps for a man and a woman, for a first import and for a later version
 | 2 Describe it | copy the nearest file of `adapters/` and fill it in | an **adapter**: what is special about this model, no coordinates (public) |
 | 3 Record how Blender shows it standing | `record_animation_blender.py -- MODEL.blend FOLDER --frames 1-1` | the standing surface with every modifier (private) |
 | 4 **Entry check** | `check_model.py PACKAGE ADAPTER OUT.md --source MODEL.blend --shown FOLDER [--against OLD_PACKAGE]` | yes / look / no to every question of section 2 |
+| 5a Later version, same bones | `carry_calibration.py KNOWN_PROFILE PACKAGE ADAPTER OUT` | the known landmarks taken over unchanged; refused when a bone has moved (instead of step 5) |
 | 5 Find the landmarks | `build_adapter.py PACKAGE ADAPTER OUT --rules v4`, then `add_leg_landmarks.py` | a **profile**: joint centres, bony points and axes, each with the rule it was found by (private) |
 | 6 Entry check again, with `--profile` | as step 4 | also asks whether the landmarks lie at a believable depth |
-| 7 Working copy, only if needed | `adapt_copy.py`, `dress_copy.py` | a copy with a pocket in the armpit, corrected wrists or thumbs, other clothes; every point of the original keeps its place and number |
+| 7 Working copy, only if needed | `adapt_copy.py`, `dress_copy.py` | a copy with a pocket in the armpit, corrected wrists or thumbs, fingers parted down to the web (`--fingers yes`), other clothes; every point of the original keeps its place and number |
 | 8 Movement, flesh, clothes, checks, export | `generate_motion.py`, `solve_tissue.py`, `fit_garments.py`, `verify.py`, `build_runtime.py`, `export_glb.py` | see `ARCHITECTURE.md` |
 
 An animation made by hand comes in through its own door: `record_animation_blender.py`, then `import_reference.py`. It becomes a *reference*. It can be measured and compared; every tool that makes a movement
 or a file for playing refuses it (`hgpt_engine/reference_clip.py`).
+
+Clothes whose cut or thickness comes from modifiers are read with `--as-shown MESH`: standing, exactly as Blender shows them.
 
 ## 1. What the engine asks of a model
 
@@ -40,6 +43,7 @@ What it does not ask for: a pose library, corrective shapes, textures or an anim
 | Are right and left limbs equally long, are limbs as long as those of most people? | | reported only: proportions are the owner's decision |
 | Is every point carried by a bone, and by one that is near? | yes, for the body | points that stay behind or follow the wrong limb |
 | Is the skin whole, no part inside out, nothing passing through itself while standing? | | faults that were there before any movement must not be blamed on the movement |
+| Are neighbouring fingers separate down to the web? | yes, beyond 25 mm | generated hands often have fingers melted together; they cannot close round a handle one by one |
 | Is it decided for every bone who moves it? Are all modifiers known? | yes, for bones | two owners of one bone, or none, was the main fault of v0.2 |
 | Does the engine stand the model the way its own file shows it? | | modifiers and switched-on shapes can change the standing model |
 | Do landmarks lie at a believable depth? | | |

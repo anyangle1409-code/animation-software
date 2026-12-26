@@ -44,6 +44,7 @@ LIMITS = {                        # (remark, failure)
     "step": (4.0, 8.0),           # mm deeper than standing, over NOTCH_M
     "elbow": (12.0, 25.0),        # mm away from one ulna and the skin
 }
+GIRTH = {"upper": ((0.75,), -5.0, 8.0), "fore": ((0.45, 0.55), -5.0, 5.0)}    # where a tape goes round, % smaller and larger that is expected; twice that fails (rule U-VOLUME-01 of the male handover package)
 NOTCH_M = 0.080                   # a step or notch along the arm is judged against the outline this far to both sides together
 STRAIGHT_DEG = 45.0               # and only while the elbow bends less than this
 ULNA_MM = 28.6                    # axis of the elbow to the back of the ulna at 1.77 m stature (adapter.RULES), and the skin over it
@@ -115,6 +116,12 @@ def hull(xy):
             out.append(int(i))
         return out[:-1]
     return np.array(sorted(set(half(o) + half(o[::-1]))))
+
+
+def tape(xy):
+    """Length of a tape laid round an outline: it bridges hollows."""
+    h = xy[hull(xy)]
+    return float(np.linalg.norm(h - np.roll(h, -1, axis=0), axis=1).sum())
 
 
 def dent(xy):
@@ -288,7 +295,7 @@ class Contours:
                     e, p = edge(xy, ARC_M * self.scale)
                     x1 = x / np.linalg.norm(x)
                     lift = lambda q: c + q[0] * x1 + q[1] * np.cross(n, x1)
-                    out[(s, part, f)] = (d, e, lift(xy[i]), lift(p), size, abs(mo.polygon_area(xy)))
+                    out[(s, part, f)] = (d, e, lift(xy[i]), lift(p), size, abs(mo.polygon_area(xy)), tape(xy))
         return out
 
     def level_areas(self, X, pose):
@@ -402,6 +409,7 @@ class Contours:
         for k, a in self.level_areas(X, pose).items():
             vol[(k, "")] = [(p, q, i) for i, (p, q) in enumerate(zip(a, self.planes[k])) if np.isfinite(p) and np.isfinite(q)]
         r["volume"] = {k: ((sum(p for p, _, _ in v) / sum(q for _, q, _ in v) - 1) * 100, [(round((p / q - 1) * 100, 1), f) for p, q, f in v]) for k, v in vol.items() if v}
+        r["girth"] = {(s, p): 100 * float(np.mean([now[s, p, f][6] / self.standing[s, p, f][6] - 1 for f in g[0]])) for s in "RL" for p, g in GIRTH.items() if all((s, p, f) in now and (s, p, f) in self.standing for f in g[0])}
         r["step"], r["elbow"] = {}, {}
         for s in "RL":
             r["elbow"][s] = self.elbow_reach(X, pose, s)
@@ -483,6 +491,18 @@ def check_shape(stage, mode=FULL, step=4, subframes=1, model="", version="", wor
                 got = [max(((r["sections"][k][j] * k1, r["sections"][k][2 + j], k[2]) for k in ks if k in r["sections"]), key=lambda q: q[0], default=(np.nan, None, None)) for r in rec]
                 one[f"{key}_{part}"] = row(f"shape.{key}.{part}", f"{title}: {PART[part]}", [max(g[0], 0) if np.isfinite(g[0]) else np.nan for g in got], key, cov, side=s, region=PART[part], unit=unit, problem=prob,
                                            places=[g[1] for g in got], notes=[f"at {g[2] * 100:.0f} % of the length of the {PART[part]}" if g[2] else "" for g in got])
+        for part, (shares, lo, hi) in GIRTH.items():
+            v = np.array([r["girth"].get((s, part), np.nan) for r in rec])
+            n = int(np.isfinite(v).sum())
+            cov = M.coverage({"places": (len(shares), len(shares))}, includes=[f"measured at {n} of {len(v)} moments; elsewhere the cut runs into the bent arm"])
+            what = dict(side=s, region=PART[part], unit="% change of the girth", expected=f"{lo:g} to {hi:+g} %")
+            if not n:
+                cl.add(f"shape.girth.{part}", f"A tape round the {PART[part]} stays as long", "warn", cov, **what, **{**kw, "problem": "could not be measured: no closed cross-section was found here"})
+                continue
+            far = np.where(v < 0, v / lo, v / hi)
+            i = int(np.nanargmax(far))
+            cl.add(f"shape.girth.{part}", f"A tape round the {PART[part]} stays as long", "ok" if far[i] <= 1 else "warn" if far[i] <= 2 else "fail", cov, frame=times[i], value=v[i], limits=(lo, hi), problem="the limb gets thinner" if v[i] < 0 else "the limb gets thicker", **what, **kw)
+            one[f"girth_{part}"] = [None if not np.isfinite(x) else round(float(x), 3) for x in v]
         straight = np.array([s in r["step"] for r in rec])
         cov = M.coverage({"directions round the arm": (8, 8)}, includes=[f"judged while the elbow bends less than {STRAIGHT_DEG:g} degrees; {int(straight.sum())} moments"])
         if straight.any():

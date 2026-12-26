@@ -1,7 +1,7 @@
 """Extract a complete, portable *model package* from a rigged .blend (read-only).
 
     python3 extract_model_blender.py -- MODEL.blend OUT_DIR --name NAME
-        [--body MESH] [--with A,B,C] [--roles body=X,garment=A,hair=B]
+        [--body MESH] [--with A,B,C] [--roles body=X,garment=A,hair=B] [--as-shown A,B]
 
 The package is what lets the engine evaluate deformation without Blender:
 
@@ -10,6 +10,9 @@ The package is what lets the engine evaluate deformation without Blender:
   shape-key names and driver definitions, the source file's SHA-256;
 * ``package.npz``   vertices (Basis key), polygons, UVs, sparse skin weights,
   sparse shape-key deltas, the head sphere and rest measurements.
+
+``--as-shown`` is for clothes whose cut or thickness comes from modifiers (Solidify, Displace, ...): the mesh is taken standing and with its modifiers, as Blender
+shows it, together with the bone weights Blender gives the new points; the package says so.
 
 The source file is opened and never saved. A package contains the model's
 geometry: it is PRIVATE and must stay out of public repositories.
@@ -65,8 +68,21 @@ def simple_props(x, skip=("rna_type", "bl_rna")):
     return out
 
 
-def mesh_record(ob, idx, arrays, Winv, armature):
-    me = ob.data
+def as_shown(ob):
+    """The mesh of an object without shape keys after its modifiers, armature at rest, masks off; new points bring their bone weights along."""
+    masks = [m for m in ob.modifiers if m.type == "MASK" and m.show_viewport]
+    for m in masks:
+        m.show_viewport = False
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+    for m in masks:
+        m.show_viewport = True
+    return me
+
+
+def mesh_record(ob, idx, arrays, Winv, armature, shown=False):
+    me = as_shown(ob) if shown else ob.data
     n = len(me.vertices)
     co = np.empty(n * 3)
     keys = me.shape_keys
@@ -123,6 +139,8 @@ def mesh_record(ob, idx, arrays, Winv, armature):
                           "object": getattr(getattr(m, "object", None), "name", None),
                           "settings": simple_props(m)} for m in ob.modifiers],
            "materials": [], "shape_keys": None, "uv": uv is not None}
+    if shown:
+        rec["as_shown"] = {"what": "taken standing with its modifiers, as Blender shows it", "modifiers": [m.name for m in ob.modifiers if m.type not in ("ARMATURE", "MASK")], "vertices_before": len(ob.data.vertices)}
     for m in me.materials:
         mr = {"name": m.name if m else None}
         if m and m.use_nodes:
@@ -174,6 +192,12 @@ def main(argv):
                    key=lambda o: len(o.data.vertices))
     extra = [bpy.data.objects[x] for x in (arg(args, "--with") or "").split(",") if x]
     roles = dict(x.split("=") for x in (arg(args, "--roles") or "").split(",") if "=" in x)
+    shown = [x for x in (arg(args, "--as-shown") or "").split(",") if x]
+    if [x for x in shown if bpy.data.objects[x].data.shape_keys]:
+        raise SystemExit("--as-shown is for meshes without shape keys")
+    if shown:
+        arm.data.pose_position = "REST"                           # in memory only, the file is never saved
+        bpy.context.view_layer.update()
     W = np.array(arm.matrix_world)
     Winv = np.linalg.inv(W)
     # rest measurements must not see a pose or an action
@@ -192,7 +216,7 @@ def main(argv):
     drivers = [driver_record(fc) for fc in (arm.animation_data.drivers if arm.animation_data else [])]
     arrays, meshes = {}, []
     for i, ob in enumerate([body] + extra):
-        rec, _ = mesh_record(ob, i, arrays, Winv, arm)
+        rec, _ = mesh_record(ob, i, arrays, Winv, arm, ob.name in shown)
         rec["role"] = roles.get(ob.name, "body" if i == 0 else "garment")
         meshes.append(rec)
     pkg = {

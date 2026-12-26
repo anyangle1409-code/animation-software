@@ -28,6 +28,7 @@ DEFAULTS = {
     "arch": 1.0,                 # shape of the roof between the two ends: 0.5 = half an ellipse (upright at the ends), 1 = a flat arch that leaves them at an angle
     "step_mm": 3.0, "spacing_mm": 6.5, "gap_mm": 0.30, "rim_gap_mm": 0.04, "snap": 0.18,
     "end_margin_mm": 8.0,        # keep this far below the top of a gap the model already has
+    "scale": 1.0, "band": 1.0,   # size of the parts against an armpit, and how wide the strip round the crease is in which the mesh may be cut, against that size (fingers: finger_webs.py)
 }
 
 
@@ -84,10 +85,12 @@ def _holds(L, q):
     return c.sum() % 2 == 1
 
 
-def neck(L, arm, trunk, near=None, step=0.0015):
+def neck(L, arm, trunk, near=None, step=0.0015, reach=0.012, longest=0.16, window=None):
     """Narrowest place of one outline between the arm (point ``arm``) and the trunk (point ``trunk``): (front point, back point, turn at each in degrees) or None.
 
     A chord between two outline points counts when it parts the two. ``near``: the pair found one step below, which the new one should continue.
+    ``reach``: length of outline on both sides over which the turn is measured; ``longest``: chords longer than this are not looked at; ``window``: with ``near``,
+    only outline points this close to one of its ends are looked at.
     """
     Q = _resample(L, step)
     n = len(Q)
@@ -96,9 +99,14 @@ def neck(L, arm, trunk, near=None, step=0.0015):
         v = Q - c
         a = np.unwrap(np.arctan2(v[:, 1], v[:, 0]))
         return v, a
-    i, j = np.triu_indices(n, 4)
+    if near is not None and window is not None:
+        m = np.where(np.minimum(np.linalg.norm(Q - near[0], axis=1), np.linalg.norm(Q - near[1], axis=1)) < window)[0]
+        i, j = (m[k] for k in np.triu_indices(len(m), 1))
+        i, j = i[j - i >= 4], j[j - i >= 4]
+    else:
+        i, j = np.triu_indices(n, 4)
     ln = np.linalg.norm(Q[i] - Q[j], axis=1)
-    keep = ln < 0.16
+    keep = ln < longest
     i, j, ln = i[keep], j[keep], ln[keep]
 
     def inside(c):
@@ -116,7 +124,7 @@ def neck(L, arm, trunk, near=None, step=0.0015):
         cost = ln + 1.2 * np.minimum(a, b)
     k = int(np.argmin(cost))
     p, q = i[k], j[k]
-    r = max(int(0.012 / step), 2)
+    r = max(int(reach / step), 2)
 
     def turn(m):
         u, v = Q[m] - Q[(m - r) % n], Q[(m + r) % n] - Q[m]
@@ -162,12 +170,18 @@ class Crease:
                     near = (e[0][0], e[1][0])
                     rows.append((z, *e[0][0], *e[1][0], e[0][1], e[1][1]))
             z += step
-        R = np.array(rows)
+        self._take(np.array(rows))
+
+    def _take(self, R):
         self.z, self.F, self.B, self.turn = R[:, 0], R[:, 1:3], R[:, 3:5], R[:, 5:7]
         k = np.array([0.25, 0.5, 0.25])
         for A in (self.F, self.B):                               # an even line; the cut itself follows the mesh
             for _ in range(2):
                 A[1:-1] = k[0] * A[:-2] + k[1] * A[1:-1] + k[2] * A[2:]
+
+    def axis(self, z):
+        """Middle of the arm at any height."""
+        return self.gh[:2] + ((z - self.gh[2]) / (self.ejc[2] - self.gh[2]))[:, None] * (self.ejc - self.gh)[:2]
 
     def at(self, z):
         """(front point, back point) at any height; below the saddle the line between arm and trunk runs on as it does there."""
@@ -182,14 +196,13 @@ class Crease:
         F, B = self.at(X[:, 2])
         d = B - F
         ln = np.linalg.norm(d, axis=1)
-        d = np.where(ln[:, None] > 0.012, d / np.maximum(ln, 1e-9)[:, None], self._mean())
+        d = np.where(ln[:, None] > 0.012 * self.o["scale"], d / np.maximum(ln, 1e-9)[:, None], self._mean())
         n = np.column_stack([-d[:, 1], d[:, 0]])
-        a = self.gh[:2] + ((X[:, 2] - self.gh[2]) / (self.ejc[2] - self.gh[2]))[:, None] * (self.ejc - self.gh)[:2]
-        n = n * np.sign(np.sum((a - 0.5 * (F + B)) * n, 1))[:, None]
+        n = n * np.sign(np.sum((self.axis(X[:, 2]) - 0.5 * (F + B)) * n, 1))[:, None]
         return np.sum((X[:, :2] - 0.5 * (F + B)) * n, 1), n
 
     def _mean(self):
-        d = (self.B - self.F)[np.linalg.norm(self.B - self.F, axis=1) > 0.02].mean(0)
+        d = (self.B - self.F)[np.linalg.norm(self.B - self.F, axis=1) > 0.02 * self.o["scale"]].mean(0)
         return d / np.linalg.norm(d)
 
     def lean(self, top):
@@ -498,10 +511,11 @@ def fill(poly, spacing):
     return G, T
 
 
-def open_side(S: Surface, crease: Crease, level, stature, options=None, armpit=None):
+def open_side(S: Surface, crease: Crease, level, stature, options=None, armpit=None, own=None):
     """Open one armpit on the surface ``S`` (changed in place). Returns the record of the fold: rims, walls, roof, middle sheet, sizes.
 
-    ``level``: height at which the cut ends at the latest; ``armpit``: height the roof should reach (``level`` when left out)."""
+    ``level``: height at which the cut ends at the latest; ``armpit``: height the roof should reach (``level`` when left out); ``own``: only skin whose points
+    are marked here may be cut (bool per point)."""
     o = {**DEFAULTS, **(options or {})}
     P0 = np.array(S.P)
     zf, zb = crease.ends(level)
@@ -510,8 +524,11 @@ def open_side(S: Surface, crease: Crease, level, stature, options=None, armpit=N
     c = P0[T].mean(1)
     F, B = crease.at(c[:, 2])
     near = np.minimum(np.linalg.norm(c[:, :2] - F, axis=1), np.linalg.norm(c[:, :2] - B, axis=1))
-    lo = crease.saddle - 0.02
-    region = (c[:, 2] > lo) & (c[:, 2] < max(zf, zb) + 0.02) & (near < 0.014 + 0.012 * (c[:, 2] < crease.saddle + 0.012))
+    k, m = o["scale"], o["scale"] * o["band"]
+    lo = crease.saddle - 0.02 * m
+    region = (c[:, 2] > lo) & (c[:, 2] < max(zf, zb) + 0.02 * m) & (near < 0.014 * m + 0.012 * m * (c[:, 2] < crease.saddle + 0.012 * m))
+    if own is not None:
+        region &= np.asarray(own, bool)[T].all(1)
     seg, _ = cut(S, np.concatenate([phi, []]), region, o["snap"])
     P = np.array(S.P)
     nodes = np.array(sorted({a for s in seg for a in s}))
@@ -519,7 +536,7 @@ def open_side(S: Surface, crease: Crease, level, stature, options=None, armpit=N
     nodes = np.array(sorted(connected(seg, int(low))))           # the furrow itself; where the model's own crease stops, the opening stops
     F, B = crease.at(P[nodes, 2])
     df, db = np.linalg.norm(P[nodes, :2] - F, axis=1), np.linalg.norm(P[nodes, :2] - B, axis=1)
-    wide = np.linalg.norm(F - B, axis=1) > 0.01
+    wide = np.linalg.norm(F - B, axis=1) > 0.01 * k
     pick = lambda d, e, z: int(nodes[np.argmin(np.abs(P[nodes, 2] - z) + 1e3 * ((d > e) | ~wide))])
     start, stop = pick(df, db, zf), pick(db, df, zb)
     line = _first_reach(chain(seg, start, stop, P), P, zf, zb)
@@ -582,7 +599,7 @@ def open_side(S: Surface, crease: Crease, level, stature, options=None, armpit=N
         walls[side] = []
         for t in W:
             q = t[::-1] if flip else t
-            v = tuple(ids[side][int(k)] for k in q)
+            v = tuple(ids[side][int(i)] for i in q)
             m = int(np.argmin(np.linalg.norm(X - Y[t].mean(0), axis=1)))
             uv = corner_of.get(rimv[m]) or corner_of.get(rimL[m]) or corner_of.get(rimR[m])
             S.tris.append(v)
@@ -645,13 +662,14 @@ def _corner_lookup(S):
 
 
 # ------------------------------------------------------------------------------------------------ package in, package out
-def adapt_package(src, dst, sk, thorax, rest, options=None, finer=None, round_fold=None, weights=None):
+def adapt_package(src, dst, sk, thorax, rest, options=None, finer=None, round_fold=None, weights=None, also=None):
     """Write a copy of the model package ``src`` to the new folder ``dst`` whose body has the hidden fold on both sides.
 
     ``rest`` is the standing surface of the body (static shape keys applied). ``finer``: (bool per point, longest edge in m) of skin that needs a finer mesh, for
     example the hands (:func:`refine`). ``round_fold``: (distance in m, longest edge in m) for the skin round the new folds, which has to bend from
     a closed furrow to an open hollow; the place of the folds is found by a trial opening, then the skin there is refined and opened for good.
     ``weights``: function (package, arrays of the copy) -> record that may give the copy other bone weights (:mod:`wrist_weights`).
+    ``also``: one more cutting step (surface, package, body mesh) -> (record, weights function or None), for example :func:`finger_webs.parting`.
     Returns the record that is also stored in the package.
     """
     from .deform import ModelPackage
@@ -686,6 +704,7 @@ def adapt_package(src, dst, sk, thorax, rest, options=None, finer=None, round_fo
         rims = np.vstack([np.array(trial.P)[np.unique(r[k][:r["rim"]])] for r in open_both(trial).values() for k in ("arm", "trunk")])
         near = refine(S, np.ravel(mo.nearest_index(rims).query(np.array(S.P))[0]) < round_fold[0], round_fold[1])
     folds = open_both(S)
+    extra, more_weights = also(S, pkg, me) if also is not None else (None, None)
     arrays = _arrays(pkg, me, S)
     meta = json.loads((src / "package.json").read_text())
     rec = next(m for m in meta["meshes"] if m["index"] == me.rec["index"])
@@ -705,6 +724,8 @@ def adapt_package(src, dst, sk, thorax, rest, options=None, finer=None, round_fo
             from .wrist_weights import merge
             merge(pkg, me, arrays, *(fix.pop(k) for k in ("w_index", "w_bone", "w")))
         meta["adapted"]["bone_weights"] = weights(pkg, me, arrays, np.array(S.P))
+    if extra is not None:
+        meta["adapted"]["also"] = {**extra, **({"bone_weights": more_weights(pkg, me, arrays, np.array(S.P))} if more_weights else {})}
     dst.mkdir(parents=True, exist_ok=True)
     keep = {k: pkg.arrays[k] for k in pkg.arrays.files}
     keep.update(arrays)

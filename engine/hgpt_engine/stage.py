@@ -55,6 +55,7 @@ class Stage:
             raise ValueError(hidden)
         self.hidden = hidden
         self._last = (None, None)
+        self._ride, self._band = {}, None
 
     @property
     def body(self):
@@ -136,16 +137,54 @@ class Stage:
     def carried(self, mesh, t):
         """Movement (3x4 per vertex) that takes a surface solved on a standing trunk along when the trunk moves, None while it stands.
 
-        It is the movement of the bones that carry this skin, compared between the pose and the same pose seen from the chest: at arm and chest that is the
-        chest's own movement, further down it goes over into that of loins and pelvis when the back bends."""
+        Everything that hangs on the chest goes with the chest. Skin further down goes over into the movement of loins and pelvis when the back bends
+        (:meth:`_riding`). (The blended poses themselves must not be compared: skin that hangs half on a raised arm and half on the chest is squashed flat by
+        blending, and a squashed movement cannot be undone.)"""
         pose = self.pose(t)
-        still = self.ev.still(pose)
-        if still is pose:
+        D = self.ev.trunk_motion(pose)
+        if D is None:
             return None
+        low, W = self._riding(mesh)
+        ways = np.stack([(pose[n] @ np.linalg.inv(self.pkg.bones[n].rest) - D)[:3] for n in low]) if low else np.zeros((0, 3, 4))
+        return D[:3] + np.einsum("vk,kij->vij", W, ways)
+
+    def _riding(self, mesh):
+        """(bones below the chest, share of each per vertex): how much of a solved surface follows them instead of the chest.
+
+        At the lower border of the solved skin these are the model's own weights, so that it meets the skin beside it. From there up to the end of the breastbone
+        they fade out: skin over the ribs goes with the ribs. Otherwise the two walls of the armpit, one with the weights of the loins and one with those
+        of the arm, would drift apart when the chest leans."""
+        if mesh.name not in self._ride:
+            low, W = self._below_the_chest(mesh)
+            band = self._rib_band()
+            if band is not None:
+                u = np.clip((self.rest(mesh)[:, 2] - band[0]) / (band[1] - band[0]), 0, 1)
+                W = W * (1 - u * u * (3 - 2 * u))[:, None]
+            self._ride[mesh.name] = low, W
+        return self._ride[mesh.name]
+
+    def _below_the_chest(self, mesh):
+        low = [n for n in self.pkg.order if n not in self.ev.hanging and n != self.ev.trunk]
+        col = np.full(len(self.pkg.order), -1)
+        col[[self.pkg.bone_index[n] for n in low]] = np.arange(len(low))
         m = self.weighted(mesh)
-        A, B = (blend_matrices(m, skin_matrices(self.pkg, P)) for P in (pose, still))
-        R = A[:, :, :3] @ np.linalg.inv(B[:, :, :3])
-        return np.concatenate([R, A[:, :, 3:] - R @ B[:, :, 3:]], axis=2)
+        W, k = np.zeros((m.n, len(low))), col[m.w_bone]
+        r, c = np.where((k >= 0) & (m.w > 0))
+        np.add.at(W, (r, k[r, c]), m.w[r, c])
+        return low, W
+
+    def _rib_band(self):
+        """Standing heights between which solved skin of the trunk stops following the loins, or None when the model has no landmarks."""
+        if self.sk is None or self.tissue is None or "PX" not in self.sk.landmarks:
+            return None
+        if self._band is None:
+            end, z = float(self.sk.landmark_world(self.sk.fk({}), "PX")[2]), self.rest()[:, 2]
+            low = self._below_the_chest(self.body)[1].sum(1) > 0.5
+            edge = np.concatenate([z[r["idx"][(r["w"] > 0) & (r["w"] < 0.999) & low[r["idx"]]]] for r in self.tissue.side.values()])
+            edge = edge[edge < end]                              # where the solved skin of the trunk hands over to the rig's
+            lo = float(edge.max()) if len(edge) else end - 0.12
+            self._band = lo, max(end + 0.02, lo + 0.06)
+        return self._band
 
     def normals(self, t, mesh=None):
         """Surface normals as they are shown: the exported ones when there is an exported form, else from the geometry."""

@@ -4,7 +4,7 @@ Written by `tools/rule_table.py` from `data/rule_register_v1.json`. Status: DRAF
 
 Every rule of movement and shape the engine works with. basis: definition = follows from what the thing is; published = a published finding, read from excerpts; assumption = chosen, reason given in the code. sources: records of the evidence register. Rules of other development sessions enter through tools/import_a41.py and are listed here once they were tested.
 
-Not in yet: rules of the male development (a41 to a43); rules of the female handover package.
+Not in yet: rules of the female handover package.
 
 ## 1. Skeleton
 
@@ -101,3 +101,66 @@ Decided by evidence and by the same measurement on both movements. What is only 
 | distance of the weights from the middle at the top | press made by hand for the female model (r78, same movement in r79 and r80): 300 mm, arms open like a V | engine: 187 mm, forearms almost upright | none found | a question of technique, set in the exercise file; the engine's press is the common one with weights over the shoulders. The owner may choose otherwise | open: technique, for the owner |
 | direction of the handles seen from above | press made by hand for the female model (r78, same movement in r79 and r80): straight across | engine: 20 degrees turned, thumb end back | none found | a question of technique, set in the exercise file | open: technique, for the owner |
 | tempo of lowering | press made by hand for the female model (r78, same movement in r79 and r80): 1.5 seconds | engine: 1.05 seconds, as fast as lifting | none found | a question of technique, set in the exercise file | open: technique, for the owner |
+| how far the shoulder joint must rise in a press | male handover package: 25 to 75 mm from bottom to top | engine: 17 and 18 mm; all other limits of the package are met | `ludewig_reynolds_2009_clavicle`, `sahara_2007_clavicle_ac` | movement left as it is: the 25 mm are worked out, not measured, for a press that starts lower; the collarbone's lift lies inside the published range. The missed limit stays reported | open: no measurement of the joint's rise in a dumbbell press was found |
+| trunk during a press | male handover package: leans at most 2 degrees | engine: hips and lower back still, upper back bends backwards 9 to 10 degrees | `edmondston_2012_arm_elevation`, `mckean_2015_overhead_press` | engine's rule kept: both studies saw the upper back move, with a normal lower back | decided |
+| outward turn of the shoulder blade | press made by hand for the male model (a43, K3v1): about 1 degree | engine: about 1 degree the same way | `mcclure_2001_scapula` | none: people measured without a load turn it out much further (24 degrees on average, with a wide spread); neither movement reaches the average | open: a known gap of both movements |
+| sideways bend of the elbow in the male reference | press made by hand for the male model (a43, K3v1): 3 degrees off the plane, by the package's own measure | engine's measure of the same movement: 33 to 56 degrees on the way up, against the elbow axis of the standing model | `vanroy_2005_carrying` | not settled which turn of the upper arm the reference means; the engine's own press bends about one fixed axis by either measure | open: question for the model session |
+
+## 12. What became of every rule of the handover package of the male model (a43)
+
+| Their rule | Result | Our rule | Note |
+|---|---|---|---|
+| U-CONV-01 | same as ours | `skeleton.isb` | the chest landmarks lie elsewhere (up to 56 mm), so angles against the chest are compared as changes only |
+| U-GIRDLE-01 | see the conflicts | `girdle.on_the_ribs` | their curves come from the study that judges our movement; they serve as a second comparison, not as a source |
+| U-GIRDLE-02 | same as ours | `skeleton.lengths` | – |
+| U-GIRDLE-03 | same as ours | `girdle.on_the_ribs` | – |
+| U-GIRDLE-04 | same as ours | `girdle.collarbone` | our press stays inside their range |
+| U-GIRDLE-05 | same as ours | `girdle.rhythm` | – |
+| U-CONTACT-01 | same as ours | `girdle.on_the_ribs` | their tolerance is 4 mm on lines of points; ours looks at the whole inner face |
+| U-ELBOW-01 | same as ours | `elbow.hinge` | measured in different ways, see the conflict |
+| U-ELBOW-02 | same as ours | `elbow.axis` | their angle is taken between rig bones, ours between joint centres |
+| U-FOREARM-01 | same as ours | `forearm.turn` | – |
+| U-WRIST-01 | same as ours | `hand.wrist` | – |
+| U-VOLUME-01 | adopted | `flesh.volume` | their girth bands are now a check (shape.girth) |
+| U-SKIN-01 | same as ours | `skin.slides` | – |
+| U-SKIN-02 | same as ours | `skin.steady` | – |
+| U-SKIN-03 | same as ours | `skin.slides` | – |
+| U-AXILLA-01 | same as ours | `flesh.armpit` | – |
+| U-PEC-01 | same as ours | `flesh.muscles` | – |
+| U-DELT-01 | same as ours | `flesh.muscles` | – |
+| U-LAT-01 | same as ours | `flesh.muscles` | – |
+| U-TRUNK-01 | see the conflicts | `trunk.upper_back` | – |
+| U-TIME-01 | same as ours | `skin.steady` | – |
+| X-CARRY-01 | same as ours | `elbow.axis` | follows from each skeleton |
+| X-BREAST-01 | same as ours | `cloth.gives_way` | – |
+| X-SOFT-01 | not adopted | – | no thickness was given; the standing surface of each model decides |
+| X-FRAME-01 | same as ours | `skeleton.first` | – |
+| X-GIRDLE-01 | same as ours | `girdle.rhythm` | – |
+| M-RIG-01 | facts of one model | – | kept in the adapter |
+| M-RIG-02 | facts of one model | – | kept in the adapter |
+| M-RIG-03 | facts of one model | – | kept in the adapter |
+| M-RIG-04 | facts of one model | – | not used: the engine solves the contact itself |
+| M-WEIGHT-01 | facts of one model | – | – |
+| M-KEYS-01 | not adopted | – | shapes sculpted for this one press |
+| M-DEFORM-01 | not adopted | – | smoothing that hides faults |
+| M-MESH-01 | facts of one model | – | both sides are solved separately |
+| M-MESH-02 | adopted | `flesh.armpit` | the cause of the web; opened on a copy |
+| M-CLOTH-01 | facts of one model | – | – |
+| M-STAND-01 | facts of one model | – | decision of the owner |
+| E-PRESS-01 | not adopted | – | timing of the reference; ours is set in the exercise file |
+| E-PRESS-02 | not adopted | – | their lowest pose is deeper than they document themselves |
+| E-PRESS-03 | see the conflicts | `girdle.collarbone` | – |
+| E-PRESS-04 | same as ours | `hand.power_grip` | – |
+| E-PRESS-05 | same as ours | `weight.over_elbow` | – |
+| E-PRESS-06 | see the conflicts | `trunk.upper_back` | – |
+| E-PRESS-07 | adopted | `girdle.rhythm` | no claim is made outside it |
+| E-PRESS-08 | same as ours | `girdle.on_the_ribs` | the same limit is met here |
+| T-01 | not adopted | – | a workaround by the package's own words |
+| T-02 | not adopted | – | a workaround by the package's own words |
+| T-03 | not adopted | – | a workaround by the package's own words |
+| T-04 | not adopted | – | a workaround by the package's own words |
+| T-05 | not adopted | – | a workaround by the package's own words |
+| T-06 | not adopted | – | a workaround by the package's own words |
+| T-07 | not adopted | – | a workaround by the package's own words |
+| T-08 | not adopted | – | a workaround by the package's own words |
+| T-09 | not adopted | – | a workaround by the package's own words |

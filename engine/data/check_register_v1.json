@@ -594,6 +594,14 @@
    "blind": "relief may change its form with the movement; only its strength is compared"
   },
   {
+   "ids": "shape.girth.*",
+   "measures": "length of a tape round the limb at a fixed share of its bone, against standing",
+   "basis": "assumption",
+   "why": "bands of the male handover package; twice the band fails",
+   "sources": [],
+   "blind": "a tape bridges hollows; a tensed arm of a living person was found up to 10 % larger"
+  },
+  {
    "ids": "shape.volume.upper_arm",
    "measures": "change of the flesh of the upper arm between two planes fixed to the bone",
    "basis": "derived",

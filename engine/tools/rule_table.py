@@ -27,6 +27,10 @@ def text(d):
             "| About | One side | The other side | Evidence | Decision | Status |", "|---|---|---|---|---|---|"]
     for c in d["conflicts"]:
         out.append(f"| {c['about']} | {c['one']['who']}: {c['one']['says']} | {c['other']['who']}: {c['other']['says']} | {', '.join(f'`{s}`' for s in c['evidence']) or 'none found'} | {c['decision']} | {c['status']} |")
+    if d.get("taken_over"):
+        t = d["taken_over"]
+        out += ["", f"## {len(groups) + 2}. What became of every rule of the {t['from']}", "", "| Their rule | Result | Our rule | Note |", "|---|---|---|---|"]
+        out += ["| " + " | ".join((r["their_rule"], r["result"], f"`{r['our_rule']}`" if r["our_rule"] else "–", r["note"] or "–")) + " |" for r in t["rules"]]
     return "\n".join(out) + "\n"
 
 

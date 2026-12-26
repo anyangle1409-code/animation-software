@@ -489,5 +489,23 @@ def validate_landmarks(srf, sk, exceptions=None) -> list[dict]:
     return rows
 
 
+def carry_calibration(pkg, config, known, rest_keys=None) -> tuple[Skeleton, list[dict]]:
+    """Calibration for a later version of a model whose skeleton did not change: joint centres, rib cage and landmarks of ``known`` are taken over as they are.
+
+    The skeleton is the source of truth: when only the skin was edited, bones and ribs have not moved, and fitting them again to the new skin would move
+    them. Every bone that carries a landmark (and every bone both versions have) must rest in the same place, otherwise :class:`ValueError`.
+    Returns the skeleton and the depth of the landmarks under the new skin."""
+    sk = _skeleton_from_package(pkg, config)
+    moved = [n for n, b in known.bones.items() if n in sk.bones and not np.allclose(sk.bones[n].rest, b.rest, atol=2e-6)]
+    lost = sorted({m.bone for m in known.landmarks.values()} - set(sk.bones))
+    if moved or lost:
+        raise ValueError("the skeleton is not the same: " + "; ".join(q for q in (f"moved: {', '.join(moved[:8])}" if moved else "", f"missing: {', '.join(lost[:8])}" if lost else "") if q))
+    if known.right_suffix != sk.right_suffix or known.meta.get("sex", config["sex"]) != config["sex"]:
+        raise ValueError("sides or sex of the two models differ")
+    sk.landmarks = dict(known.landmarks)
+    sk.meta = {**known.meta, "source_sha256": pkg.meta["source_sha256"], "adapter": config["model"], "calibration_from": known.meta.get("calibration_from", known.meta.get("adapter", known.name))}
+    return sk, validate_landmarks(RestSurface(pkg, config, rest_keys), sk, config.get("landmark_depth_exceptions_mm"))
+
+
 def thorax_of(sk) -> ThoraxModel:
     return ThoraxModel(sk.meta["thorax"], sk.bones["spine_03"].rest, sk.forward, "spine_03")

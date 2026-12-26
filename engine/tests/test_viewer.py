@@ -113,6 +113,23 @@ def test_every_finding_opens_with_its_place_in_the_picture_and_leaves_no_layer_o
         (d / "page.html").write_text(good)
 
 
+def test_joint_curves_follow_the_moment_and_the_report_is_saved_without_a_network(setup):
+    case, d = setup
+    n = case.stage.n
+    path = inspection(d / "curves.json", n)
+    j = json.loads(path.read_text())
+    j["summary"]["fail"] = 1
+    j["checks"] = [{"id": "x", "title": "a <b>check</b>", "level": "fail", "side": "right", "frame": 3, "value": 2.5, "unit": "mm", "expected": "2", "problem": "too much", "coverage": {"label": "every frame", "complete": True}, "view": {"area": "body", "angle": "front"}}]
+    j["angles"] = [{"id": "bend", "group": "Arm", "title": "Elbow bent", "meaning": "0 = straight", "unit": "\u00b0", "values": {"R": [10.0 * i for i in range(n)], "L": [5.0 * i for i in range(n)]}, "range": {"R": [[0] * n, [30] * n], "L": [[0] * n, [30] * n]}, "range_name": "comfortable range"}]
+    path.write_text(json.dumps(j))
+    r = subprocess.run(["node", str(HERE / "viewer/check_joints.cjs"), str(d / "page.html"), str(d / "a.glb"), str(path)], check=True, capture_output=True, timeout=100, text=True)
+    q = json.loads(r.stdout)
+    assert q["errors"] == [] and q["requests"] == [] and q["curves"] == 1
+    assert q["at"] == {"2": ["20\u00b0", "10\u00b0"], "2.5": ["25\u00b0", "13\u00b0"]}            # both sides, also between two frames
+    assert abs(q["dragged"] - (n - 1) / 2) < 0.2                                             # the middle of the curve is the middle of the exercise
+    assert "a &lt;b&gt;check&lt;/b&gt;" in q["report"] and "DRAFT" in q["report"] and "1 failing" in q["report"] and "http" not in q["report"]
+
+
 # ------------------------------------------------------------------ two exercises, and a reference picture or video
 @pytest.fixture(scope="module")
 def pair(setup):

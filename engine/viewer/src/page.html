@@ -21,7 +21,7 @@
     </div>
   </main>
   <aside id="panel">
-    <nav id="tabs"><button data-tab="look" class="on">View</button><button data-tab="layers">Layers</button><button data-tab="compare">Compare</button><button data-tab="checks">Checks</button><button data-tab="files">Files</button></nav>
+    <nav id="tabs"><button data-tab="look" class="on">View</button><button data-tab="layers">Layers</button><button data-tab="joints">Joints</button><button data-tab="compare">Compare</button><button data-tab="checks">Checks</button><button data-tab="files">Files</button></nav>
     <section data-page="look" class="on">
       <h2>Angle</h2><div class="grid" id="angles"></div>
       <h2>Close-up</h2><div class="grid" id="areas"></div>
@@ -30,6 +30,7 @@
       <p class="hint">Drag to turn, pinch or scroll to zoom, two fingers to move. Double-tap to fit again.</p>
     </section>
     <section data-page="layers"><h2>Show on the body</h2><div id="toggles"></div><h2>Colour the skin</h2><div id="heats"></div><div id="heatInfo" class="card"></div></section>
+    <section data-page="joints" id="joints"></section>
     <section data-page="compare">
       <h2>Second exercise</h2><button id="openB" class="wide">Choose a second .glb</button><div class="grid" id="modes"><button data-mode="a" class="on">First</button><button data-mode="b">Second</button><button data-mode="side">Side by side</button><button data-mode="wipe">Wipe</button><button data-mode="ghost">Ghost</button></div>
       <div class="card">Side by side, a close-up shows the same region of each figure from the same angle and distance, each in the middle of its own half. Wipe and Ghost keep one camera for both.</div>
@@ -40,7 +41,7 @@
       <label class="slide">Strength<input id="refAlpha" type="range" min="0.05" max="1" step="0.05" value="0.5"></label><label class="slide">Video starts at (seconds)<input id="refStart" type="number" min="0" step="0.05" value="0"></label>
       <label class="slide">Video speed against the exercise<input id="refRate" type="number" min="0.1" max="4" step="0.05" value="1"></label>
     </section>
-    <section data-page="checks"><div id="status" class="card"></div><div id="detail" class="card"></div><div class="grid" id="filters"></div><div id="rows"></div></section>
+    <section data-page="checks"><div id="status" class="card"></div><div id="detail" class="card"></div><div class="grid" id="filters"></div><div id="rows"></div><button id="saveReport" class="wide">Save the report</button></section>
     <section data-page="files"><h2>Files</h2><button id="open" class="wide">Choose files</button><div id="info" class="card"></div>
       <p class="hint">Opens .glb exercises, inspection .json files, pictures and videos. Everything stays on this device; nothing is sent anywhere.</p></section>
   </aside>

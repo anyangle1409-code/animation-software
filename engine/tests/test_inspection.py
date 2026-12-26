@@ -84,6 +84,38 @@ def test_muscle_lines_are_the_solvers_own_and_are_labelled_as_geometry(body):
     assert at == out["count"]
 
 
+def test_the_muscle_under_the_skin_is_the_one_whose_fibres_run_there(body):
+    """A skin laid 12 mm outside the biceps fibres reads biceps, one 90 mm away and one that faces the muscle from inside read nothing."""
+    from types import SimpleNamespace as NS
+
+    sk, th, _ = body
+    spec = load_spec("v3")
+    spec = {**spec, "muscles": [{**q, "neighbours": []} for q in spec["muscles"] if q["name"] == "biceps"]}
+    m = MuscleLayer(sk, th, "R", spec)
+    F = np.asarray(m.rest_paths["biceps"], float).mean(0)
+    k = 2 * len(F) // 3                                                     # below the end of the shoulder muscle
+    mid, along = F[k], F[k + 2] - F[k - 2]
+    along = along / np.linalg.norm(along)
+    out = sk.forward - (sk.forward @ along) * along
+    out = out / np.linalg.norm(out)
+    side = np.cross(along, out)
+    A = np.asarray(m.rest_paths["biceps"], float)[:, k]
+    mid = A[np.argmax(A @ out)]                                              # the fibre nearest to the skin in front
+    g = np.linspace(-0.006, 0.006, 5)
+    base = np.array([mid + a * along + b * side for a in g for b in g])
+    quad = np.array([[i * 5 + j, i * 5 + j + 1, i * 5 + j + 6, i * 5 + j + 5] for i in range(4) for j in range(4)])
+    T = np.vstack([quad[:, [0, 1, 2]], quad[:, [0, 2, 3]]])
+    if np.cross(base[T[0, 1]] - base[T[0, 0]], base[T[0, 2]] - base[T[0, 0]]) @ out < 0:
+        T = T[:, ::-1]
+    P = np.vstack([base + 0.012 * out, base + 0.090 * out, base - 0.012 * out])
+    tris = np.vstack([T, T + 25, T + 50])
+    E = np.unique(np.sort(np.vstack([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0)
+    r = ins.muscle_regions(NS(sk=sk, body=NS(name="skin", tris=tris, edges=E), rest=lambda: P), th, spec)
+    L = np.frombuffer(base64.b64decode(r["label"]), np.uint8)
+    assert [r["names"][i]["id"] for i in L[:25]] == ["biceps_R"] * 25 and not L[25:50].any()
+    assert not any(r["names"][i]["id"] == "biceps_R" for i in L[50:]) and r["names"][0]["id"] == ""
+
+
 def test_every_finding_opens_a_view_that_shows_the_place():
     app = (ROOT / "viewer/src/app.js").read_text()
     areas = set(__import__("re").findall(r"(\w+): \"", app[app.index("const AREAS = {"):app.index("};", app.index("const AREAS = {"))]))
@@ -183,3 +215,16 @@ def test_a_reader_sees_everyday_names():
     assert names == {"XX_Body_12": "skin", "XX_SportsBra": "sports bra", "XX_Sports": "clothing", "XX_Trainer_L": "right shoe", "XX_Trainer_R": "left shoe"}       # the side comes from the place, not from the name
     row = {"id": "a", "title": "Cloth stretch: XX_SportsBra", "problem": "", "note": None, "region": "", "side": "both", "highlight": {}, "coverage": {"label": "", "complete": True}}
     assert ins.rows_for_viewer([row], names)[0]["title"] == "Cloth stretch: sports bra"
+
+
+def test_joint_curves_are_measured_from_the_poses(body):
+    from hgpt_engine.joint_graphs import joint_graphs
+    sk, _, P = body
+    rows = {r["id"]: r for r in joint_graphs(sk, [sk.fk({}), P])}
+    assert {"HT_elevation", "ST_upward_rotation", "flexion", "rotation", "wrist_back", "wrist_side"} <= set(rows)
+    for r in rows.values():
+        assert all(len(v) == 2 for v in r["values"].values())
+        assert r["range"] is None or (r["range_name"] and all(a <= b for lo, hi in r["range"].values() for a, b in zip(lo, hi) if a is not None and b is not None))
+    assert abs(rows["ST_upward_rotation"]["values"]["R"][0]) < 0.01                 # change from standing
+    bend = rows["flexion"]["values"]["R"]
+    assert 25 < abs(bend[1] - bend[0]) < 45                                          # the elbow was turned by 40 degrees about nearly its own axis

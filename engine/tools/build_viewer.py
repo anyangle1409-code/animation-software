@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "viewer" / "src"
-CODE = ("model.js", "measure.js", "overlays.js", "render.js", "app.js")
+CODE = ("model.js", "measure.js", "overlays.js", "graphs.js", "render.js", "app.js")
 
 
 def page(files=None) -> str:

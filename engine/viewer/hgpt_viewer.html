@@ -34,7 +34,7 @@ button:focus-visible, input:focus-visible { outline:2px solid var(--accent); out
 #scrub::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:30px; border-radius:6px; background:#fff; border:2px solid #15171b; } #scrub::-moz-range-thumb { width:14px; height:28px; border-radius:6px; background:#fff; border:2px solid #15171b; }
 #when { min-width:66px; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; color:var(--soft); }
 #panel { background:var(--panel); border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
-#tabs { display:flex; border-bottom:1px solid var(--line); padding:6px; gap:4px; } #tabs button { flex:1; border:0; background:none; padding:6px 2px; color:var(--soft); border-radius:8px; } #tabs button.on { background:#2a2e36; color:var(--text); font-weight:600; }
+#tabs { display:flex; border-bottom:1px solid var(--line); padding:6px; gap:4px; } #tabs button { flex:1 1 auto; min-width:0; font-size:14px; border:0; background:none; padding:6px 2px; color:var(--soft); border-radius:8px; } #tabs button.on { background:#2a2e36; color:var(--text); font-weight:600; }
 section { display:none; overflow:auto; padding:4px 14px calc(20px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling:touch; flex:1; min-height:0; } section.on { display:block; }
 h2 { font-size:13px; font-weight:600; color:var(--soft); margin:16px 0 8px; }
 .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(98px, 1fr)); gap:8px; margin-bottom:8px; } .grid button { padding:6px 8px; font-size:14px; }
@@ -48,6 +48,9 @@ dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:8px 0 0;
 @media (max-width: 820px) { #app { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,40%); } #panel { border-left:0; border-top:1px solid var(--line); } #transport { padding-bottom:8px; flex-wrap:wrap; row-gap:2px; } #track { order:-1; flex:1 0 100%; } #when { flex:1; } }
 @media (max-height: 480px) and (orientation: landscape) { #app { grid-template-columns:minmax(0,1fr) 300px; grid-template-rows:minmax(0,1fr); } #transport { flex-wrap:nowrap; } #track { order:0; flex:1; } #tabs button { font-size:13px; min-width:0; } }
 body.bare #panel, body.bare #transport, body.bare #top, body.bare #legend { display:none; } body.bare #app { grid-template-columns:1fr; grid-template-rows:1fr; }
+.graph { margin:8px 0; } .graph figcaption { display:flex; gap:10px; align-items:flex-start; } .gt { flex:1; min-width:0; } .gt b { font-weight:500; display:block; } .graph small { color:var(--soft); } .gn { display:grid; grid-template-columns:auto auto; gap:0 5px; align-items:center; justify-items:end; font-size:13px; min-width:46px; } .gn i { width:13px; height:3px; border-radius:2px; } .gn b { grid-column:1 / 3; font-variant-numeric:tabular-nums; font-size:15px; font-weight:600; }
+.graph svg { display:block; width:100%; height:auto; touch-action:pan-y; cursor:ew-resize; margin-top:4px; } .gl { stroke:var(--line); stroke-width:1; } .gx { fill:var(--soft); font-size:10.5px; } .gb { fill:#a4abb6; fill-opacity:.17; } .gc { fill:none; stroke-width:2; stroke-linejoin:round; } .gc.left { stroke-dasharray:6 5; } .gp { stroke:var(--text); stroke-width:1; }
+.gr { display:flex; gap:7px; align-items:center; } .gr i { width:14px; height:9px; border-radius:2px; background:#a4abb64d; } #joints table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; } #joints td, #joints th { text-align:left; padding:5px 6px 5px 0; border-top:1px solid var(--line); } #joints th { color:var(--soft); font-weight:500; } #joints summary { min-height:32px; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -65,7 +68,7 @@ body.bare #panel, body.bare #transport, body.bare #top, body.bare #legend { disp
     </div>
   </main>
   <aside id="panel">
-    <nav id="tabs"><button data-tab="look" class="on">View</button><button data-tab="layers">Layers</button><button data-tab="compare">Compare</button><button data-tab="checks">Checks</button><button data-tab="files">Files</button></nav>
+    <nav id="tabs"><button data-tab="look" class="on">View</button><button data-tab="layers">Layers</button><button data-tab="joints">Joints</button><button data-tab="compare">Compare</button><button data-tab="checks">Checks</button><button data-tab="files">Files</button></nav>
     <section data-page="look" class="on">
       <h2>Angle</h2><div class="grid" id="angles"></div>
       <h2>Close-up</h2><div class="grid" id="areas"></div>
@@ -74,6 +77,7 @@ body.bare #panel, body.bare #transport, body.bare #top, body.bare #legend { disp
       <p class="hint">Drag to turn, pinch or scroll to zoom, two fingers to move. Double-tap to fit again.</p>
     </section>
     <section data-page="layers"><h2>Show on the body</h2><div id="toggles"></div><h2>Colour the skin</h2><div id="heats"></div><div id="heatInfo" class="card"></div></section>
+    <section data-page="joints" id="joints"></section>
     <section data-page="compare">
       <h2>Second exercise</h2><button id="openB" class="wide">Choose a second .glb</button><div class="grid" id="modes"><button data-mode="a" class="on">First</button><button data-mode="b">Second</button><button data-mode="side">Side by side</button><button data-mode="wipe">Wipe</button><button data-mode="ghost">Ghost</button></div>
       <div class="card">Side by side, a close-up shows the same region of each figure from the same angle and distance, each in the middle of its own half. Wipe and Ghost keep one camera for both.</div>
@@ -84,7 +88,7 @@ body.bare #panel, body.bare #transport, body.bare #top, body.bare #legend { disp
       <label class="slide">Strength<input id="refAlpha" type="range" min="0.05" max="1" step="0.05" value="0.5"></label><label class="slide">Video starts at (seconds)<input id="refStart" type="number" min="0" step="0.05" value="0"></label>
       <label class="slide">Video speed against the exercise<input id="refRate" type="number" min="0.1" max="4" step="0.05" value="1"></label>
     </section>
-    <section data-page="checks"><div id="status" class="card"></div><div id="detail" class="card"></div><div class="grid" id="filters"></div><div id="rows"></div></section>
+    <section data-page="checks"><div id="status" class="card"></div><div id="detail" class="card"></div><div class="grid" id="filters"></div><div id="rows"></div><button id="saveReport" class="wide">Save the report</button></section>
     <section data-page="files"><h2>Files</h2><button id="open" class="wide">Choose files</button><div id="info" class="card"></div>
       <p class="hint">Opens .glb exercises, inspection .json files, pictures and videos. Everything stays on this device; nothing is sent anywhere.</p></section>
   </aside>
@@ -405,6 +409,7 @@ globalThis.HGPT = globalThis.HGPT || {};
       Object.assign(this, j); const m = j.muscles;
       if (m) this.paths = new Int16Array(bytes(m.data));
       if (j.regions) this.label = new Uint8Array(bytes(j.regions.label));
+      if (j.muscle_regions) this.under = new Uint8Array(bytes(j.muscle_regions.label));
       if (j.source) { this.exported = new Float32Array(bytes(j.source.exported)); this.solved = j.source.solved ? new Float32Array(bytes(j.source.solved)) : null; }
       this.marks = {}; for (const q of j.landmarks) this.marks[q.id] = q;
     }
@@ -441,6 +446,7 @@ globalThis.HGPT = globalThis.HGPT || {};
   function heat(kind, model, insp, other) {
     const d = model.meshes.filter(q => q.skin).sort((a, b) => b.count - a.count)[0]; if (!d) return null;
     const out = new Uint8Array(d.count * 4), put = (v, c, a = 255) => { out[v * 4] = c[0] * 255; out[v * 4 + 1] = c[1] * 255; out[v * 4 + 2] = c[2] * 255; out[v * 4 + 3] = a; };
+    if (kind === "muscles") { if (!insp || !insp.under || insp.muscle_regions.mesh !== d.name) return null; for (let v = 0; v < d.count; v++) { const k = insp.under[d.vid[v]]; put(v, k ? regionColour(k) : [0.3, 0.31, 0.34]); } return { mesh: d, rgba: out, title: "Muscles under the skin", text: "Tap the body to read a muscle's name. Calculated from the muscle paths, not from a scan." }; }
     if (kind === "regions") { if (!insp || !insp.label || insp.regions.mesh !== d.name) return null; for (let v = 0; v < d.count; v++) put(v, regionColour(insp.label[d.vid[v]])); return { mesh: d, rgba: out, title: "Body regions", text: "Tap the body to read a region's name." }; }
     let r = null;
     if (kind === "stretch" || kind === "squeeze") r = H.strain(d, kind === "squeeze");
@@ -457,6 +463,56 @@ globalThis.HGPT = globalThis.HGPT || {};
     return { points: S.length, of: insp.source.of, exported: far(insp.exported), solved: insp.solved ? far(insp.solved) : null, whole: Math.abs(model.frame - Math.round(model.frame)) < 1e-6 };
   }
   Object.assign(H, { Inspection, overlays: build, heat, source, mark, SCALES, regionColour });
+})(globalThis.HGPT);
+
+// Joint curves and the saved report. Everything is measured by the engine beforehand; the page only draws it.
+(function (H) {
+  const NS = "http://www.w3.org/2000/svg", W = 330, T = 96, L = 34, B = 14, COL = { R: "#338ced", L: "#e76624", "": "#338ced" }, WHO = { R: "Right", L: "Left", "": "Body" };
+  const svg = (t, a, parent) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (parent) parent.append(e); return e; };
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+  const show = (v, u) => v === null || v === undefined ? "\u2013" : v.toFixed(u === "\u00b0" ? 0 : 2).replace(/^-(0(\.0+)?)$/, "$1").replace("-", "\u2212") + u;
+
+  // Value at any moment, also between two frames, from the values per distinct pose.
+  H.valueAt = (list, poseOf, f) => { const n = poseOf.length, a = Math.max(0, Math.min(Math.floor(f), n - 1)), b = Math.min(a + 1, n - 1), x = list[poseOf[a]], y = list[poseOf[b]]; return x === null || y === null ? x : x + (y - x) * (f - a); };
+
+  function ticks(lo, hi) { const raw = (hi - lo) / 3, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].map(k => k * p).find(k => k >= raw), out = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(Math.abs(v) < 1e-9 ? 0 : v); return out; }
+
+  // One small chart per joint. Returns a function that moves the line of the present moment.
+  H.graphs = function (box, insp, onPick) {
+    box.textContent = ""; const G = insp && insp.angles, movers = [];
+    if (!G || !G.length) { box.append(el("div", "card", insp ? "This inspection file holds no joint curves." : "Open the inspection file to see the joint curves.")); return () => {}; }
+    const poseOf = insp.pose_of_frame, n = poseOf.length, X = f => L + (W - L - 4) * f / Math.max(n - 1, 1); let head = "";
+    for (const g of G) {
+      if (g.group !== head) { head = g.group; box.append(el("h2", "", head)); }
+      const keys = Object.keys(g.values), card = el("figure", "card graph"), cap = el("figcaption"), t = el("div", "gt"); t.append(el("b", "", g.title), el("small", "", g.meaning)); cap.append(t);
+      const now = {}; for (const k of keys) { const s = el("span", "gn"), i = el("i"); i.style.background = k === "L" ? `repeating-linear-gradient(90deg, ${COL[k]} 0 5px, #0000 5px 8px)` : COL[k]; now[k] = el("b"); s.append(i, el("small", "", WHO[k]), now[k]); cap.append(s); } card.append(cap);
+      const all = keys.flatMap(k => g.values[k]).concat(g.range ? Object.values(g.range).flat(2) : []).filter(v => v !== null); let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < (g.unit ? 8 : 0.2)) { const m = (hi + lo) / 2, h = g.unit ? 4 : 0.1; lo = m - h; hi = m + h; }
+      const Y = v => 4 + (T - B - 8) * (hi - v) / (hi - lo), s = svg("svg", { viewBox: `0 0 ${W} ${T}`, role: "img", "aria-label": `${g.title}: ` + keys.map(k => `${WHO[k]} ${show(Math.min(...g.values[k].filter(v => v !== null)), g.unit)} to ${show(Math.max(...g.values[k].filter(v => v !== null)), g.unit)}`).join(", ") });
+      for (const v of ticks(lo, hi)) { svg("line", { x1: L, x2: W - 4, y1: Y(v), y2: Y(v), class: "gl" }, s); svg("text", { x: L - 5, y: Y(v) + 4, class: "gx", "text-anchor": "end" }, s).textContent = show(v, g.unit); }
+      if (g.range) { const k = keys.includes("R") ? "R" : keys[0], r = g.range[k], at = [...Array(n).keys()].filter(f => r[0][poseOf[f]] !== null && r[1][poseOf[f]] !== null); if (at.length) svg("path", { class: "gb", d: "M" + at.map(f => `${X(f)},${Y(r[1][poseOf[f]])}`).join("L") + "L" + at.slice().reverse().map(f => `${X(f)},${Y(r[0][poseOf[f]])}`).join("L") + "Z" }, s); }
+      for (const k of keys) svg("path", { class: k === "L" ? "gc left" : "gc", stroke: COL[k], d: poseOf.map((p, f) => g.values[k][p] === null ? "" : (f && g.values[k][poseOf[f - 1]] !== null ? "L" : "M") + `${X(f).toFixed(1)},${Y(g.values[k][p]).toFixed(1)}`).join("") }, s);
+      const line = svg("line", { y1: 2, y2: T - B, class: "gp" }, s); svg("text", { x: L, y: T - 2, class: "gx" }, s).textContent = "0"; svg("text", { x: W - 4, y: T - 2, class: "gx", "text-anchor": "end" }, s).textContent = `frame ${n - 1}`; card.append(s);
+      if (g.range) { const p = el("div", "gr"); p.append(el("i"), el("small", "", g.range_name + (g.values.R && JSON.stringify(g.range.R) !== JSON.stringify(g.range.L) ? ", right side" : ""))); card.append(p); }
+      const pick = e => { const b = s.getBoundingClientRect(); onPick(Math.max(0, Math.min(1, ((e.clientX - b.left) / b.width * W - L) / (W - L - 4))) * (n - 1)); }; s.onpointerdown = e => { s.setPointerCapture(e.pointerId); pick(e); }; s.onpointermove = e => { if (e.buttons) pick(e); };
+      movers.push(f => { line.setAttribute("x1", X(f)); line.setAttribute("x2", X(f)); for (const k of keys) now[k].textContent = show(H.valueAt(g.values[k], poseOf, f), g.unit); }); box.append(card);
+    }
+    const d = el("details", "card"), tb = el("table"), hr = el("tr"); d.append(el("summary", "", "All values as a table")); for (const c of ["Joint", "Side", "Lowest", "Highest", "Now"]) hr.append(el("th", "", c)); tb.append(hr);
+    for (const g of G) for (const k of Object.keys(g.values)) { const r = el("tr"), v = g.values[k].filter(x => x !== null), c = el("td"); r.append(el("td", "", g.title), el("td", "", WHO[k]), el("td", "", show(Math.min(...v), g.unit)), el("td", "", show(Math.max(...v), g.unit)), c); movers.push(f => { c.textContent = show(H.valueAt(g.values[k], poseOf, f), g.unit); }); tb.append(r); }
+    d.append(tb); box.append(d); return f => movers.forEach(m => m(f));
+  };
+
+  // The report as one page that needs nothing else: findings first, then joints.
+  H.report = function (insp, name) {
+    const e = x => String(x ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), s = insp.summary, G = insp.angles || [], LV = { fail: "Failing", warn: "Warning", ok: "Passed" };
+    const rows = insp.checks.map(r => `<tr class="${r.level}"><td>${LV[r.level]}</td><td>${e(r.title)}${r.problem && r.level !== "ok" ? "<br><small>" + e(r.problem) + "</small>" : ""}</td><td>${e(r.side)}</td><td>${e(r.frame)}</td><td>${r.value === null || r.value === undefined ? "" : e(+(+r.value).toFixed(3)) + " " + e(r.unit)}</td><td>${e(r.expected)}</td><td>${e(r.coverage && r.coverage.label)}</td></tr>`).join("");
+    const ang = G.flatMap(g => Object.keys(g.values).map(k => { const v = g.values[k].filter(x => x !== null); return `<tr><td>${e(g.title)}</td><td>${WHO[k]}</td><td>${show(Math.min(...v), g.unit)}</td><td>${show(Math.max(...v), g.unit)}</td><td>${e(g.range_name)}</td></tr>`; })).join("");
+    return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${e(name)}: report</title><style>body{font:15px/1.4 system-ui,sans-serif;margin:24px;color:#1b1f24;background:#fff}table{border-collapse:collapse;width:100%;margin:8px 0 24px}td,th{border-bottom:1px solid #d5d9de;padding:6px 8px;text-align:left;vertical-align:top}tr.fail td:first-child{color:#b3261e;font-weight:600}tr.warn td:first-child{color:#8a5a00;font-weight:600}</style><h1>${e(name)}</h1><p><b>${e(insp.status || "DRAFT")}.</b> ${e(insp.approval)}</p><p>${s.fail} failing, ${s.warn} warnings, ${s.ok} passed. Coverage: ${e(s.coverage)}.</p><h2>Checks</h2><table><tr><th>Result<th>Check<th>Side<th>Frame<th>Measured<th>Expected<th>Examined</tr>${rows}</table><h2>Joints over the exercise</h2><table><tr><th>Joint<th>Side<th>Lowest<th>Highest<th>Compared with</tr>${ang}</table></html>`;
+  };
+  H.save = async function (text, file) {
+    const f = new File([text], file, { type: "text/html" }), phone = matchMedia("(pointer: coarse)").matches;
+    if (phone && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (x) { if (x.name === "AbortError") return; } }
+    const a = document.createElement("a"), u = URL.createObjectURL(f); a.href = u; a.download = file; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  };
 })(globalThis.HGPT);
 
 "use strict";
@@ -586,7 +642,7 @@ precision highp float; in vec4 vCol; uniform float uFade; out vec4 o; void main(
   const AREAS = { body: "Full body", shoulders: "Shoulders", armpitR: "Right armpit", armpitL: "Left armpit", back: "Upper back", elbowR: "Right elbow", elbowL: "Left elbow", handR: "Right hand", handL: "Left hand" };
   const TOGGLES = { skeleton: ["Skeleton", "Collarbones, shoulder blades, arm bones"], landmarks: ["Landmarks", "Tap one to read its name"], axes: ["Joint axes", "Red forward, green up or along, blue sideways, yellow hinge"], ribs: ["Rib cage", "Calculated surface used for the shoulder blades"],
     muscles: ["Muscle paths", "Orange shorter, blue longer than standing"], contacts: ["Contact points", "Green touching, yellow pressed in, red too deep or crossing"], normals: ["Surface directions", "Fine lines standing on the skin"], rig: ["Model bones", "All bones in the file"] };
-  const HEATS = { none: ["Natural colour", ""], stretch: ["Stretch", "Against the standing shape"], squeeze: ["Squeezing", "Against the standing shape"], shapes: ["Corrective shapes", "How far they move the skin now"], regions: ["Body regions", "Tap to read the name"], apart: ["Difference to the second", "Needs a second exercise of the same model"] };
+  const HEATS = { none: ["Natural colour", ""], stretch: ["Stretch", "Against the standing shape"], squeeze: ["Squeezing", "Against the standing shape"], shapes: ["Corrective shapes", "How far they move the skin now"], regions: ["Body regions", "Tap to read the name"], muscles: ["Muscles under the skin", "Tap to read the name"], apart: ["Difference to the second", "Needs a second exercise of the same model"] };
   const S = { A: null, B: null, inspA: null, inspB: null, frame: 0, playing: false, speed: 1, angle: "front34R", area: "body", cam: { yaw: -40 * D, pitch: 6 * D, dist: 4, target: [0, 0.95, 0] }, free: false, on: new Set(), heat: "none", skin: "solid", flat: false, mode: "a", wipe: 0.5, ref: "side", filter: "fail", pick: null, highlight: null, shift: null, chosen: false, lent: [], dirty: true, floor: true };
   let R, last = 0, tasks = 0;
   try { R = new H.Renderer($("gl")); } catch (e) { $("drop").innerHTML = "<b>This browser cannot show 3D</b><p>" + e.message + "</p>"; return; }
@@ -617,7 +673,7 @@ precision highp float; in vec4 vCol; uniform float uFade; out vec4 o; void main(
   function describe() {
     const A = S.A, i = S.inspA; $("title").textContent = A ? ((i && i.title) || A.extras.title || A.name) : "No exercise open"; $("badge").textContent = (A && A.extras.status) || "DRAFT";
     if (A) say(`${A.name}\n${A.frames} frames at ${A.fps} per second, ${(A.duration || 0).toFixed(2)} seconds\n${A.meshes.reduce((s, d) => s + d.count, 0).toLocaleString("en")} points in ${A.meshes.length} parts` + (S.B ? `\nSecond: ${S.B.extras.title || S.B.name}` : "") + (i ? `\nInspection file: ${i.title}` : "\nNo inspection file: joints, muscles and checks are not shown."));
-    $("info").style.whiteSpace = "pre-line"; $("scrub").max = A ? A.last : 0;
+    $("info").style.whiteSpace = "pre-line"; $("scrub").max = A ? A.last : 0; S.curves = null;
   }
 
   // ------------------------------------------------------------------ camera
@@ -670,11 +726,15 @@ precision highp float; in vec4 vCol; uniform float uFade; out vec4 o; void main(
     const A = S.A, B = S.B; A.evaluate(S.frame); R.update(A); if (B) { B.evaluate(Math.min(S.frame * B.fps / A.fps, B.last)); R.update(B); }
     if (S.chosen) { shift(); S.chosen = false; } if (reaim) aim(); else follow();
     S.now = S.nowB = null;
-    if (S.heat !== "none") { S.now = H.heat(S.heat, A, S.inspA, B); if (S.now) R.colours(A.gpu.find(b => b.d === S.now.mesh), S.now.rgba); if (B && S.mode !== "a" && S.heat !== "apart" && S.heat !== "regions") { S.nowB = H.heat(S.heat, B, S.inspB, A); if (S.nowB) R.colours(B.gpu.find(b => b.d === S.nowB.mesh), S.nowB.rgba); } }
+    if (S.heat !== "none") { S.now = H.heat(S.heat, A, S.inspA, B); if (S.now) R.colours(A.gpu.find(b => b.d === S.now.mesh), S.now.rgba); if (B && S.mode !== "a" && S.heat !== "apart" && S.heat !== "regions" && S.heat !== "muscles") { S.nowB = H.heat(S.heat, B, S.inspB, A); if (S.nowB) R.colours(B.gpu.find(b => b.d === S.nowB.mesh), S.nowB.rgba); } }
     texts();
   }
   function setFrame(f) { if (!S.A) return; S.frame = Math.max(0, Math.min(S.A.last, f)); refresh(false); syncVideo(); }
+  function joints() {                                               // drawn when the page is opened, then only the moment moves
+    if (!$("joints").classList.contains("on")) return; if (!S.curves) S.curves = H.graphs($("joints"), S.inspA, f => { S.playing = false; buttons(); setFrame(f); }); S.curves(S.frame);
+  }
   function texts() {
+    joints();
     const A = S.A, i = S.inspA; if (document.activeElement !== $("scrub") || S.playing) $("scrub").value = S.frame;
     const ph = i && i.phase(S.frame); $("when").textContent = `${Math.round(S.frame)} / ${A.last}`; $("when").title = ph ? ph.plain : "";
     const L = $("legend"), h = S.now; L.style.display = h || ph ? "block" : "none"; let t = ph ? `<div>${ph.plain}</div>` : "";
@@ -736,7 +796,7 @@ precision highp float; in vec4 vCol; uniform float uFade; out vec4 o; void main(
     on("#toggles [data-opt]", b => S.on.has(b.dataset.opt)); on("#heats [data-opt]", b => b.dataset.opt === S.heat); on("[data-mode]", b => b.dataset.mode === S.mode); document.querySelectorAll("[data-mode]").forEach(b => { b.disabled = !S.B && b.dataset.mode !== "a"; }); on("[data-ref]", b => b.dataset.ref === S.ref);
     $("play").textContent = S.playing ? "Pause" : "Play"; $("speed").textContent = { 1: "1\u00d7", 0.5: "\u00bd\u00d7", 0.25: "\u00bc\u00d7" }[S.speed]; placeRef();
   }
-  function tab(k) { document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === k)); document.querySelectorAll("[data-page]").forEach(p => p.classList.toggle("on", p.dataset.page === k)); if (k === "checks") checks(); if (S.A) texts(); }
+  function tab(k) { document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === k)); document.querySelectorAll("[data-page]").forEach(p => p.classList.toggle("on", p.dataset.page === k)); if (k === "checks") checks(); joints(); if (S.A) texts(); }
   group("angles", ANGLES, "angle", 0, k => { S.angle = k; S.free = false; }); group("areas", AREAS, "area", 0, k => { S.area = k; S.free = false; S.highlight = S.shift = null; const has = !S.A || k === "body" || area(k); S.note = has ? "" : "This figure has no joints or landmarks for that region, so all of it is shown."; if (has && BEST[k]) S.angle = BEST[k]; });
   options("toggles", TOGGLES, true); options("heats", HEATS, false);
   document.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => tab(b.dataset.tab); });
@@ -768,12 +828,13 @@ precision highp float; in vec4 vCol; uniform float uFade; out vec4 o; void main(
   const up = e => { const was = T.delete(e.pointerId); gap = 0; mid = null; if (!was || moved > 6 || e.type === "pointercancel") return; if (e.timeStamp - tapAt < 320) { S.free = false; aim(); buttons(); S.dirty = true; tapAt = 0; } else { tapAt = e.timeStamp; tap(e); } };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("contextmenu", e => e.preventDefault());
   cv.addEventListener("wheel", e => { e.preventDefault(); S.free = true; S.cam = { ...S.cam, dist: Math.max(0.15, Math.min(12, S.cam.dist * Math.exp(e.deltaY * 0.001))) }; buttons(); S.dirty = true; }, { passive: false });
+  $("saveReport").onclick = () => { if (S.inspA) H.save(H.report(S.inspA, $("title").textContent), $("title").textContent.replace(/[^\w.-]+/g, "_") + "_report.html"); };
   function tap(e) {                                                 // names a landmark or a region under the finger
     if (!S.A || !S.inspA) return; const b = cv.getBoundingClientRect(), p = parts()[0], k = cv.width / b.width, x = (e.clientX - b.left) * k, y = (e.clientY - b.top) * k, M = H.viewProjection(S.cam, FOV, p.w / p.h); if (x > p.w) return;
     const px = q => { const w = M[3] * q[0] + M[7] * q[1] + M[11] * q[2] + M[15]; return [((M[0] * q[0] + M[4] * q[1] + M[8] * q[2] + M[12]) / w + 1) / 2 * p.w, (1 - (M[1] * q[0] + M[5] * q[1] + M[9] * q[2] + M[13]) / w) / 2 * p.h, w]; };
     S.note = ""; let best = 26 * k;
     if (S.on.has("landmarks")) for (const q of S.inspA.landmarks) { const a = H.mark(S.A, S.inspA, q.id); if (!a) continue; const s = px(a), d = Math.hypot(s[0] - x, s[1] - y); if (d < best) { best = d; S.note = (q.side ? q.side + ": " : "") + q.plain; } }
-    if (!S.note && S.heat === "regions" && S.now) { const d = S.now.mesh; let near = 1e9, v = -1; for (let i = 0; i < d.count; i++) { const s = px([d.P[i * 3], d.P[i * 3 + 1], d.P[i * 3 + 2]]); if (Math.hypot(s[0] - x, s[1] - y) < 9 * k && s[2] < near) { near = s[2]; v = i; } } if (v >= 0) { const q = S.inspA.regions.names[S.inspA.label[d.vid[v]]]; S.note = (q.side ? q.side + ": " : "") + q.plain; } }
+    if (!S.note && (S.heat === "regions" || S.heat === "muscles") && S.now) { const d = S.now.mesh; let near = 1e9, v = -1; for (let i = 0; i < d.count; i++) { const s = px([d.P[i * 3], d.P[i * 3 + 1], d.P[i * 3 + 2]]); if (Math.hypot(s[0] - x, s[1] - y) < 9 * k && s[2] < near) { near = s[2]; v = i; } } if (v >= 0) { const m = S.heat === "muscles", q = (m ? S.inspA.muscle_regions : S.inspA.regions).names[(m ? S.inspA.under : S.inspA.label)[d.vid[v]]]; S.note = (q.side ? q.side + ": " : "") + q.plain; } }
     texts(); S.dirty = true;
   }
 

@@ -14,6 +14,7 @@ from .adapter import thorax_of
 from .equipment_checks import equipment_pose
 from .gltf import C
 from .isb import Frames, isb_basis
+from .joint_graphs import joint_graphs
 from .layers import distinct_frames
 from .muscle_layer import MuscleLayer
 from .regions import NAMES
@@ -125,6 +126,50 @@ def regions(stage):
     look = {p: i for i, p in enumerate(pairs)}
     return {"mesh": stage.body.name, "names": [{"id": R.keys[a], "plain": NAMES[R.keys[a]], "side": WHERE.get(b, "")} for a, b in pairs],
             "label": pack([look[int(a), str(b)] for a, b in zip(R.label, R.side)], np.uint8)}
+
+
+def muscle_regions(stage, thorax, spec=None, reach=0.045, off=0.75, votes=12):
+    """The surface muscle under every source vertex of the standing body: the one whose fibres come nearest, looking inwards.
+
+    ``reach``: metres from the skin to a fibre; ``off``: least share of that way that leads inwards. Skin with none is left without a name. ``votes``: rounds in which
+    every point takes the name most of its neighbours have, so that single points do not speckle the picture (a label for the eye, not a measurement)."""
+    from .meshops import vertex_normals
+    b = stage.body
+    P = np.asarray(stage.rest(), float)
+    N = vertex_normals(P, b.tris)
+    names, best, label = [], np.full(len(P), np.inf), np.zeros(len(P), int)
+    for s in "RL":
+        m = MuscleLayer(stage.sk, thorax, s, spec)
+        for q in m.m:
+            if q.get("layer", "surface") != "surface":
+                continue
+            names.append({"id": f"{q['name']}_{s}", "plain": q["plain"], "side": WHERE[s]})
+            F = np.asarray(m.rest_paths[q["name"]], float)
+            k = np.linspace(0, len(F) - 1, max(4 * len(F) - 3, 1))                       # fibres in between, so that a broad muscle has no gaps
+            a = np.minimum(k.astype(int), max(len(F) - 2, 0))
+            X = F[a] + (k - a)[:, None, None] * (F[np.minimum(a + 1, len(F) - 1)] - F[a])
+            n = max(int(np.ceil(np.linalg.norm(np.diff(X, axis=1), axis=2).max() / 0.004)), 1)            # and points no more than 4 mm apart along them
+            w = (np.arange(n) / n)[None, None, :, None]
+            X = np.vstack([(X[:, :-1, None] * (1 - w) + X[:, 1:, None] * w).reshape(-1, 3), X[:, -1]])
+            near = np.where(((P > X.min(0) - reach) & (P < X.max(0) + reach)).all(1))[0]
+            for i in np.array_split(near, len(near) * len(X) // 1500000 + 1):
+                D = X[None] - P[i][:, None]
+                d = np.linalg.norm(D, axis=2)
+                j = d.argmin(1)
+                r = np.arange(len(i))
+                inward = -(D[r, j] * N[i]).sum(1) / np.maximum(d[r, j], 1e-9)
+                ok = (d[r, j] < reach) & (inward > off) & (d[r, j] < best[i])
+                best[i[ok]], label[i[ok]] = d[r, j][ok], len(names)
+    E, row = np.vstack([b.edges, b.edges[:, ::-1]]), np.arange(len(P))
+    for _ in range(votes):
+        n = np.zeros((len(P), len(names) + 1), np.int16)
+        np.add.at(n, (E[:, 0], label[E[:, 1]]), 2)
+        n[row, label] += 1                                                               # a tie keeps what is there
+        label = n.argmax(1)
+    used = sorted(set(label[label > 0].tolist()))
+    look = np.zeros(len(names) + 1, np.uint8)
+    look[used] = np.arange(1, len(used) + 1)
+    return {"mesh": b.name, "names": [{"id": "", "plain": "no muscle of the engine's map lies close under this skin", "side": ""}] + [names[i - 1] for i in used], "label": pack(look[label], np.uint8)}
 
 
 def contacts(case, frames, limit=60):
@@ -305,7 +350,7 @@ def scenes(case):
     return scene
 
 
-def build(case, reports=(), solved=None, fps=20.0, spec=None, timeline=()):
+def build(case, reports=(), solved=None, fps=20.0, spec=None, timeline=(), balance=None):
     """The whole companion file as a dictionary. ``reports``: finished report dictionaries; ``solved``: the case before the played form."""
     from .arm import ArmChain
     from .girdle import GirdleSolver
@@ -323,6 +368,6 @@ def build(case, reports=(), solved=None, fps=20.0, spec=None, timeline=()):
     rows.sort(key=lambda r: order[r["level"]])
     count = {k: sum(r["level"] == k for r in rows) for k in order}
     return {"format": FORMAT, "title": case.label, "version": case.version, "status": "DRAFT", "approval": "Not approved. Only the owner can approve a model or an exercise.", "frames": st.n, "fps": fps,
-            "pose_of_frame": [int(i) for i in index], "pose_frames": [int(f) for f in reps], "phases": ph, **skeleton(st.sk, ArmChain(st.sk, GirdleSolver(st.sk, th))), "ribs": rib_cage(th),
-            "muscles": muscles(st.sk, th, poses, spec=spec), "regions": regions(st), "contacts": contacts(case, reps), "source": source_sample(st, reps, solved.stage if solved else None),
+            "pose_of_frame": [int(i) for i in index], "pose_frames": [int(f) for f in reps], "phases": ph, **skeleton(st.sk, ArmChain(st.sk, GirdleSolver(st.sk, th))), "ribs": rib_cage(th), "angles": joint_graphs(st.sk, poses, balance=balance),
+            "muscles": muscles(st.sk, th, poses, spec=spec), "regions": regions(st), "muscle_regions": muscle_regions(st, th, spec), "contacts": contacts(case, reps), "source": source_sample(st, reps, solved.stage if solved else None),
             "checks": rows, "summary": {**count, "checks": len(rows), "coverage": "COMPLETE" if all(r["coverage"]["complete"] for r in rows) else "INCOMPLETE"}}

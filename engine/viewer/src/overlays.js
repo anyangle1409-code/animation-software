@@ -23,6 +23,7 @@
       Object.assign(this, j); const m = j.muscles;
       if (m) this.paths = new Int16Array(bytes(m.data));
       if (j.regions) this.label = new Uint8Array(bytes(j.regions.label));
+      if (j.muscle_regions) this.under = new Uint8Array(bytes(j.muscle_regions.label));
       if (j.source) { this.exported = new Float32Array(bytes(j.source.exported)); this.solved = j.source.solved ? new Float32Array(bytes(j.source.solved)) : null; }
       this.marks = {}; for (const q of j.landmarks) this.marks[q.id] = q;
     }
@@ -59,6 +60,7 @@
   function heat(kind, model, insp, other) {
     const d = model.meshes.filter(q => q.skin).sort((a, b) => b.count - a.count)[0]; if (!d) return null;
     const out = new Uint8Array(d.count * 4), put = (v, c, a = 255) => { out[v * 4] = c[0] * 255; out[v * 4 + 1] = c[1] * 255; out[v * 4 + 2] = c[2] * 255; out[v * 4 + 3] = a; };
+    if (kind === "muscles") { if (!insp || !insp.under || insp.muscle_regions.mesh !== d.name) return null; for (let v = 0; v < d.count; v++) { const k = insp.under[d.vid[v]]; put(v, k ? regionColour(k) : [0.3, 0.31, 0.34]); } return { mesh: d, rgba: out, title: "Muscles under the skin", text: "Tap the body to read a muscle's name. Calculated from the muscle paths, not from a scan." }; }
     if (kind === "regions") { if (!insp || !insp.label || insp.regions.mesh !== d.name) return null; for (let v = 0; v < d.count; v++) put(v, regionColour(insp.label[d.vid[v]])); return { mesh: d, rgba: out, title: "Body regions", text: "Tap the body to read a region's name." }; }
     let r = null;
     if (kind === "stretch" || kind === "squeeze") r = H.strain(d, kind === "squeeze");

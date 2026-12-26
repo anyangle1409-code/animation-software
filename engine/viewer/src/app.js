@@ -7,7 +7,7 @@
   const AREAS = { body: "Full body", shoulders: "Shoulders", armpitR: "Right armpit", armpitL: "Left armpit", back: "Upper back", elbowR: "Right elbow", elbowL: "Left elbow", handR: "Right hand", handL: "Left hand" };
   const TOGGLES = { skeleton: ["Skeleton", "Collarbones, shoulder blades, arm bones"], landmarks: ["Landmarks", "Tap one to read its name"], axes: ["Joint axes", "Red forward, green up or along, blue sideways, yellow hinge"], ribs: ["Rib cage", "Calculated surface used for the shoulder blades"],
     muscles: ["Muscle paths", "Orange shorter, blue longer than standing"], contacts: ["Contact points", "Green touching, yellow pressed in, red too deep or crossing"], normals: ["Surface directions", "Fine lines standing on the skin"], rig: ["Model bones", "All bones in the file"] };
-  const HEATS = { none: ["Natural colour", ""], stretch: ["Stretch", "Against the standing shape"], squeeze: ["Squeezing", "Against the standing shape"], shapes: ["Corrective shapes", "How far they move the skin now"], regions: ["Body regions", "Tap to read the name"], apart: ["Difference to the second", "Needs a second exercise of the same model"] };
+  const HEATS = { none: ["Natural colour", ""], stretch: ["Stretch", "Against the standing shape"], squeeze: ["Squeezing", "Against the standing shape"], shapes: ["Corrective shapes", "How far they move the skin now"], regions: ["Body regions", "Tap to read the name"], muscles: ["Muscles under the skin", "Tap to read the name"], apart: ["Difference to the second", "Needs a second exercise of the same model"] };
   const S = { A: null, B: null, inspA: null, inspB: null, frame: 0, playing: false, speed: 1, angle: "front34R", area: "body", cam: { yaw: -40 * D, pitch: 6 * D, dist: 4, target: [0, 0.95, 0] }, free: false, on: new Set(), heat: "none", skin: "solid", flat: false, mode: "a", wipe: 0.5, ref: "side", filter: "fail", pick: null, highlight: null, shift: null, chosen: false, lent: [], dirty: true, floor: true };
   let R, last = 0, tasks = 0;
   try { R = new H.Renderer($("gl")); } catch (e) { $("drop").innerHTML = "<b>This browser cannot show 3D</b><p>" + e.message + "</p>"; return; }
@@ -38,7 +38,7 @@
   function describe() {
     const A = S.A, i = S.inspA; $("title").textContent = A ? ((i && i.title) || A.extras.title || A.name) : "No exercise open"; $("badge").textContent = (A && A.extras.status) || "DRAFT";
     if (A) say(`${A.name}\n${A.frames} frames at ${A.fps} per second, ${(A.duration || 0).toFixed(2)} seconds\n${A.meshes.reduce((s, d) => s + d.count, 0).toLocaleString("en")} points in ${A.meshes.length} parts` + (S.B ? `\nSecond: ${S.B.extras.title || S.B.name}` : "") + (i ? `\nInspection file: ${i.title}` : "\nNo inspection file: joints, muscles and checks are not shown."));
-    $("info").style.whiteSpace = "pre-line"; $("scrub").max = A ? A.last : 0;
+    $("info").style.whiteSpace = "pre-line"; $("scrub").max = A ? A.last : 0; S.curves = null;
   }
 
   // ------------------------------------------------------------------ camera
@@ -91,11 +91,15 @@
     const A = S.A, B = S.B; A.evaluate(S.frame); R.update(A); if (B) { B.evaluate(Math.min(S.frame * B.fps / A.fps, B.last)); R.update(B); }
     if (S.chosen) { shift(); S.chosen = false; } if (reaim) aim(); else follow();
     S.now = S.nowB = null;
-    if (S.heat !== "none") { S.now = H.heat(S.heat, A, S.inspA, B); if (S.now) R.colours(A.gpu.find(b => b.d === S.now.mesh), S.now.rgba); if (B && S.mode !== "a" && S.heat !== "apart" && S.heat !== "regions") { S.nowB = H.heat(S.heat, B, S.inspB, A); if (S.nowB) R.colours(B.gpu.find(b => b.d === S.nowB.mesh), S.nowB.rgba); } }
+    if (S.heat !== "none") { S.now = H.heat(S.heat, A, S.inspA, B); if (S.now) R.colours(A.gpu.find(b => b.d === S.now.mesh), S.now.rgba); if (B && S.mode !== "a" && S.heat !== "apart" && S.heat !== "regions" && S.heat !== "muscles") { S.nowB = H.heat(S.heat, B, S.inspB, A); if (S.nowB) R.colours(B.gpu.find(b => b.d === S.nowB.mesh), S.nowB.rgba); } }
     texts();
   }
   function setFrame(f) { if (!S.A) return; S.frame = Math.max(0, Math.min(S.A.last, f)); refresh(false); syncVideo(); }
+  function joints() {                                               // drawn when the page is opened, then only the moment moves
+    if (!$("joints").classList.contains("on")) return; if (!S.curves) S.curves = H.graphs($("joints"), S.inspA, f => { S.playing = false; buttons(); setFrame(f); }); S.curves(S.frame);
+  }
   function texts() {
+    joints();
     const A = S.A, i = S.inspA; if (document.activeElement !== $("scrub") || S.playing) $("scrub").value = S.frame;
     const ph = i && i.phase(S.frame); $("when").textContent = `${Math.round(S.frame)} / ${A.last}`; $("when").title = ph ? ph.plain : "";
     const L = $("legend"), h = S.now; L.style.display = h || ph ? "block" : "none"; let t = ph ? `<div>${ph.plain}</div>` : "";
@@ -157,7 +161,7 @@
     on("#toggles [data-opt]", b => S.on.has(b.dataset.opt)); on("#heats [data-opt]", b => b.dataset.opt === S.heat); on("[data-mode]", b => b.dataset.mode === S.mode); document.querySelectorAll("[data-mode]").forEach(b => { b.disabled = !S.B && b.dataset.mode !== "a"; }); on("[data-ref]", b => b.dataset.ref === S.ref);
     $("play").textContent = S.playing ? "Pause" : "Play"; $("speed").textContent = { 1: "1\u00d7", 0.5: "\u00bd\u00d7", 0.25: "\u00bc\u00d7" }[S.speed]; placeRef();
   }
-  function tab(k) { document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === k)); document.querySelectorAll("[data-page]").forEach(p => p.classList.toggle("on", p.dataset.page === k)); if (k === "checks") checks(); if (S.A) texts(); }
+  function tab(k) { document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === k)); document.querySelectorAll("[data-page]").forEach(p => p.classList.toggle("on", p.dataset.page === k)); if (k === "checks") checks(); joints(); if (S.A) texts(); }
   group("angles", ANGLES, "angle", 0, k => { S.angle = k; S.free = false; }); group("areas", AREAS, "area", 0, k => { S.area = k; S.free = false; S.highlight = S.shift = null; const has = !S.A || k === "body" || area(k); S.note = has ? "" : "This figure has no joints or landmarks for that region, so all of it is shown."; if (has && BEST[k]) S.angle = BEST[k]; });
   options("toggles", TOGGLES, true); options("heats", HEATS, false);
   document.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => tab(b.dataset.tab); });
@@ -189,12 +193,13 @@
   const up = e => { const was = T.delete(e.pointerId); gap = 0; mid = null; if (!was || moved > 6 || e.type === "pointercancel") return; if (e.timeStamp - tapAt < 320) { S.free = false; aim(); buttons(); S.dirty = true; tapAt = 0; } else { tapAt = e.timeStamp; tap(e); } };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("contextmenu", e => e.preventDefault());
   cv.addEventListener("wheel", e => { e.preventDefault(); S.free = true; S.cam = { ...S.cam, dist: Math.max(0.15, Math.min(12, S.cam.dist * Math.exp(e.deltaY * 0.001))) }; buttons(); S.dirty = true; }, { passive: false });
+  $("saveReport").onclick = () => { if (S.inspA) H.save(H.report(S.inspA, $("title").textContent), $("title").textContent.replace(/[^\w.-]+/g, "_") + "_report.html"); };
   function tap(e) {                                                 // names a landmark or a region under the finger
     if (!S.A || !S.inspA) return; const b = cv.getBoundingClientRect(), p = parts()[0], k = cv.width / b.width, x = (e.clientX - b.left) * k, y = (e.clientY - b.top) * k, M = H.viewProjection(S.cam, FOV, p.w / p.h); if (x > p.w) return;
     const px = q => { const w = M[3] * q[0] + M[7] * q[1] + M[11] * q[2] + M[15]; return [((M[0] * q[0] + M[4] * q[1] + M[8] * q[2] + M[12]) / w + 1) / 2 * p.w, (1 - (M[1] * q[0] + M[5] * q[1] + M[9] * q[2] + M[13]) / w) / 2 * p.h, w]; };
     S.note = ""; let best = 26 * k;
     if (S.on.has("landmarks")) for (const q of S.inspA.landmarks) { const a = H.mark(S.A, S.inspA, q.id); if (!a) continue; const s = px(a), d = Math.hypot(s[0] - x, s[1] - y); if (d < best) { best = d; S.note = (q.side ? q.side + ": " : "") + q.plain; } }
-    if (!S.note && S.heat === "regions" && S.now) { const d = S.now.mesh; let near = 1e9, v = -1; for (let i = 0; i < d.count; i++) { const s = px([d.P[i * 3], d.P[i * 3 + 1], d.P[i * 3 + 2]]); if (Math.hypot(s[0] - x, s[1] - y) < 9 * k && s[2] < near) { near = s[2]; v = i; } } if (v >= 0) { const q = S.inspA.regions.names[S.inspA.label[d.vid[v]]]; S.note = (q.side ? q.side + ": " : "") + q.plain; } }
+    if (!S.note && (S.heat === "regions" || S.heat === "muscles") && S.now) { const d = S.now.mesh; let near = 1e9, v = -1; for (let i = 0; i < d.count; i++) { const s = px([d.P[i * 3], d.P[i * 3 + 1], d.P[i * 3 + 2]]); if (Math.hypot(s[0] - x, s[1] - y) < 9 * k && s[2] < near) { near = s[2]; v = i; } } if (v >= 0) { const m = S.heat === "muscles", q = (m ? S.inspA.muscle_regions : S.inspA.regions).names[(m ? S.inspA.under : S.inspA.label)[d.vid[v]]]; S.note = (q.side ? q.side + ": " : "") + q.plain; } }
     texts(); S.dirty = true;
   }
 

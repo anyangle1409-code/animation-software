@@ -28,6 +28,13 @@ def weights(index, count=None, sigma=2.0, loop=True):
     return W / W.sum(1)[:, None]
 
 
+def held(values, W, power=4.0):
+    """A correction that is switched on in some poses (0 = not at all) made to come and go gradually: between the average and the largest of the poses nearby, so that
+    a pose that needs it keeps nearly all of it. ``values`` (poses, ...), ``W`` from :func:`weights`."""
+    v = np.maximum(np.asarray(values, float), 0)
+    return np.tensordot(W, v ** power, axes=(1, 0)) ** (1 / power)
+
+
 def closes(first, last, tol=1e-6):
     """Whether an exercise ends as it begins: both arguments are the bases {bone: 4x4} of the first and the last frame."""
     e = np.eye(4)

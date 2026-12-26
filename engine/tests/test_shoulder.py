@@ -371,3 +371,17 @@ def test_a_loaded_press_goes_up_and_down_differently_and_closes_its_loop(model, 
     a, b = (rf.girdle_series(sk, sc.poses_from_motion(sk, q))["R"]["frames"] for q in (m, m0))
     assert a[25]["SC_elevation"] > b[25]["SC_elevation"] + 0.8 and a[64]["ST_upward_rotation"] > a[25]["ST_upward_rotation"] + 1.0
     assert b[64]["ST_upward_rotation"] == pytest.approx(b[25]["ST_upward_rotation"], abs=1e-6), "the unloaded way down is the way up"
+
+
+def test_the_blade_starts_softly_and_the_guide_holds_above(model):
+    """No kink where the arm leaves its resting place, no change from 30 degrees above it."""
+    from hgpt_engine.girdle import SOFT_START
+    sk, girdle, _ = model
+    for s in "RL":
+        e0 = girdle.side[s]["elev_rest"]
+        E = e0 + np.arange(-10, SOFT_START + 30, 0.5)
+        X = np.array([girdle.params(s, e) for e in E])
+        rate = np.diff(X, axis=0) / 0.5
+        assert np.abs(X[E <= e0]).max() < 1e-9
+        assert np.abs(np.diff(rate, axis=0)).max() < 0.04        # degrees per degree, from one half degree to the next: before, the rate jumped by 0.25
+        assert np.allclose([girdle.eased(s, e) for e in (e0 - 5, e0, e0 + SOFT_START, 120.0)], [e0 - 5, e0, e0 + SOFT_START, 120.0], atol=1e-9)

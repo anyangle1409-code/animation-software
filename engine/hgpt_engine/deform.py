@@ -317,6 +317,11 @@ class RigEvaluator:
         self.helpers = set(self.driven) | set(self.constrained)
         self._rest_inv = {n: np.linalg.inv(b.rest) for n, b in pkg.bones.items()}
         self.eval_order = self._dependency_order()
+        self.trunk = "spine_03" if "spine_03" in pkg.bones else None
+        self.hanging = set()                   # every bone that rides on the chest
+        for n in pkg.order:
+            if pkg.bones[n].parent == self.trunk or pkg.bones[n].parent in self.hanging:
+                self.hanging.add(n)
 
     # -- dependency order: parents, then driver / constraint targets
     def _dependency_order(self):
@@ -343,8 +348,40 @@ class RigEvaluator:
             visit(n)
         return out
 
+    # -- a trunk that leans
+    def trunk_motion(self, pose):
+        """Movement of the chest from standing (4x4), or None while it stands."""
+        if self.trunk is None:
+            return None
+        D = pose[self.trunk] @ self._rest_inv[self.trunk]
+        return None if np.abs(D - np.eye(4)).max() < 1e-9 else D
+
+    def on_the_trunk(self, basis):
+        """The part of a pose that moves on the chest: arms, neck and head on a trunk that stands."""
+        return {n: B for n, B in basis.items() if n in self.hanging}
+
+    def still(self, pose):
+        """The same pose seen from the chest: what hangs on it as if the trunk stood, everything else standing."""
+        D = self.trunk_motion(pose)
+        if D is None:
+            return pose
+        back = np.linalg.inv(D)
+        return {n: back @ pose[n] if n in self.hanging else self.pkg.bones[n].rest for n in pose}
+
     def pose(self, basis: dict[str, np.ndarray], with_owner=False):
-        """Armature-space matrices of ALL bones, helpers included."""
+        """Armature-space matrices of ALL bones, helpers included.
+
+        Helpers and shapes of the arms were made for a trunk that stands; some of them read heights in the room (on the female fixture every arm shape does),
+        and would switch on by themselves as soon as the trunk leans. So the arms are always worked out on a standing trunk and then carried along with it."""
+        P, owner = self._pose(basis)
+        D = self.trunk_motion(P)
+        if D is not None:
+            Q, own = self._pose(self.on_the_trunk(basis))
+            for n in self.hanging:
+                P[n], owner[n] = D @ Q[n], own[n]
+        return (P, owner) if with_owner else P
+
+    def _pose(self, basis):
         P, owner = {}, {}
         bones = self.pkg.bones
         for n in self.eval_order:
@@ -363,7 +400,7 @@ class RigEvaluator:
                 who = "model_constraint"
             P[n] = M
             owner[n] = who
-        return (P, owner) if with_owner else P
+        return P, owner
 
     def _driven_basis(self, n, B, P):
         rec = self.pkg.bone_rec[n]
@@ -431,9 +468,12 @@ class RigEvaluator:
         return {k["name"]: float(self.key_overrides.get(k["name"], k["value"])) for k in mesh.keys if k["name"] not in mesh.key_drivers}
 
     def key_values(self, mesh: MeshData, pose) -> dict[str, float]:
-        out = {}
+        out, whole = {}, pose
+        seen = self.still(pose) if mesh.key_drivers else pose
+        rides = {k: all(t["bone"] in self.hanging for v in d["variables"] for t in v["targets"] if t.get("bone")) for k, d in mesh.key_drivers.items()} if seen is not pose else {}
         for k in mesh.keys:
             d = mesh.key_drivers.get(k["name"])
+            pose = seen if rides.get(k["name"]) else whole
             out[k["name"]] = float(self.key_overrides[k["name"]]) if k["name"] in self.key_overrides else \
                 evaluate_driver(d, pose) if d else float(k["value"])
         return out

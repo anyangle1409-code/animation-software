@@ -1,7 +1,7 @@
 """Exercise generation, schema 3: movements put together from modules, for any exercise done standing.
 
-A key pose says what matters about the arms (direction of the upper arm, bend of the elbow, turn of the forearm, wrist), about the body
-(:mod:`body`), or both. Everything else is solved: collarbone and shoulder blade (:mod:`girdle`), feet, knees and hips (:mod:`legs`), and where the pelvis has
+A key pose says what matters about the arms (direction of the upper arm or of the line from shoulder to hand, bend of the elbow, turn of the forearm, wrist),
+about the body (:mod:`body`), or both. Everything else is solved: collarbone and shoulder blade (:mod:`girdle`), feet, knees and hips (:mod:`legs`), and where the pelvis has
 to be so that nobody falls over (:mod:`balance`). There are no stored pose sequences: an exercise is a handful of numbers per key pose.
 
 Between two key poses the upper arm takes the shortest turn from one direction to the other, all other values change evenly, and the timing is that of the
@@ -11,11 +11,13 @@ The press itself stays with :mod:`press` (its forearm is balanced under the load
 """
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 
-from . import __version__
+from . import __version__, press
 from .arm import frame
 from .body import FIELDS as BODY, BodyChain
 from .exercise import EASINGS, ExerciseError
@@ -24,7 +26,8 @@ from .press import ExerciseGenerator2, dumbbell_axes
 from .rotations import axis_angle, to_quat_wxyz, unit
 
 SCHEMA = "hgpt.exercise/3"
-ARM = ("elbow_flexion", "elevation", "plane", "crease", "wrist_extension")
+ARM = ("elbow_flexion", "crease", "wrist_extension")
+DIRECTION = (("elevation", "plane"), ("hand_elevation", "hand_plane"))    # of the upper arm, or of the line from the shoulder to the hand: one of the two
 HAND = ("palm", "handle_yaw")                                     # one of them
 
 
@@ -52,11 +55,17 @@ def validate(d):
             if q == "standing":
                 hands.add("palm")
                 continue
-            miss = [f for f in ARM if not isinstance(q, dict) or f not in q]
-            one = [f for f in HAND if isinstance(q, dict) and f in q]
+            q = q if isinstance(q, dict) else {}
+            miss = [f for f in ARM if f not in q]
+            one = [f for f in HAND if f in q]
             hands |= set(one)
-            if miss or len(one) != 1:
-                errs.append(f"keypose {n}.{s}: missing {miss + ([] if len(one) == 1 else ['either palm or handle_yaw'])}")
+            if len(one) != 1:
+                miss.append("either palm or handle_yaw")
+            if sum(all(f in q for f in pair) for pair in DIRECTION) != 1:
+                miss.append("either elevation and plane or hand_elevation and hand_plane")
+            unknown = sorted(set(q) - set(ARM) - set(HAND) - {f for pair in DIRECTION for f in pair})
+            if miss or unknown:
+                errs.append(f"keypose {n}.{s}: missing {miss}, unknown {unknown}")
         b = k.get("body", {})
         unknown = sorted(set(b) - set(BODY))
         if unknown:
@@ -103,21 +112,51 @@ class ExerciseGenerator3(ExerciseGenerator2):
         self.mass = {e["hand"]: float(e.get("mass_kg", 0.0)) for e in definition.get("equipment", [])}
         self.body_mass = float(definition.get("body_mass_kg", 75.0))
         self.keys = {n: self._key(k) for n, k in definition["keyposes"].items()}
-        self.paths = {}
+        self.paths, self._known = {}, {}
 
     # ------------------------------------------------------------------ key poses
     def _key(self, k):
+        body = {}
+        if self.body:
+            b = k.get("body", {})
+            body = {f: self.body.standing[f] if b.get(f, "standing") == "standing" else float(b[f]) for f in BODY}
         arms = {}
         for s in "RL":
             q = k["arms"] if isinstance(k["arms"], str) else k["arms"].get(s, k["arms"].get("both"))
             q = self.chain.standing(s) if q == "standing" else {f: float(v) for f, v in q.items()}
             hand = next(f for f in HAND if f in q)
-            arms[s] = {"Q": self.chain.upper_arm(s, q["elevation"], q["plane"], q["crease"]), "elbow_flexion": q["elbow_flexion"], hand: q[hand], "wrist_extension": q["wrist_extension"]}
-        body = {}
-        if self.body:
-            b = k.get("body", {})
-            body = {f: self.body.standing[f] if b.get(f, "standing") == "standing" else float(b[f]) for f in BODY}
+            a = {"elbow_flexion": q["elbow_flexion"], hand: q[hand], "wrist_extension": q["wrist_extension"]}
+            a["Q"] = self.chain.upper_arm(s, q["elevation"], q["plane"], q["crease"]) if "elevation" in q else self._hand_towards(s, a, q["hand_elevation"], q["hand_plane"], q["crease"], body)
+            arms[s] = a
         return {"arms": arms, "body": body}
+
+    def _lean(self, body):
+        """Turn of the chest from standing."""
+        return self.body.trunk(body["trunk_lean"], body["lumbar_flexion"])["spine_03"][:3, :3] if body else np.eye(3)
+
+    def _hand_towards(self, s, a, elevation, plane, crease, body):
+        """The upper arm's turn for which the line from the shoulder to the hand (to what it holds) has the given direction; a loaded arm that hangs has it plumb."""
+        lean, M = self._lean(body), self.chain.side[s]["M"]
+        way = lambda e, p: np.array([math.sin(math.radians(e)) * math.sin(math.radians(p)), -math.cos(math.radians(e)), math.sin(math.radians(e)) * math.cos(math.radians(p))])
+        want = way(elevation, plane)
+        v = want.copy()
+        for _ in range(60):
+            v = unit(v)
+            Q = self.chain.upper_arm(s, math.degrees(math.acos(float(np.clip(-v[1], -1, 1)))), math.degrees(math.atan2(v[0], v[2])), crease)
+            info = self._arm(s, {**a, "Q": Q}, lean)[2]
+            line = M @ (np.asarray(info.get("handle", info["wjc"])) - info["gh"])
+            off = want - unit(line if self.m["arms"] == "trunk" else M @ lean @ M.T @ line)
+            if np.linalg.norm(off) < 1e-9:
+                break
+            v = v + off
+        else:
+            raise ExerciseError(f"no upper arm found for a hand at elevation {elevation}, plane {plane} ({s})")
+        return Q
+
+    def _arm(self, s, q, lean, way=0.0):
+        M = self.chain.side[s]["M"]
+        Qh = (M @ lean @ M.T).T @ q["Q"] if self.m["arms"] == "room" else q["Q"]
+        return self.chain.follow(s, Qh, q["elbow_flexion"], wrist_extension=q["wrist_extension"], way=way, room=lean, **{k: q[k] for k in HAND if k in q})
 
     def between(self, a, b, v):
         A, B = self.keys[a], self.keys[b]
@@ -127,16 +166,9 @@ class ExerciseGenerator3(ExerciseGenerator2):
     # ------------------------------------------------------------------ one pose
     def assemble(self, state, way=0.0):
         """(world rotations, heads, report, trunk's movement) of the complete body for one state."""
-        room = self.m["arms"] == "room"
-        lean = np.eye(3) if not self.body else self.body.trunk(state["body"]["trunk_lean"], state["body"]["lumbar_flexion"])["spine_03"][:3, :3]
-        arms, info = {}, {}
-        for s in "RL":
-            q = state["arms"][s]
-            M = self.chain.side[s]["M"]
-            Qh = (M @ lean @ M.T).T @ q["Q"] if room else q["Q"]
-            hand = {k: q[k] for k in HAND if k in q}
-            arms[s] = self.chain.follow(s, Qh, q["elbow_flexion"], wrist_extension=q["wrist_extension"], way=way, room=lean, **hand)
-            info[s] = arms[s][2]
+        lean = self._lean(state["body"])
+        arms = {s: self._arm(s, state["arms"][s], lean, way) for s in "RL"}
+        info = {s: arms[s][2] for s in "RL"}
 
         def with_arms(world, heads, D):
             world, heads = dict(world), dict(heads)
@@ -209,8 +241,17 @@ class ExerciseGenerator3(ExerciseGenerator2):
     def solve_frame(self, frame_no):
         ph, tau = self.phase_at(frame_no)
         a, b = ph["start"], ph["end"]
-        state = self.between(a, b, 0.0 if a == b else self.progress(a, b, tau))
-        world, heads, info, D, report = self.assemble(state, self.way_at(frame_no))
+        v, way = 0.0 if a == b else self.progress(a, b, tau), self.way_at(frame_no)
+        if (b, a) in self.paths or v == 1:                       # one name for the same moment, whether the way there or back leads through it
+            a, b, v = b, a, 1 - v
+        key = (a, None if v == 0 else b, round(v, 12), round(way, 12))
+        if key not in self._known:
+            self._known[key] = self._solved(self.between(a, b, v), way)
+        basis, info = self._known[key]
+        return dict(basis), {"frame": frame_no, "phase": ph.get("name", ""), **info}
+
+    def _solved(self, state, way):
+        world, heads, info, D, report = self.assemble(state, way)
         basis, _ = solve_pose(self.sk, world, heads)
         for s in "RL":
             if s in self.mass:                                   # an empty hand stays as the model holds it
@@ -222,15 +263,23 @@ class ExerciseGenerator3(ExerciseGenerator2):
                 bone = self.sk.bones[h]
                 A = pose[bone.parent] @ inv(self.sk.bones[bone.parent].rest) @ bone.rest
                 basis[h] = inv(A) @ (pose[e] @ inv(rest[e]) @ rest[h])
-        out = {"frame": frame_no, "phase": ph.get("name", ""), **info}
-        if report:
-            out["body"] = report
-        return basis, out
+        return basis, {**info, **({"body": report} if report else {})}
 
     def generate(self):
         m = super().generate()
-        m["modules"] = self.m
+        m["modules"], m["checks"] = self.m, self.d.get("checks", {})
         return m
+
+
+def load_definition(path):
+    """An exercise file of any schema, read and checked."""
+    d = json.loads(Path(path).read_text())
+    if d.get("schema") != SCHEMA:
+        return press.load_definition(path)
+    errs = validate(d)
+    if errs:
+        raise ExerciseError(f"{path}: " + "; ".join(errs))
+    return d
 
 
 def generator(sk, definition, chain, followers=None, legs=None, balance=None):

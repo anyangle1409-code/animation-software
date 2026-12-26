@@ -25,7 +25,7 @@ class GarmentFit:
         E = np.sort(np.vstack([self.T[:, [0, 1]], self.T[:, [1, 2]], self.T[:, [2, 0]]]), axis=1)
         u, cnt = np.unique(E, axis=0, return_counts=True)
         self.edges, self.border = u, np.unique(u[cnt == 1])
-        B0 = np.asarray(B0, float)
+        B0 = self.B0 = np.asarray(B0, float)
         lo, hi = self.G0.min(0) - 0.12, self.G0.max(0) + 0.12
         near = ((B0 > lo) & (B0 < hi)).all(1)
         self.near_tris = np.where(near[self.BT].all(1))[0]                             # only this part of the body can ever lie under the garment
@@ -170,7 +170,7 @@ class ClothSheet:
         G = np.empty((len(T), 3, 2))                                                   # d position / d material = sum corner * G
         G[:, 1], G[:, 2] = Di[:, 0], Di[:, 1]
         G[:, 0] = -G[:, 1] - G[:, 2]
-        longest = np.sqrt(np.maximum.reduce([np.sum(e1 ** 2, 1), np.sum(e2 ** 2, 1), np.sum((C - B) ** 2, 1)]))
+        longest = np.sqrt(np.maximum.reduce([np.sum(e1 ** 2, 1), np.sum(e2 ** 2, 1), np.sum((C - B)[ok] ** 2, 1)]))
         thin = np.clip(area2 / longest / (o["sliver_mm"] / 1000), 0, 1) ** 2           # hems are full of slivers; they must not dominate
         m = len(T)
         row = np.repeat(np.arange(2 * m), 3)
@@ -264,13 +264,40 @@ class ClothSheet:
                    "stretch": (round(float(np.percentile(s[:, 0], 99.9)), 3), round(float(np.percentile(s[:, 1], 0.1)), 3))}
 
 
-def wear(sheet, bodies):
-    """Fabric for a run of body surfaces that starts at (or near) the resting one; each pose starts from the one before."""
-    X, out, rec = sheet.G0.copy(), [], []
+def taken_along(fit, X, near, B):
+    """The cloth as the body under it takes it along to its next pose: around every point it moves like one stiff piece, with the average turn and shift of the skin beneath.
+    A start for the solver when the whole body moves far (a squat); skin that only slides a little must not drag the cloth."""
+    from .dressing import body_turn
+    from .lattice import polar
+    A, SN, T, tree = near
+    q, _, d, t, b = fit._nearest(X, fit.outward(X), A, SN, T, tree, fit.o["reach_mm"] / 1000)
+    on = (d < fit.o["reach_mm"] / 1000).astype(float)
+    if not on.any():
+        return X
+    H, n = fit._hood, len(X)
+    w = np.maximum(H @ on, 1e-9)[:, None]
+    old, new = (H @ (q * on[:, None])) / w, (H @ (np.einsum("ik,ikd->id", b, B[T[t]]) * on[:, None])) / w
+    R = polar(((H @ (body_turn(A, B, T[t]).reshape(n, 9) * on[:, None])) / w).reshape(n, 3, 3) + 1e-9 * np.eye(3))[0]
+    Y = new + np.einsum("vij,vj->vi", R, X - old)
+    lost = w[:, 0] <= 1e-9
+    Y[lost] = X[lost] + (new - old)[~lost].mean(0)
+    return Y
+
+
+def wear(sheet, bodies, far=0.005):
+    """Fabric for a run of body surfaces that starts at (or near) the resting one; each pose starts from the one before. Where the body under the cloth moves farther than
+    ``far`` from one pose to the next, the cloth is first taken along with it."""
+    X, out, rec, last = sheet.G0.copy(), [], [], sheet.fit.prepare(sheet.fit.B0)
+    V = sheet.fit.near_verts
     for B in bodies:
-        X, r = sheet.step(X, B, sheet.fit.prepare(B))
+        near = sheet.fit.prepare(B)
+        if np.median(np.linalg.norm(B[V] - last[0][V], axis=1)) > far:
+            Y = taken_along(sheet.fit, X, last, B)
+            X = np.where(sheet.free[:, None], Y, X)
+        X, r = sheet.step(X, B, near)
         out.append(X)
         rec.append(r)
+        last = near
     return out, rec
 
 

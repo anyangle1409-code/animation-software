@@ -20,6 +20,7 @@ from .regions import NAMES, SHOULDER
 
 STRETCH = (1.6, 2.2)          # 99.9th percentile, warn / fail - unchanged from v0.2
 SQUEEZE = (2.0, 4.0)          # reciprocal of the 0.1st percentile, warn / fail - unchanged from v0.2
+PATCH = 0.005                 # radius of the patch for "over one centimetre", metres
 VOLUME = (0.02, 0.04)         # change of the whole body's volume
 LEAK_MM = (0.01, 0.1)
 
@@ -32,22 +33,24 @@ class SurfaceContext:
         self.volume = mo.signed_volume(self.rest, self.tris)
         self.base, self.defect = mo.source_crossings(self.rest, self.tris, self.edges)
         self.n0 = mo.vertex_normals(self.rest, self.tris)
+        self.patch = mo.PatchStrain(self.rest, self.tris, PATCH)
         group_by_region(self)
 
 
 def group_by_region(ctx):
     """Which edges and triangles belong to which region."""
-    R, ctx.groups = ctx.regions, {}
+    R, ctx.groups, ctx.points = ctx.regions, {}, {}
     if R is not None:
         for i, k in enumerate(R.keys):
             for s in ("R", "L", ""):
                 m = (R.label == i) & (R.side == s)
                 if m.sum() >= 12:
                     ctx.groups[(k, s)] = np.where(m[ctx.edges[:, 0]] | m[ctx.edges[:, 1]])[0]
+                    ctx.points[(k, s)] = np.where(m)[0]
         ctx.v02 = np.where(R.v02_shoulder[ctx.edges[:, 0]])[0]
         ctx.tri_label = R.label[ctx.tris]
     else:
-        ctx.groups[("other", "")] = np.arange(len(ctx.edges))
+        ctx.groups[("other", "")], ctx.points[("other", "")] = np.arange(len(ctx.edges)), np.arange(len(ctx.rest))
         ctx.v02 = np.arange(len(ctx.edges))
         ctx.tri_label = np.zeros(ctx.tris.shape, int)
 
@@ -80,6 +83,11 @@ def measure(ctx, X, rotation=None, crossings=True) -> dict:
         ee = e[ok[e]]
         out["regions"][g] = (float(v.max()), float(np.percentile(v, 99.9)), float(np.percentile(v, 99)), float(v.min()), float(np.percentile(v, 0.1)),
                              int((v > 1.6).sum()), int((v < 0.5).sum()), int(ctx.edges[ee[i], 0]), int(ctx.edges[ee[j], 0]), len(v))
+    big, small = ctx.patch(X)
+    out["patch"] = {}
+    for g, q in ctx.points.items():
+        i, j = q[int(np.argmax(big[q]))], q[int(np.argmin(small[q]))]
+        out["patch"][g] = float(big[i]), int(i), float(small[j]), int(j)
     v = st[ctx.v02][ok[ctx.v02]]
     out["v02_region"] = {"max": float(v.max()), "p99_9": float(np.percentile(v, 99.9)), "p99": float(np.percentile(v, 99)), "min": float(v.min()),
                          "p0_1": float(np.percentile(v, 0.1)), "over_1_6": int((v > 1.6).sum()), "over_2_5": int((v > 2.5).sum()), "under_0_5": int((v < 0.5).sum())}
@@ -175,6 +183,15 @@ def check_surface(ctx, positions, frame_count, timeline, mode=FULL, step=4, subf
                    expected=f"up to {w[0]:g}x (fails above {w[1]:g}x)", problem=prob, layer=layer_hint, provisional=True,
                    highlight={"vertices": [r[7] if idn == "stretch" else r[8]], "region": k},
                    note="99.9th percentile of the edges of the region" if idn == "stretch" else "0.1st percentile of the edges, as a factor")
+    for (k, s) in ctx.points:                                    # the same limits on a patch of fixed size: independent of how short the edges of the mesh are
+        for idn, a, w, title, prob in (("stretch_1cm", 0, STRETCH, "Skin stretch over one centimetre", "the skin is stretched too far here"),
+                                       ("squeeze_1cm", 2, SQUEEZE, "Skin squeezing over one centimetre", "the skin is squeezed together too much here")):
+            val = np.array([r["patch"][(k, s)][a] for r in rec])
+            val = val if a == 0 else 1 / np.maximum(val, 1e-6)
+            q = int(val.argmax())
+            cl.add(f"skin.{idn}.{k}", f"{title}: {NAMES[k]}", "fail" if val[q] > w[1] else ("warn" if val[q] > w[0] else "ok"), full, side=side[s], region=NAMES[k], frame=times[q], value=val[q], unit="x",
+                   expected=f"up to {w[0]:g}x (fails above {w[1]:g}x)", problem=prob, layer=layer_hint, provisional=True, highlight={"vertices": [rec[q]["patch"][(k, s)][a + 1]], "region": k},
+                   note="worst patch of the region, 10 mm across; does not depend on how finely the mesh is built")
     v = [r["v02_region"] for r in rec]
     cl.series("skin.stretch_v02_region", "Skin stretch, whole shoulder (area as defined in v0.2)", [q["p99_9"] for q in v], *STRETCH, full, frames=times,
               unit="x", region="shoulder and upper arm", problem="the skin is stretched too far", layer=layer_hint, provisional=True)

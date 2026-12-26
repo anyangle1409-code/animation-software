@@ -1,0 +1,185 @@
+{
+  "schema": "hgpt.exercise/3",
+  "status": "DRAFT",
+  "purpose": "development test, not an approved demonstration",
+  "fps": 20,
+  "repetitions": 2,
+  "id": "dumbbell_lateral_raise",
+  "version": "0.4.0-draft",
+  "title": "Dumbbell lateral raise",
+  "frame_count": 160,
+  "modules": {
+    "arms": "trunk",
+    "legs": "fixed",
+    "timing": "hand"
+  },
+  "equipment": [
+    {
+      "id": "dumbbell_R",
+      "type": "dumbbell",
+      "hand": "R",
+      "mass_kg": 5,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    },
+    {
+      "id": "dumbbell_L",
+      "type": "dumbbell",
+      "hand": "L",
+      "mass_kg": 5,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    }
+  ],
+  "keyposes": {
+    "hang": {
+      "description": "arms hang beside the thighs, elbows soft, palms face the body",
+      "arms": {
+        "both": {
+          "elbow_flexion": 15,
+          "hand_elevation": 12,
+          "hand_plane": 10,
+          "crease": -15,
+          "palm": 5,
+          "wrist_extension": 5
+        }
+      }
+    },
+    "top": {
+      "description": "upper arms just below the height of the shoulders, 20 degrees in front of the frontal plane, palms down",
+      "arms": {
+        "both": {
+          "elbow_flexion": 18,
+          "elevation": 88,
+          "plane": 20,
+          "crease": -20,
+          "palm": 8,
+          "wrist_extension": 5
+        }
+      }
+    }
+  },
+  "timeline": [
+    {
+      "name": "hang_1",
+      "from": 0,
+      "to": 9,
+      "start": "hang",
+      "end": "hang"
+    },
+    {
+      "name": "raise_1",
+      "from": 10,
+      "to": 39,
+      "start": "hang",
+      "end": "top",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "top_1",
+      "from": 40,
+      "to": 49,
+      "start": "top",
+      "end": "top"
+    },
+    {
+      "name": "lower_1",
+      "from": 50,
+      "to": 79,
+      "start": "top",
+      "end": "hang",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "hang_2",
+      "from": 80,
+      "to": 89,
+      "start": "hang",
+      "end": "hang"
+    },
+    {
+      "name": "raise_2",
+      "from": 90,
+      "to": 119,
+      "start": "hang",
+      "end": "top",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "top_2",
+      "from": 120,
+      "to": 129,
+      "start": "top",
+      "end": "top"
+    },
+    {
+      "name": "lower_2",
+      "from": 130,
+      "to": 159,
+      "start": "top",
+      "end": "hang",
+      "easing": "minimum_jerk"
+    }
+  ],
+  "limits_override": {
+    "EL.flexion": [
+      3,
+      140
+    ]
+  },
+  "checks": {
+    "loop": true,
+    "symmetry_tolerance_deg": 3,
+    "dumbbell_clearance_m": 0.01,
+    "technique": [
+      {
+        "id": "shoulder_height",
+        "title": "The arms stop at the height of the shoulders",
+        "measure": "arm_from_plumb",
+        "problem": "the arms are lifted above the shoulders",
+        "warn": 95,
+        "fail": 110,
+        "region": "shoulders"
+      },
+      {
+        "id": "high_enough",
+        "title": "The arms come up to the height of the shoulders",
+        "measure": "arm_from_plumb",
+        "phases": [
+          "top"
+        ],
+        "of": "smallest",
+        "problem": "the weight is not lifted far enough",
+        "warn": 78,
+        "fail": 60,
+        "region": "shoulders"
+      },
+      {
+        "id": "elbow_kept",
+        "title": "The slight bend of the elbow is kept",
+        "measure": "elbow_flexion",
+        "from_start": true,
+        "problem": "the elbow bends or stretches during the lift",
+        "warn": 10,
+        "fail": 25,
+        "region": "elbows"
+      },
+      {
+        "id": "trunk_still",
+        "title": "The trunk does not swing",
+        "measure": "trunk_lean",
+        "from_start": true,
+        "problem": "the trunk swings the weight up",
+        "warn": 3,
+        "fail": 10
+      }
+    ]
+  },
+  "note": "All angles are choices for a test, not measurements."
+}

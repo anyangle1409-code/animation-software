@@ -5,7 +5,7 @@
  "checks": [
   {
    "ids": "joint.gap.*",
-   "measures": "distance between the two bones at the centre of a joint of the shoulder girdle, every frame",
+   "measures": "distance between the two bones at the centre of a joint of the shoulder girdle, elbow, hip, knee or ankle, every frame",
    "basis": "definition",
    "why": "bones of one joint stay together; 1 mm is far below what can be seen",
    "sources": [],
@@ -211,6 +211,127 @@
    "blind": ""
   },
   {
+   "ids": "knee.sideways",
+   "measures": "tilt of the shin out of the plane in which the knee hinges",
+   "basis": "definition",
+   "why": "the knee is a hinge with some turning; 2 degrees are below what the landmarks can tell",
+   "sources": [],
+   "blind": "the hinge axis follows from the shape of the knee's skin"
+  },
+  {
+   "ids": "knee.inward",
+   "measures": "how far the knee lies inside the straight line from ankle to hip, seen from the front, beyond standing",
+   "basis": "assumption",
+   "why": "knees that fall inward are the common fault of a squat; 10 and 25 mm are choices",
+   "sources": [],
+   "blind": "seen from the front only"
+  },
+  {
+   "ids": "foot.planted",
+   "measures": "way of heel and toes on the floor",
+   "basis": "definition",
+   "why": "planted feet stay where they are",
+   "sources": [],
+   "blind": "bones, not the sole"
+  },
+  {
+   "ids": "foot.flat",
+   "measures": "tilt of the foot against standing",
+   "basis": "definition",
+   "why": "the whole foot stays on the floor",
+   "sources": [],
+   "blind": "as foot.planted"
+  },
+  {
+   "ids": "symmetry.knees",
+   "measures": "difference between the bends of the two knees",
+   "basis": "assumption",
+   "why": "rule of the exercise",
+   "sources": [],
+   "blind": "says nothing about whether both are right"
+  },
+  {
+   "ids": "balance.over_feet",
+   "measures": "where the plumb line through the centre of mass of body and weights meets the feet, from heel to toes",
+   "basis": "definition",
+   "why": "a standing body falls when the line leaves the feet; 0.2 of the length is kept as reserve",
+   "sources": [],
+   "blind": "mass of the parts from published averages; slow movement is assumed"
+  },
+  {
+   "ids": "balance.sideways",
+   "measures": "distance of the same line from the middle between the feet",
+   "basis": "assumption",
+   "why": "the exercises are the same on both sides",
+   "sources": [],
+   "blind": "as balance.over_feet"
+  },
+  {
+   "ids": "trunk.*",
+   "measures": "side bend and twist of the trunk",
+   "basis": "assumption",
+   "why": "the exercises are the same on both sides",
+   "sources": [],
+   "blind": "the spine bends as four stiff pieces"
+  },
+  {
+   "ids": "limits.HIP.*",
+   "measures": "angles of the hip",
+   "basis": "published",
+   "why": "means of healthy adults 20 to 44 years old, rounded; the bounds sideways are from memory",
+   "sources": [
+    "soucie_2011_rom"
+   ],
+   "blind": "passive range; only the ranges were available, not the raw data"
+  },
+  {
+   "ids": "limits.KNEE.*",
+   "measures": "bend of the knee",
+   "basis": "published",
+   "why": "as limits.HIP.*",
+   "sources": [
+    "soucie_2011_rom"
+   ],
+   "blind": "as limits.HIP.*"
+  },
+  {
+   "ids": "limits.ANKLE.*",
+   "measures": "bend of the ankle",
+   "basis": "published",
+   "why": "under body weight the ankle bends farther than unloaded: 8 to 52 degrees were found",
+   "sources": [
+    "soucie_2011_rom",
+    "weight_bearing_dorsiflexion"
+   ],
+   "blind": "as limits.HIP.*"
+  },
+  {
+   "ids": "limits.SPINE.*",
+   "measures": "bend of the trunk between pelvis and chest",
+   "basis": "assumption",
+   "why": "rounded from the free forward bending of eight men (60 degrees in the lower back)",
+   "sources": [
+    "trunk_bending_men"
+   ],
+   "blind": "one angle for the whole trunk"
+  },
+  {
+   "ids": "technique.*",
+   "measures": "what the exercise file asks for: which angle, how far, in which phase",
+   "basis": "assumption",
+   "why": "rules of good practice chosen for the test, written in the exercise file; not measurements of people",
+   "sources": [],
+   "blind": "only what the file asks for is looked at"
+  },
+  {
+   "ids": "motion.jerk_body",
+   "measures": "largest change of acceleration of hips, knees and trunk, relative to the movement's own",
+   "basis": "assumption",
+   "why": "as motion.jerk; accelerations below 1 mm per frame and frame count as that",
+   "sources": [],
+   "blind": "as motion.jerk"
+  },
+  {
    "ids": "muscle.bone",
    "measures": "depth of a muscle's line inside bone or ribs",
    "basis": "definition",
@@ -237,12 +358,28 @@
    "blind": "sizes of lever arms are not judged"
   },
   {
+   "ids": "skin.stretch_1cm.*",
+   "measures": "largest lengthening of the skin over a patch 10 mm across, the average over its triangles, against standing",
+   "basis": "assumption",
+   "why": "the limits of skin.stretch; the size of the patch is that of a finger tip, small enough for a fold and larger than the mesh's edges",
+   "sources": [],
+   "blind": "as skin.stretch*; a flaw narrower than the patch is seen by skin.stretch* only"
+  },
+  {
+   "ids": "skin.squeeze_1cm.*",
+   "measures": "the same for shortening, as a factor",
+   "basis": "assumption",
+   "why": "the limits of skin.squeeze",
+   "sources": [],
+   "blind": "as skin.stretch_1cm.*"
+  },
+  {
    "ids": "skin.stretch*",
    "measures": "99.9 % value of the lengthening of the skin's edges in a region against standing",
    "basis": "assumption",
    "why": "kept from v0.2: 1.6 is beyond what living skin stretches, the rest must come from sliding, which a mesh cannot show",
    "sources": [],
-   "blind": "a mesh cannot tell stretch from sliding, so a high value is a remark on the model, not proof of a fault; no published skin strain of the armpit was obtained"
+   "blind": "a mesh cannot tell stretch from sliding, so a high value is a remark on the model, not proof of a fault; in small regions a single edge of a millimetre decides, which is why skin.stretch_1cm.* stands beside it; no published skin strain of the armpit was obtained"
   },
   {
    "ids": "skin.squeeze*",

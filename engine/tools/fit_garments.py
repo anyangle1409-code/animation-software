@@ -69,6 +69,17 @@ def _measure(k):
     return f.covered(X, B, st.body.n), float(np.percentile(s, 99.9)), float(np.percentile(s, 0.1))
 
 
+def must_be_worn(st, g, fit, poses, least=0.001):
+    """Does the skin move against this garment? Largest change of its distance from the skin when it simply follows its own bone weights."""
+    near = np.abs(fit.gap0) < 0.010
+    most = 0.0
+    for f in poses:
+        d = fit.gap(st.positions(f, g), st.positions(f))[2]
+        change = np.sort(np.abs(d - fit.gap0)[near & (d < fit.o["reach_mm"] / 1000)])
+        most = max(most, float(change[-20:].min()) if len(change) >= 20 else 0.0)       # a handful of points at a hem decides nothing
+    return most > least, most
+
+
 def main(a):
     st = Case.load(a[0]).stage
     st.garments = None
@@ -78,15 +89,17 @@ def main(a):
     with Workers(4) as ex:
         _G["bodies"] = list(ex.map(_body, range(ENTER - 1 + len(reps))))
     print("body surfaces ready, %.0f s" % (time.time() - t0), flush=True)
-    owned = {str(s[k]) for s in st.tissue.side.values() for k in s if k.endswith("_name")}
     B0, out, hide = st.rest(), {}, np.ones(st.body.n, bool)
     moving = 0
-    for name in sorted(owned):
+    for name in sorted(m.name for m in st.pkg.meshes if m.role == "garment"):
         g = st.pkg.mesh(name)
-        far = st.positions(reps[-1], g) - st.rest(g)
-        if np.linalg.norm(far, axis=1).max() < 0.001:                       # clothes the arms do not move stay exactly as the model wears them
+        fit = GarmentFit(st.rest(g), g.tris, B0, st.body.tris)
+        worn, change = must_be_worn(st, g, fit, (reps[0], reps[len(reps) // 2], reps[-1]))
+        print(f"{name}: skin moves {1000 * change:.1f} mm against it", "" if worn else "-> stays as the model wears it", flush=True)
+        if not worn:
             continue
-        fit = _G["fit"] = GarmentFit(st.rest(g), g.tris, B0, st.body.tris)
+        far = st.positions(reps[-1], g) - st.rest(g)
+        _G["fit"] = fit
         mid = np.abs(fit.G0 @ st.sk.anatomical_right) < 0.012
         sides = (1, -1) if np.linalg.norm(far[mid], axis=1).max() < 0.004 else (0,)
         with Workers(2) as ex:

@@ -268,11 +268,13 @@
  ],
  "body_object": "HGPT_Female_Body_ChestRebuild_WORKING",
  "hidden_under_garments": [
+  "HGPT_R61_HIDE_UNDER_REFBRA",
   "HGPT_HIDE_UNDER_SPORTSBRA_SUPPLIED",
   "HGPT_HIDE_UNDER_SHORTS_SUPPLIED",
   "HGPT_HIDE_UNDER_SHOES"
  ],
  "garment_hides": {
+  "HGPT_R61_SportsBra_RefDesign": "HGPT_R61_HIDE_UNDER_REFBRA",
   "HGPT_Female_SportsBra_Supplied": "HGPT_HIDE_UNDER_SPORTSBRA_SUPPLIED"
  },
  "garment_hides_note": "a garment that moves with the arms gets its hidden skin recomputed over every pose of the exercise; the model's own group was made for one pose and leaves holes at the back of the armpit once the skin slides",

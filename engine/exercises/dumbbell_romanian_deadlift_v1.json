@@ -1,0 +1,209 @@
+{
+  "schema": "hgpt.exercise/3",
+  "status": "DRAFT",
+  "purpose": "development test, not an approved demonstration",
+  "fps": 20,
+  "repetitions": 2,
+  "id": "dumbbell_romanian_deadlift",
+  "version": "0.4.0-draft",
+  "title": "Dumbbell Romanian deadlift",
+  "frame_count": 160,
+  "modules": {
+    "arms": "room",
+    "legs": "planted",
+    "timing": "hips"
+  },
+  "equipment": [
+    {
+      "id": "dumbbell_R",
+      "type": "dumbbell",
+      "hand": "R",
+      "mass_kg": 15,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    },
+    {
+      "id": "dumbbell_L",
+      "type": "dumbbell",
+      "hand": "L",
+      "mass_kg": 15,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    }
+  ],
+  "keyposes": {
+    "stand": {
+      "description": "upright, dumbbells in front of the thighs, knees soft",
+      "body": {
+        "knee_flexion": 12,
+        "trunk_lean": 3,
+        "lumbar_flexion": 0,
+        "neck_extension": 0,
+        "weight_forward": 0.0
+      },
+      "arms": {
+        "both": {
+          "elbow_flexion": 10,
+          "hand_elevation": 13,
+          "hand_plane": 88,
+          "crease": -35,
+          "handle_yaw": -25,
+          "wrist_extension": 5
+        }
+      }
+    },
+    "bottom": {
+      "description": "hips back, back straight, arms long, the dumbbells kept close to the shins",
+      "body": {
+        "knee_flexion": 28,
+        "trunk_lean": 66,
+        "lumbar_flexion": 0,
+        "neck_extension": 16,
+        "weight_forward": 0.05
+      },
+      "arms": {
+        "both": {
+          "elbow_flexion": 10,
+          "hand_elevation": 10,
+          "hand_plane": -90,
+          "crease": -35,
+          "handle_yaw": -25,
+          "wrist_extension": 5
+        }
+      }
+    }
+  },
+  "timeline": [
+    {
+      "name": "stand_1",
+      "from": 0,
+      "to": 9,
+      "start": "stand",
+      "end": "stand"
+    },
+    {
+      "name": "hinge_1",
+      "from": 10,
+      "to": 41,
+      "start": "stand",
+      "end": "bottom",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "bottom_1",
+      "from": 42,
+      "to": 47,
+      "start": "bottom",
+      "end": "bottom"
+    },
+    {
+      "name": "rise_1",
+      "from": 48,
+      "to": 79,
+      "start": "bottom",
+      "end": "stand",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "stand_2",
+      "from": 80,
+      "to": 89,
+      "start": "stand",
+      "end": "stand"
+    },
+    {
+      "name": "hinge_2",
+      "from": 90,
+      "to": 121,
+      "start": "stand",
+      "end": "bottom",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "bottom_2",
+      "from": 122,
+      "to": 127,
+      "start": "bottom",
+      "end": "bottom"
+    },
+    {
+      "name": "rise_2",
+      "from": 128,
+      "to": 159,
+      "start": "bottom",
+      "end": "stand",
+      "easing": "minimum_jerk"
+    }
+  ],
+  "limits_override": {
+    "EL.flexion": [
+      3,
+      140
+    ]
+  },
+  "checks": {
+    "loop": true,
+    "symmetry_tolerance_deg": 3,
+    "dumbbell_clearance_m": 0.01,
+    "technique": [
+      {
+        "id": "back_shape",
+        "title": "The back keeps its shape",
+        "measure": "spine_flexion",
+        "from_start": true,
+        "problem": "the back rounds under the load",
+        "warn": 10,
+        "fail": 20
+      },
+      {
+        "id": "shins_upright",
+        "title": "The shins stay nearly upright",
+        "measure": "shin_forward",
+        "from_start": true,
+        "problem": "the knees travel forward: a squat instead of a hinge",
+        "warn": 10,
+        "fail": 20,
+        "region": "legs"
+      },
+      {
+        "id": "knees_soft",
+        "title": "The knees stay softly bent",
+        "measure": "knee_flexion",
+        "problem": "the knees bend too far: a squat instead of a hinge",
+        "warn": 35,
+        "fail": 50,
+        "region": "legs"
+      },
+      {
+        "id": "weights_close",
+        "title": "The dumbbells stay close to the legs",
+        "measure": "weight_from_leg_mm",
+        "problem": "the weights hang away from the legs and pull on the back",
+        "warn": 230,
+        "fail": 330,
+        "unit": "mm from the middle of the leg",
+        "region": "legs"
+      },
+      {
+        "id": "hinge_depth",
+        "title": "The trunk tips forward from the hips",
+        "measure": "hip_flexion",
+        "phases": [
+          "bottom"
+        ],
+        "of": "smallest",
+        "problem": "the hinge is not deep enough",
+        "warn": 70,
+        "fail": 50,
+        "region": "legs"
+      }
+    ]
+  },
+  "note": "All angles are choices for a test, not measurements. hand_elevation and hand_plane: direction of the line from the shoulder to the dumbbell in the room (0 = plumb, plane 90 = forward, -90 = back)."
+}

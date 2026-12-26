@@ -397,4 +397,312 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 | What it says about a standing dumbbell press | outer range only; says nothing about the best grip in a press |
 | Confidence | medium |
 
+### Observations on the function of the shoulder joint
+
+`inman_1944_setting_phase` · **GUIDE: shapes the movement, may not judge it**
+
+| | |
+|---|---|
+| Authors | Inman VT, Saunders JB, Abbott LC |
+| Year | 1944 |
+| Where | J Bone Joint Surg 26:1-30; quoted at https://www.physio-pedia.com/Scapulohumeral_Rhythm |
+| How it was measured | bone pins and radiographs of living people (as quoted) |
+| Who | not in the excerpt |
+| Movement | raising the arm sideways and forwards |
+| Plane of the arm | sideways / forwards |
+| Load | none |
+| Zero position | arm at the side |
+| Angle convention | not ISB |
+| Kind of number | range of arm elevation |
+| Values | `setting_phase_abduction_deg` 30; `setting_phase_flexion_deg` 60 |
+| Spread | described as inconsistent between people |
+| What it says about a standing dumbbell press | why the shoulder blade starts softly when a hanging arm is raised (first 30 degrees above standing); the shape of the soft start is an assumption |
+| Confidence | medium (classic description, second hand) |
+
+### Change of the shoulder girdle's movement with hand-held load
+
+`eldridge_2024_load` · **BACKGROUND: not used by any rule**
+
+| | |
+|---|---|
+| Authors | Eldridge et al. |
+| Year | 2024 |
+| Where | PMC10953777; https://pubmed.ncbi.nlm.nih.gov/38501436 |
+| How it was measured | three-dimensional tracking (kind not in the excerpt) |
+| Who | not in the excerpt |
+| Movement | raising and lowering the straight arm |
+| Plane of the arm | scapular plane |
+| Load | hand-held loads against an empty hand |
+| Zero position | arm at the side |
+| Angle convention | ISB (as stated) |
+| Kind of number | difference between loaded and unloaded |
+| Values | `SC_elevation_change_raising` 3.2; `SC_elevation_change_lowering` 3.9; `ST_upward_change_lowering` 4.5 |
+| Spread | 95 % ranges 0.9-5.4, 2.8-5.1 and 2.4-6.6 degrees |
+| What it says about a standing dumbbell press | only as an option that is off: other studies found nothing or the opposite, and none measured a dumbbell press |
+| Confidence | low-medium |
+
+### Shape of the proximal ulna, dry bones
+
+`dry_ulnae` · **SIZE: used to build the rib cage and the shoulder blade**
+
+| | |
+|---|---|
+| Authors | several anatomical studies |
+| Year | 2009-2023 |
+| Where | https://link.springer.com/article/10.1007/s00276-023-03249-x and https://pmc.ncbi.nlm.nih.gov/articles/PMC8258984 (which page gave which figure is not certain) |
+| How it was measured | calliper measurement |
+| Who | 107 dry ulnae for the first figure; sex and age unknown |
+| Movement | none |
+| Load | none |
+| Values | `bone_behind_notch_mm` 17.8; `depth_of_notch_mm` 10.15 / 11.5 |
+| Spread | depth 7.3 to 13.7 mm |
+| What it says about a standing dumbbell press | how far the elbow's axis lies in front of the back of the bone: 28.6 mm at 1.77 m, plus 5 mm of skin (assumption); corrects the man's elbow |
+| Confidence | medium |
+
+### The isometric functional capacity of muscles that cross the elbow
+
+`murray_2000_triceps_arm` · **BACKGROUND: not used by any rule**
+
+| | |
+|---|---|
+| Authors | Murray WM, Buchanan TS, Delp SL |
+| Year | 2000 |
+| Where | J Biomech 33:943-952; https://pubmed.ncbi.nlm.nih.gov/10828324/ |
+| How it was measured | tendon travel |
+| Who | 10 cadaver arms |
+| Movement | bending the elbow |
+| Load | none |
+| Values | `triceps_lever_arm_cm` 2.3 |
+| Spread | not in the excerpt |
+| What it says about a standing dumbbell press | independent witness for the elbow axis: the axis must lie about this far in front of the triceps tendon |
+| Confidence | medium |
+
+### Epicondyles and the axis of the knee
+
+`knee_axis_mri` · **SIZE: used to build the rib cage and the shoulder blade**
+
+| | |
+|---|---|
+| Authors | several MRI studies |
+| Year | 2009-2023 |
+| Where | https://pmc.ncbi.nlm.nih.gov/articles/PMC10250280 and https://pmc.ncbi.nlm.nih.gov/articles/PMC4037526 (which page gave which figure is not certain) |
+| How it was measured | magnetic resonance images |
+| Who | 130 normal knees |
+| Movement | none |
+| Load | none |
+| Values | `lateral_epicondyle_above_joint_line_mm` 24.4 |
+| Spread | SD 2.8 mm |
+| What it says about a standing dumbbell press | height of the knee's axis above the joint line; that it lies at the lower part of the kneecap, 50 mm behind the skin at 1.82 m, is derived with assumptions (8 to 10 mm) |
+| Confidence | medium |
+
+### Rotation of the shin in weight-bearing knee bending
+
+`kono_2018_shin_turn` · **GUIDE: shapes the movement, may not judge it**
+
+| | |
+|---|---|
+| Authors | Kono et al. |
+| Year | 2018 |
+| Where | PMC5842511; https://pmc.ncbi.nlm.nih.gov/articles/PMC4237875/table/T1 (a second study) |
+| How it was measured | fluoroscopy with bone models |
+| Who | eight normal knees |
+| Movement | squatting |
+| Load | body weight |
+| Zero position | straight knee |
+| Angle convention | not in the excerpt |
+| Kind of number | change from the straight knee |
+| Values | `inward_turn_0_40_deg` 13.8; `inward_turn_total_deg` 22.4 |
+| Spread | SD 3.0 and 6.1 |
+| What it says about a standing dumbbell press | turn of the shin when the knee bends in a squat; a loaded rig found only 4.7 degrees, so people and set-ups differ |
+| Confidence | medium |
+
+### Range of motion measurements: reference values and a database for comparison studies
+
+`soucie_2011_rom` · **LIMIT: normal range of a joint, a movement beyond it is reported**
+
+| | |
+|---|---|
+| Authors | Soucie JM, Wang C, Forsyth A, et al. |
+| Year | 2011 |
+| Where | Haemophilia 17:500-507; https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html |
+| How it was measured | goniometer, passive |
+| Who | healthy people, here the group of 20 to 44 years, women / men |
+| Movement | passive bending of single joints |
+| Load | none |
+| Zero position | anatomical position |
+| Angle convention | clinical |
+| Kind of number | joint angle |
+| Values | `hip_flexion` 133.8 / 130.4; `hip_extension` 18.1 / 17.4; `knee_flexion` 141.9 / 137.7; `ankle_dorsiflexion` 13.8 / 12.7; `ankle_plantar_flexion` 62.1 / 54.6 |
+| Spread | not taken over |
+| What it says about a standing dumbbell press | outer limits of hip, knee and ankle; an exercise stays well inside them |
+| Confidence | medium-high |
+
+### Ankle bend under body weight in the general population
+
+`weight_bearing_dorsiflexion` · **LIMIT: normal range of a joint, a movement beyond it is reported**
+
+| | |
+|---|---|
+| Authors | population study |
+| Year | 2018 |
+| Where | https://pubmed.ncbi.nlm.nih.gov/30321953/ |
+| How it was measured | lunge test |
+| Who | adults of a population study (count not in the excerpt) |
+| Movement | lunge |
+| Load | body weight |
+| Kind of number | joint angle |
+| Values | `range_deg` 8 / 52 |
+| Spread | the range itself |
+| What it says about a standing dumbbell press | why the ankle may bend more in a squat than on the couch |
+| Confidence | low-medium |
+
+### Adjustments to Zatsiorsky-Seluyanov's segment inertia parameters
+
+`deleva_1996_segments` · **SIZE: used to build the rib cage and the shoulder blade**
+
+| | |
+|---|---|
+| Authors | de Leva P |
+| Year | 1996 |
+| Where | J Biomech 29:1223-1230; https://wiki.has-motion.com/Adjusted_Zatsiorsky-Seluyanov%27s_segment_inertia_parameters |
+| How it was measured | gamma-ray scans, adjusted to joint centres |
+| Who | young adults, 100 men and 15 women |
+| Movement | none |
+| Load | none |
+| Values | `used` share of body mass and place of the centre for every part |
+| Spread | not taken over |
+| What it says about a standing dumbbell press | centre of mass of the body, for balance in squat and deadlift; the engine's own volume calculation agrees within 1.8 % of the stature |
+| Confidence | medium-high |
+
+### Bending of the finger joints when gripping cylinders, computed tomography
+
+`shimawaki_2019` · **JUDGE: compared with the movement, may not shape it**
+
+| | |
+|---|---|
+| Authors | Shimawaki S, et al. |
+| Year | 2019 |
+| Where | https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6339738/ |
+| How it was measured | computed tomography of the right hand |
+| Who | 10 healthy Japanese men |
+| Movement | gripping cylinders of 10 to 60 mm |
+| Load | no weight, no overhead movement |
+| Angle convention | flexion, 0 = straight |
+| Kind of number | joint angle |
+| Values | `used` data/grip_reference_v1.json |
+| Spread | standard deviations in the data file |
+| What it says about a standing dumbbell press | judges how far index and middle finger close round the handle; between the diameters a straight line is assumed |
+| Confidence | medium |
+
+### Proportions of hand segments
+
+`hand_proportions_2010` · **SIZE: used to build the rib cage and the shoulder blade**
+
+| | |
+|---|---|
+| Authors | Buryanov A, Kotiuk V |
+| Year | 2010 |
+| Where | Int J Morphol 28:755-758; https://scielo.cl/pdf/ijmorphol/v28n3/art15.pdf |
+| How it was measured | radiographs |
+| Who | adults (count not in the excerpt) |
+| Movement | none |
+| Load | none |
+| Values | `used` lengths of finger bones as shares of the hand |
+| Spread | not taken over |
+| What it says about a standing dumbbell press | places the finger joints inside the skin of the hand |
+| Confidence | medium |
+
+### 2012 Anthropometric Survey of U.S. Army Personnel
+
+`ansur2_armpit_height` · **SIZE: used to build the rib cage and the shoulder blade**
+
+| | |
+|---|---|
+| Authors | Gordon CC, et al. |
+| Year | 2014 |
+| Where | https://www.openlab.psu.edu/ansur2/ |
+| How it was measured | body measurement |
+| Who | 4,082 men |
+| Movement | none |
+| Load | none |
+| Values | `armpit_below_acromion_mm` 117; `at_stature_mm` 1858 |
+| Spread | not taken over |
+| What it says about a standing dumbbell press | height of the armpit's roof; no figure for women was found, the men's share of the stature is used for the woman as well and that is an assumption |
+| Confidence | high for men, assumption for women |
+
+### Lumbar spine and pelvis in forward bending
+
+`trunk_bending_men` · **BACKGROUND: not used by any rule**
+
+| | |
+|---|---|
+| Authors | not in the excerpt |
+| Year | 2014 |
+| Where | https://pubmed.ncbi.nlm.nih.gov/24246115/ |
+| How it was measured | motion tracking |
+| Who | 8 men |
+| Movement | bending forward with straight knees |
+| Load | none |
+| Kind of number | change from standing |
+| Values | `lumbar_deg` 60.2; `pelvis_deg` 53.0; `chest_deg` 121 |
+| Spread | SD 8.6 / 5.2 / 9.9 |
+| What it says about a standing dumbbell press | free forward bending with a rounded back; a Romanian deadlift keeps the back's shape, so this is no target |
+| Confidence | medium |
+
+### Romanian deadlift at 70 % of the maximum
+
+`rdl_70_percent` · **BACKGROUND: not used by any rule**
+
+| | |
+|---|---|
+| Authors | not in the excerpt |
+| Year | 2018 |
+| Where | https://pmc.ncbi.nlm.nih.gov/articles/PMC6323186 |
+| How it was measured | motion capture |
+| Who | 21 men |
+| Movement | Romanian deadlift with a barbell |
+| Load | 70 % of one repetition maximum |
+| Kind of number | joint angle |
+| Values | `hip_deg` 80; `knee_deg` 34 |
+| Spread | not in the excerpt |
+| What it says about a standing dumbbell press | order of size only: which joint each number belongs to follows from the reading order |
+| Confidence | low |
+
+### Pelvis in deep squats
+
+`squat_hip_pelvis` · **BACKGROUND: not used by any rule**
+
+| | |
+|---|---|
+| Authors | not in the excerpt |
+| Year | 2021 |
+| Where | https://pmc.ncbi.nlm.nih.gov/articles/PMC8439674 |
+| How it was measured | motion capture |
+| Who | not in the excerpt |
+| Movement | squat |
+| Load | body weight and load |
+| Kind of number | joint angle |
+| Values | `hip_flexion_when_pelvis_tilts_back_deg` 110 |
+| Spread | not in the excerpt |
+| What it says about a standing dumbbell press | deeper than this the lower back starts to round; the test squat stops near it |
+| Confidence | low-medium |
+
+### Upper limb muscle volumes in adult subjects
+
+`holzbaur_2007_volumes` · **BACKGROUND: not used by any rule**
+
+| | |
+|---|---|
+| Authors | Holzbaur KRS, Murray WM, Gold GE, Delp SL |
+| Year | 2007 |
+| Where | J Biomech 40:742-749; https://nmbl.stanford.edu/publications/pdf/Holzbaur2007a.pdf |
+| How it was measured | magnetic resonance images |
+| Who | 10 adults |
+| Movement | none |
+| Load | none |
+| Values | `deltoid_share_percent` 15.2; `total_cm3` 1427 / 4426 |
+| Spread | deltoid SD 1 percentage point |
+| What it says about a standing dumbbell press | order of size of the engine's muscle volumes; the sets of muscles differ, so it judges nothing |
+| Confidence | medium |
+
 <!-- end of sources -->

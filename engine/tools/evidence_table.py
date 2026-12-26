@@ -1,4 +1,4 @@
-"""Write the list of sources in docs/EVIDENCE.md from data/evidence_v1.json, so that text and data cannot differ.
+"""Write the list of sources in docs/EVIDENCE.md from data/evidence_v*.json, so that text and data cannot differ.
 
     python3 tools/evidence_table.py [--check]
 
@@ -41,7 +41,7 @@ def main(a):
     doc = ROOT / "docs" / "EVIDENCE.md"
     text = doc.read_text()
     i, j = text.index(START) + len(START), text.index(END)
-    new = text[:i] + "\n\n" + table(json.loads((ROOT / "data" / "evidence_v1.json").read_text())) + "\n" + text[j:]
+    new = text[:i] + "\n\n" + table({"records": [r for f in sorted((ROOT / "data").glob("evidence_v*.json")) for r in json.loads(f.read_text())["records"]]}) + "\n" + text[j:]
     if "--check" in a:
         return 0 if new == text else 1
     doc.write_text(new)

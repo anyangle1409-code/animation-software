@@ -25,6 +25,8 @@ from hgpt_engine import causes, check_register, uncertainty                 # no
 from hgpt_engine import mesh_checks as mc                                   # noqa: E402
 from hgpt_engine.adapter import thorax_of                                   # noqa: E402
 from hgpt_engine.axilla import check_armpit                                 # noqa: E402
+from hgpt_engine.balance import Balance                                     # noqa: E402
+from hgpt_engine.body_checks import check_body                              # noqa: E402
 from hgpt_engine.case import Case                                           # noqa: E402
 from hgpt_engine.checks import FORMAT, merge                                # noqa: E402
 from hgpt_engine.cloth_checks import check_clothes                          # noqa: E402
@@ -44,12 +46,21 @@ HERE = Path(__file__).resolve().parent.parent
 PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "contours", "transfer", "smooth", "standing", "hands")
 
 
+def named(motion):
+    """The exercise file a motion was made from."""
+    for f in sorted((HERE / "exercises").glob("*.json")):
+        d = json.loads(f.read_text())
+        if d.get("id") == motion.get("exercise") and d.get("version") == motion.get("exercise_version"):
+            return f
+    return HERE / "exercises/standing_dumbbell_shoulder_press_v2.json"
+
+
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("case")
     a.add_argument("out")
     a.add_argument("--parts", default=",".join(PARTS))
-    a.add_argument("--definition", default=str(HERE / "exercises/standing_dumbbell_shoulder_press_v2.json"))
+    a.add_argument("--definition", help="exercise file; without it the one whose id and version the motion names, or the press of version 2")
     a.add_argument("--layer", default="")
     a.add_argument("--source")
     a.add_argument("--fast", action="store_true")
@@ -60,13 +71,23 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     c = Case.load(o.case)
     st, version, model = c.stage, c.version, c.stage.pkg.meta["name"]
-    definition = json.loads(Path(o.definition).read_text())
+    definition = json.loads(Path(o.definition or named(c.motion)).read_text())
+    legs = "HJC_R" in st.sk.landmarks and "modules" in definition
+    stand = Balance(st.sk, st.sk.meta["sex"], st.rest()) if legs else None
+
+    def bones(sk, audit):
+        cl, series = check_skeleton(sk, c.motion, definition, thorax_of(sk), mode=mode, audit=audit, version=version)
+        if legs:
+            more, s2 = check_body(sk, c.motion, definition, stand, mode=mode, version=version)
+            cl.rows += more.rows
+            series.update({k: v for k, v in s2.items() if k not in series})
+        return cl, series
     lists, extra = [], {}
     for part in o.parts.split(","):
         t0 = time.time()
         if part == "skeleton":
             au = audit(st.pkg, st.cfg, [st.bases[f] for f in range(0, min(46, st.n), 5)], st.ev)
-            cl, series = check_skeleton(st.sk, c.motion, definition, thorax_of(st.sk), mode=mode, audit=au, version=version)
+            cl, series = bones(st.sk, au)
             extra["ownership"] = au
         elif part == "muscles":
             if not st.tissue and not st.runtime:                 # nothing in this version is shaped by the modelled muscles
@@ -100,7 +121,7 @@ def main(argv=None):
         if not o.no_review:
             t1, again = time.time(), None
             if part in ("skeleton", "muscles"):                  # read from the bones: only the landmarks can be put elsewhere
-                again = (lambda sk: check_skeleton(sk, c.motion, definition, thorax_of(sk), mode=mode, audit=extra.get("ownership"), version=version)[0].rows) if part == "skeleton" else \
+                again = (lambda sk: bones(sk, extra.get("ownership"))[0].rows) if part == "skeleton" else \
                     (lambda sk: check_muscles(uncertainty.variant(st, sk=sk), mode=FAST, model=model, version=version, workers=o.workers)[0].rows)
             uncertainty.repeat(st, cl.rows, o.workers, again)
             causes.explain(st, cl.rows, o.workers)

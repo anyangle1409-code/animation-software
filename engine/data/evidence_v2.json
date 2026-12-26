@@ -1,0 +1,414 @@
+{
+ "id": "hgpt_evidence_v2",
+ "format": "hgpt.evidence/1",
+ "status": "UNVERIFIED_AGAINST_FULL_TEXT",
+ "extends": "hgpt_evidence_v1",
+ "records": [
+  {
+   "id": "inman_1944_setting_phase",
+   "role": "generator_prior",
+   "title": "Observations on the function of the shoulder joint",
+   "authors": "Inman VT, Saunders JB, Abbott LC",
+   "year": 1944,
+   "location": "J Bone Joint Surg 26:1-30; quoted at https://www.physio-pedia.com/Scapulohumeral_Rhythm",
+   "method": "bone pins and radiographs of living people (as quoted)",
+   "population": "not in the excerpt",
+   "movement": "raising the arm sideways and forwards",
+   "plane": "sideways / forwards",
+   "loading": "none",
+   "reference_posture": "arm at the side",
+   "convention": "not ISB",
+   "angle_type": "range of arm elevation",
+   "values": {
+    "setting_phase_abduction_deg": 30,
+    "setting_phase_flexion_deg": 60
+   },
+   "variability": "described as inconsistent between people",
+   "applicability": "why the shoulder blade starts softly when a hanging arm is raised (first 30 degrees above standing); the shape of the soft start is an assumption",
+   "confidence": "medium (classic description, second hand)",
+   "access": "secondary sources only (search-engine excerpts); the original was not seen"
+  },
+  {
+   "id": "eldridge_2024_load",
+   "role": "context",
+   "title": "Change of the shoulder girdle's movement with hand-held load",
+   "authors": "Eldridge et al.",
+   "year": 2024,
+   "location": "PMC10953777; https://pubmed.ncbi.nlm.nih.gov/38501436",
+   "method": "three-dimensional tracking (kind not in the excerpt)",
+   "population": "not in the excerpt",
+   "movement": "raising and lowering the straight arm",
+   "plane": "scapular plane",
+   "loading": "hand-held loads against an empty hand",
+   "reference_posture": "arm at the side",
+   "convention": "ISB (as stated)",
+   "angle_type": "difference between loaded and unloaded",
+   "values": {
+    "SC_elevation_change_raising": 3.2,
+    "SC_elevation_change_lowering": 3.9,
+    "ST_upward_change_lowering": 4.5
+   },
+   "variability": "95 % ranges 0.9-5.4, 2.8-5.1 and 2.4-6.6 degrees",
+   "applicability": "only as an option that is off: other studies found nothing or the opposite, and none measured a dumbbell press",
+   "confidence": "low-medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "dry_ulnae",
+   "role": "calibration",
+   "title": "Shape of the proximal ulna, dry bones",
+   "authors": "several anatomical studies",
+   "year": "2009-2023",
+   "location": "https://link.springer.com/article/10.1007/s00276-023-03249-x and https://pmc.ncbi.nlm.nih.gov/articles/PMC8258984 (which page gave which figure is not certain)",
+   "method": "calliper measurement",
+   "population": "107 dry ulnae for the first figure; sex and age unknown",
+   "movement": "none",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "bone_behind_notch_mm": 17.8,
+    "depth_of_notch_mm": [
+     10.15,
+     11.5
+    ]
+   },
+   "variability": "depth 7.3 to 13.7 mm",
+   "applicability": "how far the elbow's axis lies in front of the back of the bone: 28.6 mm at 1.77 m, plus 5 mm of skin (assumption); corrects the man's elbow",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "murray_2000_triceps_arm",
+   "role": "context",
+   "title": "The isometric functional capacity of muscles that cross the elbow",
+   "authors": "Murray WM, Buchanan TS, Delp SL",
+   "year": 2000,
+   "location": "J Biomech 33:943-952; https://pubmed.ncbi.nlm.nih.gov/10828324/",
+   "method": "tendon travel",
+   "population": "10 cadaver arms",
+   "movement": "bending the elbow",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "triceps_lever_arm_cm": 2.3
+   },
+   "variability": "not in the excerpt",
+   "applicability": "independent witness for the elbow axis: the axis must lie about this far in front of the triceps tendon",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "knee_axis_mri",
+   "role": "calibration",
+   "title": "Epicondyles and the axis of the knee",
+   "authors": "several MRI studies",
+   "year": "2009-2023",
+   "location": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10250280 and https://pmc.ncbi.nlm.nih.gov/articles/PMC4037526 (which page gave which figure is not certain)",
+   "method": "magnetic resonance images",
+   "population": "130 normal knees",
+   "movement": "none",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "lateral_epicondyle_above_joint_line_mm": 24.4
+   },
+   "variability": "SD 2.8 mm",
+   "applicability": "height of the knee's axis above the joint line; that it lies at the lower part of the kneecap, 50 mm behind the skin at 1.82 m, is derived with assumptions (8 to 10 mm)",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "kono_2018_shin_turn",
+   "role": "generator_prior",
+   "title": "Rotation of the shin in weight-bearing knee bending",
+   "authors": "Kono et al.",
+   "year": 2018,
+   "location": "PMC5842511; https://pmc.ncbi.nlm.nih.gov/articles/PMC4237875/table/T1 (a second study)",
+   "method": "fluoroscopy with bone models",
+   "population": "eight normal knees",
+   "movement": "squatting",
+   "plane": "-",
+   "loading": "body weight",
+   "reference_posture": "straight knee",
+   "convention": "not in the excerpt",
+   "angle_type": "change from the straight knee",
+   "values": {
+    "inward_turn_0_40_deg": 13.8,
+    "inward_turn_total_deg": 22.4
+   },
+   "variability": "SD 3.0 and 6.1",
+   "applicability": "turn of the shin when the knee bends in a squat; a loaded rig found only 4.7 degrees, so people and set-ups differ",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "soucie_2011_rom",
+   "role": "limit",
+   "title": "Range of motion measurements: reference values and a database for comparison studies",
+   "authors": "Soucie JM, Wang C, Forsyth A, et al.",
+   "year": 2011,
+   "location": "Haemophilia 17:500-507; https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html",
+   "method": "goniometer, passive",
+   "population": "healthy people, here the group of 20 to 44 years, women / men",
+   "movement": "passive bending of single joints",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "anatomical position",
+   "convention": "clinical",
+   "angle_type": "joint angle",
+   "values": {
+    "hip_flexion": [
+     133.8,
+     130.4
+    ],
+    "hip_extension": [
+     18.1,
+     17.4
+    ],
+    "knee_flexion": [
+     141.9,
+     137.7
+    ],
+    "ankle_dorsiflexion": [
+     13.8,
+     12.7
+    ],
+    "ankle_plantar_flexion": [
+     62.1,
+     54.6
+    ]
+   },
+   "variability": "not taken over",
+   "applicability": "outer limits of hip, knee and ankle; an exercise stays well inside them",
+   "confidence": "medium-high",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "weight_bearing_dorsiflexion",
+   "role": "limit",
+   "title": "Ankle bend under body weight in the general population",
+   "authors": "population study",
+   "year": 2018,
+   "location": "https://pubmed.ncbi.nlm.nih.gov/30321953/",
+   "method": "lunge test",
+   "population": "adults of a population study (count not in the excerpt)",
+   "movement": "lunge",
+   "plane": "-",
+   "loading": "body weight",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "joint angle",
+   "values": {
+    "range_deg": [
+     8,
+     52
+    ]
+   },
+   "variability": "the range itself",
+   "applicability": "why the ankle may bend more in a squat than on the couch",
+   "confidence": "low-medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "deleva_1996_segments",
+   "role": "calibration",
+   "title": "Adjustments to Zatsiorsky-Seluyanov's segment inertia parameters",
+   "authors": "de Leva P",
+   "year": 1996,
+   "location": "J Biomech 29:1223-1230; https://wiki.has-motion.com/Adjusted_Zatsiorsky-Seluyanov%27s_segment_inertia_parameters",
+   "method": "gamma-ray scans, adjusted to joint centres",
+   "population": "young adults, 100 men and 15 women",
+   "movement": "none",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "used": "share of body mass and place of the centre for every part"
+   },
+   "variability": "not taken over",
+   "applicability": "centre of mass of the body, for balance in squat and deadlift; the engine's own volume calculation agrees within 1.8 % of the stature",
+   "confidence": "medium-high",
+   "access": "from memory; the original table was not seen in this session"
+  },
+  {
+   "id": "shimawaki_2019",
+   "role": "validator",
+   "title": "Bending of the finger joints when gripping cylinders, computed tomography",
+   "authors": "Shimawaki S, et al.",
+   "year": 2019,
+   "location": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6339738/",
+   "method": "computed tomography of the right hand",
+   "population": "10 healthy Japanese men",
+   "movement": "gripping cylinders of 10 to 60 mm",
+   "plane": "-",
+   "loading": "no weight, no overhead movement",
+   "reference_posture": "-",
+   "convention": "flexion, 0 = straight",
+   "angle_type": "joint angle",
+   "values": {
+    "used": "data/grip_reference_v1.json"
+   },
+   "variability": "standard deviations in the data file",
+   "applicability": "judges how far index and middle finger close round the handle; between the diameters a straight line is assumed",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "hand_proportions_2010",
+   "role": "calibration",
+   "title": "Proportions of hand segments",
+   "authors": "Buryanov A, Kotiuk V",
+   "year": 2010,
+   "location": "Int J Morphol 28:755-758; https://scielo.cl/pdf/ijmorphol/v28n3/art15.pdf",
+   "method": "radiographs",
+   "population": "adults (count not in the excerpt)",
+   "movement": "none",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "used": "lengths of finger bones as shares of the hand"
+   },
+   "variability": "not taken over",
+   "applicability": "places the finger joints inside the skin of the hand",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "ansur2_armpit_height",
+   "role": "calibration",
+   "title": "2012 Anthropometric Survey of U.S. Army Personnel",
+   "authors": "Gordon CC, et al.",
+   "year": 2014,
+   "location": "https://www.openlab.psu.edu/ansur2/",
+   "method": "body measurement",
+   "population": "4,082 men",
+   "movement": "none",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "armpit_below_acromion_mm": 117,
+    "at_stature_mm": 1858
+   },
+   "variability": "not taken over",
+   "applicability": "height of the armpit's roof; no figure for women was found, the men's share of the stature is used for the woman as well and that is an assumption",
+   "confidence": "high for men, assumption for women",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "trunk_bending_men",
+   "role": "context",
+   "title": "Lumbar spine and pelvis in forward bending",
+   "authors": "not in the excerpt",
+   "year": 2014,
+   "location": "https://pubmed.ncbi.nlm.nih.gov/24246115/",
+   "method": "motion tracking",
+   "population": "8 men",
+   "movement": "bending forward with straight knees",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "change from standing",
+   "values": {
+    "lumbar_deg": 60.2,
+    "pelvis_deg": 53.0,
+    "chest_deg": 121
+   },
+   "variability": "SD 8.6 / 5.2 / 9.9",
+   "applicability": "free forward bending with a rounded back; a Romanian deadlift keeps the back's shape, so this is no target",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "rdl_70_percent",
+   "role": "context",
+   "title": "Romanian deadlift at 70 % of the maximum",
+   "authors": "not in the excerpt",
+   "year": 2018,
+   "location": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6323186",
+   "method": "motion capture",
+   "population": "21 men",
+   "movement": "Romanian deadlift with a barbell",
+   "plane": "-",
+   "loading": "70 % of one repetition maximum",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "joint angle",
+   "values": {
+    "hip_deg": 80,
+    "knee_deg": 34
+   },
+   "variability": "not in the excerpt",
+   "applicability": "order of size only: which joint each number belongs to follows from the reading order",
+   "confidence": "low",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "squat_hip_pelvis",
+   "role": "context",
+   "title": "Pelvis in deep squats",
+   "authors": "not in the excerpt",
+   "year": 2021,
+   "location": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8439674",
+   "method": "motion capture",
+   "population": "not in the excerpt",
+   "movement": "squat",
+   "plane": "-",
+   "loading": "body weight and load",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "joint angle",
+   "values": {
+    "hip_flexion_when_pelvis_tilts_back_deg": 110
+   },
+   "variability": "not in the excerpt",
+   "applicability": "deeper than this the lower back starts to round; the test squat stops near it",
+   "confidence": "low-medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  },
+  {
+   "id": "holzbaur_2007_volumes",
+   "role": "context",
+   "title": "Upper limb muscle volumes in adult subjects",
+   "authors": "Holzbaur KRS, Murray WM, Gold GE, Delp SL",
+   "year": 2007,
+   "location": "J Biomech 40:742-749; https://nmbl.stanford.edu/publications/pdf/Holzbaur2007a.pdf",
+   "method": "magnetic resonance images",
+   "population": "10 adults",
+   "movement": "none",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "-",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "deltoid_share_percent": 15.2,
+    "total_cm3": [
+     1427,
+     4426
+    ]
+   },
+   "variability": "deltoid SD 1 percentage point",
+   "applicability": "order of size of the engine's muscle volumes; the sets of muscles differ, so it judges nothing",
+   "confidence": "medium",
+   "access": "search-engine excerpt of the abstract or article; the full text could not be opened in this session (publisher and PMC hosts are outside the network allowlist)"
+  }
+ ]
+}

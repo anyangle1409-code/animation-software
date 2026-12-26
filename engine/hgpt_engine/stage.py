@@ -27,9 +27,11 @@ class Stage:
     'constraints' = only the rig's constraints move helpers; 'rest' = helpers simply follow their parent.
     ``runtime``: the exported form (runtime.Runtime); meshes it holds are evaluated exactly as a player shows them.
     ``carrier``: skin of trunk, neck and head follows the bones under it, not the shoulder's (v0.4, see :mod:`carrier`).
+    ``recorded``, ``recorded_rest``: surfaces recorded elsewhere, frame by frame and standing; they replace the engine's own.
+    ``hidden``: which skin lies under clothes: 'adapter' = the groups named in the adapter, 'model' = what the masks of the model's own file hide.
     """
 
-    def __init__(self, package, motion=None, config=None, profile=None, tissue=None, keys="model", followers="engine", runtime=None, recorded=None, hands=None, garments=None, carrier=False):
+    def __init__(self, package, motion=None, config=None, profile=None, tissue=None, keys="model", followers="engine", runtime=None, recorded=None, hands=None, garments=None, carrier=False, recorded_rest=None, hidden="adapter"):
         self.pkg = package if isinstance(package, ModelPackage) else ModelPackage(package)
         self.cfg = load_config(config) if isinstance(config, str) else config
         self.sk = Skeleton.from_profile(profile) if isinstance(profile, (str, bytes)) or hasattr(profile, "__fspath__") else profile
@@ -48,6 +50,10 @@ class Stage:
             raise ValueError("the trunk carrier needs the solved flesh of both sides")
         self.carrier = Carrier(self.pkg, self.ev, self.sk, self.cfg, lambda m: tissue.share(m, self.body.name), turn=(motion or {}).get("forearm_turn")) if carrier else None
         self.recorded = recorded or {}          # {mesh name: (frames, vertices, 3)} geometry recorded elsewhere (e.g. by Blender)
+        self.recorded_rest = recorded_rest or {}
+        if hidden not in ("adapter", "model"):
+            raise ValueError(hidden)
+        self.hidden = hidden
         self._last = (None, None)
 
     @property
@@ -71,10 +77,13 @@ class Stage:
     def visible_tris(self, mesh=None):
         """Triangle indices that are shown: skin under clothing is left out with the model's own vertex groups."""
         m = mesh or self.body
-        g = [q for q in (self.cfg or {}).get("hidden_under_garments", []) if q in m.groups]
+        if self.hidden == "model":
+            return np.where(~m.hidden_vertices()[m.tris].any(axis=1))[0]
+        belongs, worn = (self.cfg or {}).get("garment_hides", {}), {q.name for q in self.pkg.meshes}
+        g = [q for q in (self.cfg or {}).get("hidden_under_garments", []) if q in m.groups and not any(v == q and n not in worn for n, v in belongs.items())]
         fitted = self.garments is not None and m.name == self.body.name
         if fitted:                                               # recomputed over every pose of the exercise
-            g = [q for q in g if q not in [(self.cfg or {}).get("garment_hides", {}).get(n) for n in self.garments.names]]
+            g = [q for q in g if q not in [belongs.get(n) for n in self.garments.names]]
         if not g and not fitted:
             return np.arange(len(m.tris))
         hid = np.any([m.group_weight(q) > 0 for q in g], axis=0) if g else np.zeros(m.n, bool)
@@ -93,6 +102,8 @@ class Stage:
     def rest(self, mesh=None):
         """The standing surface: resting skeleton, keys as they evaluate there."""
         m = mesh or self.body
+        if m.name in self.recorded_rest:
+            return np.array(self.recorded_rest[m.name], float)
         v = self.ev.key_values(m, self.ev.pose({})) if self.keys == "model" else self.ev.static_values(m)
         return apply(blend_matrices(m, skin_matrices(self.pkg, self.ev.pose({}))), m.with_keys(v))
 
@@ -112,15 +123,29 @@ class Stage:
         else:
             X = apply(self.matrices(m, t), m.with_keys(self.ev.key_values(m, self.pose(t)) if self.keys == "model" else self.ev.static_values(m)))
         if self.tissue is not None:
-            u = t - int(np.floor(t))
+            u, on = t - int(np.floor(t)), self.carried(m, t)
             if u < 1e-9:
-                X = self.tissue.blend(m.name, self.body.name, X, int(t))
+                X = self.tissue.blend(m.name, self.body.name, X, int(t), on)
             else:
                 a = int(np.floor(t))
-                X = self.tissue.blend(m.name, self.body.name, X, a) * (1 - u) + self.tissue.blend(m.name, self.body.name, X, a + 1) * u
+                X = self.tissue.blend(m.name, self.body.name, X, a, on) * (1 - u) + self.tissue.blend(m.name, self.body.name, X, a + 1, on) * u
         if self.hands is not None:
             X = self.hands.blend(m.name, self.body.name, X, self.pose(t))
         return X
+
+    def carried(self, mesh, t):
+        """Movement (3x4 per vertex) that takes a surface solved on a standing trunk along when the trunk moves, None while it stands.
+
+        It is the movement of the bones that carry this skin, compared between the pose and the same pose seen from the chest: at arm and chest that is the
+        chest's own movement, further down it goes over into that of loins and pelvis when the back bends."""
+        pose = self.pose(t)
+        still = self.ev.still(pose)
+        if still is pose:
+            return None
+        m = self.weighted(mesh)
+        A, B = (blend_matrices(m, skin_matrices(self.pkg, P)) for P in (pose, still))
+        R = A[:, :, :3] @ np.linalg.inv(B[:, :, :3])
+        return np.concatenate([R, A[:, :, 3:] - R @ B[:, :, 3:]], axis=2)
 
     def normals(self, t, mesh=None):
         """Surface normals as they are shown: the exported ones when there is an exported form, else from the geometry."""

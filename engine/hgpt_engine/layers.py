@@ -47,11 +47,15 @@ class TissueResult:
             w[i] = np.maximum(w[i], q)
         return w
 
-    def blend(self, mesh_name, body_name, X, f):
-        """Hand the owned vertices of the rig's result X over to the solved surface of frame f."""
+    def blend(self, mesh_name, body_name, X, f, carry=None):
+        """Hand the owned vertices of the rig's result X over to the solved surface of frame f. The surfaces are solved on a standing trunk;
+        ``carry`` (3x4 per vertex) takes them along when the trunk moves."""
         X = X.copy()
         for s, i, w, P in self.owned(mesh_name, body_name):
-            X[i] = X[i] * (1 - w[:, None]) + P[self.rep(s, f)] * w[:, None]
+            Q = P[self.rep(s, f)]
+            if carry is not None:
+                Q = np.einsum("nij,nj->ni", carry[i, :3, :3], Q) + carry[i, :3, 3]
+            X[i] = X[i] * (1 - w[:, None]) + Q * w[:, None]
         return X
 
 

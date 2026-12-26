@@ -154,7 +154,7 @@ def template() -> dict:
             "independent": {"path": "dotted path to the list of elevations", "unit": "deg", "quantity": "humerothoracic_elevation", "zero": "what 0 degrees means", "plane": "plane of elevation"},
             "rules": [{"quantity": q, "path": "dotted path to its list, or constant name in girdle_rules_v1.py after a colon", "unit": "deg or rad", "sign": 1, "angle_type": " | ".join(ANGLE_TYPES),
                        "convention": "ISB or a description of axes and order", "rest_value_deg": None, "sd_deg": None, "source": "study, model test or estimate",
-                       "derived_from": "list of ids from data/evidence_v1.json, or [] if from none of them"} for q in QUANTITIES]}
+                       "derived_from": "list of ids from data/evidence_v*.json, or [] if from none of them"} for q in QUANTITIES]}
 
 
 def _at(data, path):

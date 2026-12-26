@@ -51,6 +51,8 @@ def _yxz(a, b, c):
 WAYS = ("raising", "lowering")
 
 
+SOFT_START = 30.0                                                # degrees of elevation above the standing arm
+
 class GirdleSolver:
     """``load``: 0 (default) = the arm as measured with an empty hand; up to 1 = with the published change for a heavy hand-held load
     (``girdle_load_v1.json``, an option: see there why it is off). Raising and lowering then differ; ``way`` says where between them a pose lies."""
@@ -232,11 +234,18 @@ class GirdleSolver:
         if key not in self.table:
             self.solve(s, way=way)
         t = self.table[key]
-        x, xs, Y, m = float(np.clip(e, t["grid"][0], t["grid"][-1])), t["grid"], t["X"], t["M"]
+        x, xs, Y, m = float(np.clip(self.eased(s, e), t["grid"][0], t["grid"][-1])), t["grid"], t["X"], t["M"]
         i = int(np.clip(np.searchsorted(xs, x) - 1, 0, len(xs) - 2))
         h = xs[i + 1] - xs[i]
         a, b = (xs[i + 1] - x) / h, (x - xs[i]) / h
         return a * Y[i] + b * Y[i + 1] + ((a ** 3 - a) * m[i] + (b ** 3 - b) * m[i + 1]) * h ** 2 / 6
+
+    def eased(self, s, e):
+        """The blade does not start with a jerk when the arm leaves its resting place: over the first :data:`SOFT_START` degrees it catches up with the guide
+        (the "setting phase": in people it moves little and unevenly during the first 30 degrees of raising the arm sideways, Inman 1944, read in secondary
+        sources only; the shape of this start is an assumption). Above that the guide holds unchanged."""
+        u = (e - self.side[s]["elev_rest"]) / SOFT_START
+        return e if u <= 0 or u >= 1 else e + (e - self.side[s]["elev_rest"]) * (u * u * (3 - 2 * u) - 1)
 
     def pose(self, s, e, way=0.0):
         x = self.params(s, e, way)

@@ -40,6 +40,34 @@ def smooth(u):
     return u * u * (3 - 2 * u)
 
 
+def root(f, lo, hi, tol=1e-11):
+    """Where f changes its sign between lo and hi (Ridders' method; f(lo) and f(hi) must have different signs)."""
+    a, b, fa, fb = lo, hi, f(lo), f(hi)
+    if fa == 0 or fb == 0:
+        return a if fa == 0 else b
+    x = a
+    for _ in range(60):
+        m = (a + b) / 2
+        fm = f(m)
+        r = math.sqrt(fm * fm - fa * fb)
+        if r == 0:
+            return m
+        new = m + (m - a) * math.copysign(1.0, fa - fb) * fm / r
+        fn = f(new)
+        if fn == 0 or abs(new - x) < tol:
+            return new
+        x = new
+        if (fm > 0) != (fn > 0):
+            a, b, fa, fb = (m, new, fm, fn)
+        elif (fa > 0) != (fn > 0):
+            b, fb = new, fn
+        else:
+            a, fa = new, fn
+        if abs(b - a) < tol:
+            return (a + b) / 2
+    return x
+
+
 def shin_turn(bend):
     """:data:`SHIN_TURN` without its corners: the mean of the broken line over 20 degrees to either side."""
     x, y = np.array(SHIN_TURN).T
@@ -160,10 +188,9 @@ class LegChain:
         lo, hi = 0.0, 160.0
         if distance >= self.reach(s, lo):
             return lo, distance - self.reach(s, lo)
-        for _ in range(60):
-            m = (lo + hi) / 2
-            lo, hi = (m, hi) if self.reach(s, m) > distance else (lo, m)
-        return (lo + hi) / 2, 0.0
+        if distance <= self.reach(s, hi):
+            return hi, 0.0
+        return root(lambda x: self.reach(s, x) - distance, lo, hi), 0.0
 
     def solve(self, s, hip, pelvis_turn=np.eye(3)):
         """World rotations and heads of thigh and shin for a hip centre (armature space); the foot stays where it stands.
@@ -194,10 +221,7 @@ class LegChain:
         if k > 0:
             lo, hi = psi0 - 60.0, psi0 + 60.0
             if aside(lo) < 0 < aside(hi):
-                for _ in range(50):
-                    m = (lo + hi) / 2
-                    lo, hi = (m, hi) if aside(m) < 0 else (lo, m)
-                psi = psi0 + k * ((lo + hi) / 2 - psi0)
+                psi = psi0 + k * (root(aside, lo, hi) - psi0)
             else:
                 psi = psi0 + k * (math.copysign(60.0, -aside(psi0)))
         Qt = thigh(psi)

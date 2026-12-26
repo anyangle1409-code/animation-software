@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine import a41                                       # noqa: E402
+from hgpt_engine.reference import load_evidence                   # noqa: E402
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -76,7 +77,7 @@ def main(a):
     out = Path(opt["out"])
     try:
         rules = a41.normalise(folder, json.loads(Path(opt["mapping"]).read_text()))
-        guide = a41.as_prior(rules, json.loads((DATA / "girdle_prior_v2.json").read_text()), json.loads((DATA / "evidence_v1.json").read_text())) if rules["role"] == "generator" else None
+        guide = a41.as_prior(rules, json.loads((DATA / "girdle_prior_v2.json").read_text()), load_evidence()) if rules["role"] == "generator" else None
     except a41.ImportProblem as e:
         raise SystemExit(f"not imported: {e}") from None
     write(out / f"{name}_rules.json", rules)

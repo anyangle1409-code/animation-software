@@ -1,7 +1,10 @@
 """Exercise definition + model -> motion with a solved grip (offline authoring; the grip needs scipy).
 
-    python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve] [--solver v04|v03] [--prior GUIDE.json]
+    python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve] [--hands DIR] [--solver v04|v03] [--prior GUIDE.json]
         [--load 0..1]
+
+``--hands``: take the closed hands from the folder of another exercise of the same model with the same dumbbell instead of solving them again.
+An exercise that moves the legs (``"legs": "planted"``) needs a profile with leg landmarks (tools/add_leg_landmarks.py).
 
 ``--solver``: v04 (default) finds the finger joints from the hand's own skin, closes the fingers until the flesh on the handle stops them, takes digits
 for oval, and turns the forearm's skin bones evenly from elbow to wrist (the case then needs ``"carrier": true``, which spreads the skin over them); v03
@@ -29,11 +32,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine.adapter import load_config, thorax_of            # noqa: E402
 from hgpt_engine.arm import EVEN_TURN, ArmChain                    # noqa: E402
+from hgpt_engine.balance import Balance                            # noqa: E402
 from hgpt_engine.deform import ModelPackage                        # noqa: E402
 from hgpt_engine.girdle import GirdleSolver                        # noqa: E402
 from hgpt_engine.grip import CLOSED_HAND, POWER_GRIP, GripSolver, HandModel, HandSkin, contact_report  # noqa: E402
+from hgpt_engine.legs import LegChain                              # noqa: E402
+from hgpt_engine.moves import generator, load_definition           # noqa: E402
 from hgpt_engine.ownership import make_evaluator                   # noqa: E402
-from hgpt_engine.press import ExerciseGenerator2, load_definition  # noqa: E402
 from hgpt_engine.skeleton import Skeleton                          # noqa: E402
 from hgpt_engine.solids import DumbbellSolid                       # noqa: E402
 
@@ -88,22 +93,41 @@ def solve_hand(args):
     return side, rec
 
 
+def take_hands(folder, out, equipment):
+    """Copies the grips of another exercise, if its dumbbells have the same shape."""
+    shape = lambda e: {k: v for k, v in e.items() if k not in ("id", "mass_kg")}
+    old = json.loads((folder / "motion.json").read_text())["equipment"]
+    for e in equipment:
+        s = e["hand"]
+        if s not in old or shape(old[s]["definition"]) != shape(e):
+            raise SystemExit(f"{folder} holds no hand for this dumbbell ({s})")
+        for f in (f"grip_{s}.json", f"hand_{s}.npz"):
+            if (folder / f).resolve() != (out / f).resolve():
+                (out / f).write_bytes((folder / f).read_bytes())
+
+
 def main(a):
     opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
     pkg_dir, profile, adapter, exercise, out = a[:5]
     version = opt.get("solver", "v04")
     if version not in TURN:
         raise SystemExit(f"unknown solver {version}")
-    Path(out).mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(2) as ex:
-        for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior"), version) for s in "RL"]):
-            print(side, json.dumps(rec), flush=True)
     d = load_definition(exercise)
+    Path(out).mkdir(parents=True, exist_ok=True)
+    held = [e["hand"] for e in d.get("equipment", [])]           # an empty hand keeps the shape the model has
+    if opt.get("hands"):
+        take_hands(Path(opt["hands"]), Path(out), d.get("equipment", []))
+    elif held:
+        with ProcessPoolExecutor(2) as ex:
+            for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior"), version) for s in held]):
+                print(side, json.dumps(rec), flush=True)
     load = float(opt.get("load", d.get("girdle_load", 0)))
     sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, opt.get("prior"), version, load)
-    ch.grip = {s: json.loads((Path(out) / f"grip_{s}.json").read_text()) for s in "RL"}
+    ch.grip = {s: json.loads((Path(out) / f"grip_{s}.json").read_text()) for s in held}
     follow = cfg.get("ownership", {}).get("engine_follower", {}).get("follows", {})
-    m = ExerciseGenerator2(sk, d, ch, follow).generate()
+    legs = LegChain(sk) if d.get("modules", {}).get("legs") == "planted" else None
+    stand = Balance(sk, sk.meta["sex"], pkg.body.with_keys(ev.static_values(pkg.body))) if legs else None
+    m = generator(sk, d, ch, follow, legs, stand).generate()
     guide = ch.girdle.prior
     m["girdle_guide"] = {k: guide.get(k) for k in ("id", "status", "sources", "table_sha256", "origin_not_stated") if guide.get(k) is not None}
     if load:

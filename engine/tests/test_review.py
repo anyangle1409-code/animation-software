@@ -54,7 +54,7 @@ class Dented:
     def share(self, mesh, body):
         return self.w
 
-    def blend(self, name, body, X, f):
+    def blend(self, name, body, X, f, carry=None):
         return X + self.groove(X, f) * self.w[:, None]
 
 

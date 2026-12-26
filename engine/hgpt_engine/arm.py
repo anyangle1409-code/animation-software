@@ -160,31 +160,26 @@ class ArmChain:
         d = self.side[s]
         R = np.eye(3) if room is None else d["M"] @ np.asarray(room, float) @ d["M"].T
         f_t = Qh @ self.forearm_rest_dir(s, flexion)
-        if palm is not None:                                     # the palm's direction that gives this turn of the forearm
-            level_handle, handle_yaw = False, None
-            palm_yaw = self._yaw_for_turn(s, Qh, f_t, palm, R)
-        world, heads, info = self._finish(s, Qh, f_t, flexion, palm_yaw, wrist_extension, level_handle, handle_yaw, way, R)
+        thumb = None
+        if palm is not None:                                     # the thumb side that belongs to this turn of the forearm
+            level_handle, handle_yaw, thumb = False, None, R @ self._thumb_side(s, Qh, f_t, palm)
+        world, heads, info = self._finish(s, Qh, f_t, flexion, palm_yaw, wrist_extension, level_handle, handle_yaw, way, R, thumb)
         if "handle_axis" in info:
             info["handle_off_level"] = math.degrees(math.asin(float(np.clip((R @ d["M"] @ np.array(info["handle_axis"]))[1], -1, 1))))
         return world, heads, info
 
-    def _yaw_for_turn(self, s, Qh, f_t, turn, R):
-        """Palm yaw (room) at which the forearm is turned by ``turn`` degrees from neutral."""
+    def _thumb_side(self, s, Qh, f_t, turn):
+        """Direction of the hand's thumb side (frame of the trunk) when the forearm is turned by ``turn`` degrees from neutral."""
         d = self.side[s]
         h_t = Qh @ d["h"]
         hp = unit(h_t - (h_t @ f_t) * f_t)
-        r0 = unit(np.cross(h_t, f_t))
         a = math.radians(turn + d["knuckles"])
-        r = R @ (math.cos(a) * r0 - math.sin(a) * hp)            # wanted thumb side, room
-        f = R @ f_t
-        if abs(f[1]) < 0.05:                                     # a level forearm: no level direction has this projection
-            r = r + 0.05 * f * math.copysign(1.0, f[1] or 1.0)
-        v = r - r[1] / f[1] * f if abs(f[1]) >= 0.05 else r
-        return math.degrees(math.atan2(-v[0], -v[2]))
+        return math.cos(a) * unit(np.cross(h_t, f_t)) - math.sin(a) * hp
 
     # ------------------------------------------------------------------ what follows from the upper arm and the elbow
-    def _finish(self, s, Qh, f_t, flexion, palm_yaw, wrist_extension, level_handle, handle_yaw, way=0.0, R=None):
-        """``R``: turn of the trunk in the room, space of the side (None: standing); hand and handle are set up in the room."""
+    def _finish(self, s, Qh, f_t, flexion, palm_yaw, wrist_extension, level_handle, handle_yaw, way=0.0, R=None, thumb=None):
+        """``R``: turn of the trunk in the room, space of the side (None: standing); hand and handle are set up in the room. ``thumb``: direction of the thumb
+        side in the room, instead of ``palm_yaw``."""
         sk, d = self.sk, self.side[s]
         M, b = d["M"], d["bone"]
         u_t = Qh @ d["u"]
@@ -199,7 +194,7 @@ class ArmChain:
         # hand: palm yaw from "facing forward", then wrist extension, then levelling by wrist deviation
         axis = self.grip.get(s, {}).get("handle_axis_hand")      # handle direction in hand-frame coordinates
         axis = None if axis is None else np.asarray(axis, float)
-        H_t, r, dev = self._hand(f_h, palm_yaw, wrist_extension, axis if level_handle else None)
+        H_t, r, dev = self._hand(f_h, palm_yaw if thumb is None else thumb, wrist_extension, axis if level_handle else None)
         if handle_yaw is not None:
             if axis is None:
                 raise ValueError("handle_yaw needs a grip")
@@ -249,14 +244,20 @@ class ArmChain:
             info["handle"] = (A @ (wjc + H_t @ np.asarray(handle, float))).tolist()
             info["handle_axis"] = (A @ (H_t @ np.asarray(axis, float))).tolist()
         if even:
-            info["palm_yaw"], info["turn_of_the_hand"] = palm_yaw, tw
+            info["turn_of_the_hand"] = tw
+            if thumb is None:
+                info["palm_yaw"] = palm_yaw
         return {k: v for k, v in world.items() if v is not None}, heads, info
 
     @staticmethod
     def _hand(f_t, palm_yaw, wrist_extension, axis):
-        """(hand frame, thumb side before levelling, bend of the wrist towards the thumb) for a forearm direction; ``axis``: handle to be held level, or None."""
-        y = math.radians(palm_yaw)
-        r = np.array([-math.sin(y), 0.0, -math.cos(y)])          # thumb side
+        """(hand frame, thumb side before levelling, bend of the wrist towards the thumb) for a forearm direction; ``axis``: handle to be held level, or None.
+        ``palm_yaw``: degrees, or the direction of the thumb side itself."""
+        if np.ndim(palm_yaw):
+            r = np.asarray(palm_yaw, float)
+        else:
+            y = math.radians(palm_yaw)
+            r = np.array([-math.sin(y), 0.0, -math.cos(y)])      # thumb side
         r = unit(r - (r @ f_t) * f_t)
         palm = np.cross(r, f_t)                                  # palm normal of a right hand
         x = math.radians(wrist_extension)

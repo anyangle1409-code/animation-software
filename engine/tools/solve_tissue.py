@@ -68,7 +68,8 @@ def main(a):
     t0 = time.time()
     sk, pkg, cfg = Skeleton.from_profile(profile), ModelPackage(pkg_dir), load_config(adapter)
     me, m = pkg.body, json.loads(Path(motion).read_text())
-    B, ev, th = motion_bases(m), make_evaluator(pkg, cfg), thorax_of(sk)
+    ev, th = make_evaluator(pkg, cfg), thorax_of(sk)
+    B = [ev.on_the_trunk(b) for b in motion_bases(m)]            # solved on a standing trunk; Stage carries the result along when the trunk moves
     rest = me.with_keys(ev.key_values(me, ev.pose({})))
     solver = opt.get("solver", "v04")
     if solver not in ("v03", "v04"):

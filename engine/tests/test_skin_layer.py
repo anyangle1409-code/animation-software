@@ -194,8 +194,8 @@ def test_a_run_of_poses_is_steady(monkeypatch):
     Xs, Fs = [X for X, _ in runs], [F for _, F in runs]
     real, calls = L.relax, []
 
-    def relax(X, F, state=None, target=None, obstacle=None):
-        y, rec = real(X, F, state, target, obstacle)
+    def relax(X, F, state=None, target=None, obstacle=None, **more):
+        y, rec = real(X, F, state, target, obstacle, **more)
         calls.append(target is not None)
         if len(calls) == 3:                                                    # the third pose slips 5 mm along the tube, all by itself
             y = y + np.column_stack([0 * P[:, 0], 0 * P[:, 0], 0.005 * np.sin(np.pi * P[:, 2] / 0.36) ** 2])

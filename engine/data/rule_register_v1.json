@@ -1,0 +1,665 @@
+{
+ "id": "hgpt_rule_register_v1",
+ "format": "hgpt.rules/1",
+ "status": "DRAFT",
+ "note": "Every rule of movement and shape the engine works with. basis: definition = follows from what the thing is; published = a published finding, read from excerpts; assumption = chosen, reason given in the code. sources: records of the evidence register. Rules of other development sessions enter through tools/import_a41.py and are listed here once they were tested.",
+ "waiting": [
+  "rules of the male development (a41 to a43)",
+  "rules of the female handover package"
+ ],
+ "rules": [
+  {
+   "id": "skeleton.first",
+   "group": "skeleton",
+   "rule": "The skeleton decides. Flesh, skin, clothes and weights follow it and never move a bone.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "exercise",
+    "stage"
+   ],
+   "tests": [
+    "test_engine",
+    "test_tissue"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "skeleton.lengths",
+   "group": "skeleton",
+   "rule": "Bones keep their length and joints stay together, in every frame and half-way between frames.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "arm",
+    "legs",
+    "skeleton_checks"
+   ],
+   "tests": [
+    "test_shoulder",
+    "test_moves"
+   ],
+   "limits": "only 1 mm is allowed at a joint centre",
+   "applies_to": "both"
+  },
+  {
+   "id": "skeleton.isb",
+   "group": "skeleton",
+   "rule": "All shoulder, arm and leg angles use the axes and the order of rotation of the International Society of Biomechanics; the left side is mirrored into the right one.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "isb"
+   ],
+   "tests": [
+    "test_conventions"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "skeleton.landmarks",
+   "group": "skeleton",
+   "rule": "Joint centres come from bony landmarks found on the standing body by the same rules for both sexes, not from where a rig happens to start its bones. A rig bone is never moved; the movement is worked out round the true centre.",
+   "basis": "assumption",
+   "sources": [
+    "scapula_size",
+    "cage_dimensions"
+   ],
+   "where": [
+    "adapter",
+    "arm",
+    "legs"
+   ],
+   "tests": [
+    "test_adapter"
+   ],
+   "limits": "about 3 mm of uncertainty",
+   "applies_to": "both"
+  },
+  {
+   "id": "girdle.rhythm",
+   "group": "shoulder girdle",
+   "rule": "Going up, the arm turns 2.3 degrees in the shoulder joint for every degree the shoulder blade turns up.",
+   "basis": "published",
+   "sources": [
+    "braman_2009_rhythm"
+   ],
+   "where": [
+    "girdle"
+   ],
+   "tests": [
+    "test_shoulder"
+   ],
+   "limits": "free reaching without a weight",
+   "applies_to": "both"
+  },
+  {
+   "id": "girdle.setting",
+   "group": "shoulder girdle",
+   "rule": "A hanging arm starts almost without the blade; its share grows over the first 30 degrees.",
+   "basis": "published",
+   "sources": [
+    "inman_1944_setting_phase"
+   ],
+   "where": [
+    "girdle"
+   ],
+   "tests": [
+    "test_moves"
+   ],
+   "limits": "second-hand; the form of the soft start is an assumption",
+   "applies_to": "both"
+  },
+  {
+   "id": "girdle.collarbone",
+   "group": "shoulder girdle",
+   "rule": "Towards the raised arm the collarbone goes back 15, up 8 and rolls back 30 degrees.",
+   "basis": "published",
+   "sources": [
+    "ludewig_reynolds_2009_clavicle"
+   ],
+   "where": [
+    "girdle"
+   ],
+   "tests": [
+    "test_shoulder"
+   ],
+   "limits": "second-hand quotation",
+   "applies_to": "both"
+  },
+  {
+   "id": "girdle.on_the_ribs",
+   "group": "shoulder girdle",
+   "rule": "The whole inner face of the blade keeps its standing distance from an inner rib cage. Tipping back and turning out are not prescribed; they follow from this.",
+   "basis": "definition",
+   "sources": [
+    "cage_dimensions",
+    "scapula_size",
+    "scapula_rest_posture"
+   ],
+   "where": [
+    "thorax",
+    "contact",
+    "girdle"
+   ],
+   "tests": [
+    "test_shoulder"
+   ],
+   "limits": "the rib cage is built from published sizes and the model's own chest, not from a scan",
+   "applies_to": "both"
+  },
+  {
+   "id": "girdle.load",
+   "group": "shoulder girdle",
+   "rule": "No extra lifting of the shoulder for a heavy weight; the option exists and is off.",
+   "basis": "published",
+   "sources": [
+    "eldridge_2024_load"
+   ],
+   "where": [
+    "girdle"
+   ],
+   "tests": [
+    "test_shoulder"
+   ],
+   "limits": "studies disagree and none measured a dumbbell press",
+   "applies_to": "both"
+  },
+  {
+   "id": "muscle.outside_bone",
+   "group": "muscles",
+   "rule": "Muscle lines run round ribs, blade and upper arm, never through them.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "muscle_layer"
+   ],
+   "tests": [
+    "test_muscles"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "elbow.hinge",
+   "group": "elbow and forearm",
+   "rule": "The elbow is a hinge: it bends about one axis that is fixed in the upper arm and never sideways.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "arm"
+   ],
+   "tests": [
+    "test_engine"
+   ],
+   "limits": "a living elbow allows a degree or two",
+   "applies_to": "both"
+  },
+  {
+   "id": "elbow.axis",
+   "group": "elbow and forearm",
+   "rule": "The axis lies 28.6 mm in front of the back of the ulna at 1.77 m stature, plus 5 mm of skin.",
+   "basis": "published",
+   "sources": [
+    "dry_ulnae",
+    "murray_2000_triceps_arm"
+   ],
+   "where": [
+    "adapter"
+   ],
+   "tests": [
+    "test_adapter"
+   ],
+   "limits": "the skin's 5 mm are an assumption; a joint within 8 mm of this is left alone",
+   "applies_to": "both"
+  },
+  {
+   "id": "forearm.turn",
+   "group": "elbow and forearm",
+   "rule": "The turn of the forearm is spread evenly along its length.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "carrier"
+   ],
+   "tests": [
+    "test_forearm_turn"
+   ],
+   "limits": "the two bones of the forearm are not modelled singly",
+   "applies_to": "both"
+  },
+  {
+   "id": "hand.power_grip",
+   "group": "hand",
+   "rule": "The fingers close round the handle until their flesh stops them; every joint stays inside its range, the thumb lies across the fingers.",
+   "basis": "published",
+   "sources": [
+    "shimawaki_2019",
+    "hand_proportions_2010"
+   ],
+   "where": [
+    "grip",
+    "finger_chain",
+    "thumb_base"
+   ],
+   "tests": [
+    "test_grip",
+    "test_finger_chain",
+    "test_thumb_base"
+   ],
+   "limits": "how far flesh gives way is an assumption",
+   "applies_to": "both"
+  },
+  {
+   "id": "hand.wrist",
+   "group": "hand",
+   "rule": "The wrist is bent back a little and stays straight sideways; the handle finds its slant in the palm.",
+   "basis": "assumption",
+   "sources": [
+    "forearm_wrist_range"
+   ],
+   "where": [
+    "grip",
+    "arm"
+   ],
+   "tests": [
+    "test_grip"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "legs.planted",
+   "group": "legs and trunk",
+   "rule": "Feet that stand stay flat and still; hips and knees follow from the depth of the movement.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "body",
+    "legs"
+   ],
+   "tests": [
+    "test_legs",
+    "test_moves"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "legs.knee_axis",
+   "group": "legs and trunk",
+   "rule": "The knee turns about an axis at the lower part of the kneecap, not where the rig starts its shin bone.",
+   "basis": "published",
+   "sources": [
+    "knee_axis_mri"
+   ],
+   "where": [
+    "legs",
+    "joints"
+   ],
+   "tests": [
+    "test_legs"
+   ],
+   "limits": "derived with 8 to 10 mm of uncertainty",
+   "applies_to": "both"
+  },
+  {
+   "id": "legs.shin_turn",
+   "group": "legs and trunk",
+   "rule": "In a squat the shin turns inwards as the knee bends.",
+   "basis": "published",
+   "sources": [
+    "kono_2018_shin_turn"
+   ],
+   "where": [
+    "legs"
+   ],
+   "tests": [
+    "test_legs"
+   ],
+   "limits": "people and set-ups differ widely",
+   "applies_to": "both"
+  },
+  {
+   "id": "legs.balance",
+   "group": "legs and trunk",
+   "rule": "The common centre of mass of body and weights stays over the feet.",
+   "basis": "definition",
+   "sources": [
+    "deleva_1996_segments"
+   ],
+   "where": [
+    "balance",
+    "moves"
+   ],
+   "tests": [
+    "test_moves",
+    "test_body_checks"
+   ],
+   "limits": "slow movement is assumed",
+   "applies_to": "both"
+  },
+  {
+   "id": "trunk.still",
+   "group": "legs and trunk",
+   "rule": "In the press trunk and legs keep the standing posture.",
+   "basis": "assumption",
+   "sources": [
+    "mckean_2015_overhead_press"
+   ],
+   "where": [
+    "exercise"
+   ],
+   "tests": [
+    "test_engine"
+   ],
+   "limits": "people bend the upper back 12 to 15 degrees in an overhead press",
+   "applies_to": "both"
+  },
+  {
+   "id": "flesh.volume",
+   "group": "flesh",
+   "rule": "Flesh is an elastic solid between bones and skin: it bulges where it is pressed and keeps its volume.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "lattice",
+    "tissue"
+   ],
+   "tests": [
+    "test_tissue"
+   ],
+   "limits": "one stiffness for all people",
+   "applies_to": "both"
+  },
+  {
+   "id": "flesh.muscles",
+   "group": "flesh",
+   "rule": "A muscle grows thick when it shortens and thin when it is stretched, along its own path. Length is not activation.",
+   "basis": "definition",
+   "sources": [
+    "ackland_2008_lever_arms"
+   ],
+   "where": [
+    "muscle_layer",
+    "tissue"
+   ],
+   "tests": [
+    "test_muscles",
+    "test_tissue"
+   ],
+   "limits": "the activity of muscles was not measured",
+   "applies_to": "both"
+  },
+  {
+   "id": "flesh.armpit",
+   "group": "flesh",
+   "rule": "Arm and chest are separate up to the roof of the armpit, 0.063 of the stature below the top of the shoulder. Models that join them lower get a hidden pocket there; nothing changes on the standing surface.",
+   "basis": "published",
+   "sources": [
+    "ansur2_armpit_height"
+   ],
+   "where": [
+    "hidden_fold",
+    "axilla"
+   ],
+   "tests": [
+    "test_armpit_copy",
+    "test_axilla"
+   ],
+   "limits": "a figure for men, also used for women",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.slides",
+   "group": "skin",
+   "rule": "Skin slides over flesh, bends no sharper than it can, and never passes through itself.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "skin_layer"
+   ],
+   "tests": [
+    "test_skin_layer"
+   ],
+   "limits": "sliding ranges are assumptions",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.trunk",
+   "group": "skin",
+   "rule": "Skin of the trunk follows the trunk, not the shoulder blade or the arm.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "carrier"
+   ],
+   "tests": [
+    "test_forearm_turn",
+    "test_blender"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.steady",
+   "group": "skin",
+   "rule": "Flesh and skin move evenly from frame to frame; the evening-out never moves a bone.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "timeline",
+    "skin_layer"
+   ],
+   "tests": [
+    "test_timeline",
+    "test_skin_layer"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "copy.standing",
+   "group": "skin",
+   "rule": "Working copies keep every point of the standing model where it was. New points may be added where two surfaces were joined.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "hidden_fold",
+    "standing_checks"
+   ],
+   "tests": [
+    "test_armpit_copy"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "cloth.gives_way",
+   "group": "clothes",
+   "rule": "Clothes give way to the body, never the body to the clothes, and they never hide a fault: the skin under them is checked as well.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "garment",
+    "cloth_checks"
+   ],
+   "tests": [
+    "test_cloth"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "cloth.bound",
+   "group": "clothes",
+   "rule": "A garment without bone weights is bound to the skin under it, whatever file it comes from.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "dressing"
+   ],
+   "tests": [
+    "test_dressing"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "weight.size",
+   "group": "equipment",
+   "rule": "Weights keep their measured size and lie in the hand; they are never moved or resized to make a grip pass.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "equipment",
+    "equipment_checks"
+   ],
+   "tests": [
+    "test_equipment"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "weight.over_elbow",
+   "group": "equipment",
+   "rule": "In a press the weight stands over the elbow: the forearm decides the pose of the arm.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "press"
+   ],
+   "tests": [
+    "test_engine"
+   ],
+   "limits": "",
+   "applies_to": "both"
+  }
+ ],
+ "conflicts": [
+  {
+   "id": "blade_tips",
+   "about": "tipping of the shoulder blade at the top",
+   "one": {
+    "who": "press made by hand for the female model (r78, same movement in r79 and r80)",
+    "says": "14 degrees forwards"
+   },
+   "other": {
+    "who": "engine",
+    "says": "30 degrees backwards"
+   },
+   "evidence": [
+    "mcclure_2001_scapula"
+   ],
+   "controlled_test": "both movements measured with the same axes at equal shares of the lift",
+   "decision": "engine's rule kept: living people tip it backwards (4 to 52 degrees at this height of the arm)",
+   "status": "decided"
+  },
+  {
+   "id": "blade_turns_up",
+   "about": "upward turn of the shoulder blade at the top",
+   "one": {
+    "who": "press made by hand for the female model (r78, same movement in r79 and r80)",
+    "says": "23 degrees, none at all until a quarter of the lift"
+   },
+   "other": {
+    "who": "engine",
+    "says": "39 degrees, from the start"
+   },
+   "evidence": [
+    "mcclure_2001_scapula",
+    "braman_2009_rhythm"
+   ],
+   "controlled_test": "as above",
+   "decision": "engine's rule kept: the published range is 38 to 56 degrees",
+   "status": "decided"
+  },
+  {
+   "id": "shoulder_rises",
+   "about": "height of the shoulder joint at the top",
+   "one": {
+    "who": "press made by hand for the female model (r78, same movement in r79 and r80)",
+    "says": "88 mm above standing, collarbone up 18 degrees"
+   },
+   "other": {
+    "who": "engine",
+    "says": "28 mm above standing, collarbone up 7 degrees"
+   },
+   "evidence": [
+    "ludewig_reynolds_2009_clavicle"
+   ],
+   "controlled_test": "as above",
+   "decision": "engine's rule kept: the collarbone's published range ends at 16 degrees, and the owner found raised shoulders unnatural on this model",
+   "status": "decided"
+  },
+  {
+   "id": "elbow_sideways",
+   "about": "sideways bend of the elbow",
+   "one": {
+    "who": "press made by hand for the female model (r78, same movement in r79 and r80)",
+    "says": "13 degrees between bottom and top"
+   },
+   "other": {
+    "who": "engine",
+    "says": "none"
+   },
+   "evidence": [
+    "vanroy_2005_carrying"
+   ],
+   "controlled_test": "as above",
+   "decision": "engine's rule kept: a hinge does not bend sideways",
+   "status": "decided"
+  },
+  {
+   "id": "hands_apart",
+   "about": "distance of the weights from the middle at the top",
+   "one": {
+    "who": "press made by hand for the female model (r78, same movement in r79 and r80)",
+    "says": "300 mm, arms open like a V"
+   },
+   "other": {
+    "who": "engine",
+    "says": "190 mm, forearms almost upright"
+   },
+   "evidence": [],
+   "controlled_test": "none possible: both are good technique",
+   "decision": "a question of technique, set in the exercise file; the engine's press is the common one with weights over the shoulders. The owner may choose otherwise",
+   "status": "open: technique, for the owner"
+  },
+  {
+   "id": "handles_turned",
+   "about": "direction of the handles seen from above",
+   "one": {
+    "who": "press made by hand for the female model (r78, same movement in r79 and r80)",
+    "says": "straight across"
+   },
+   "other": {
+    "who": "engine",
+    "says": "20 degrees turned, thumb end back"
+   },
+   "evidence": [],
+   "controlled_test": "none possible: both are good technique",
+   "decision": "a question of technique, set in the exercise file",
+   "status": "open: technique, for the owner"
+  },
+  {
+   "id": "lowering",
+   "about": "tempo of lowering",
+   "one": {
+    "who": "press made by hand for the female model (r78, same movement in r79 and r80)",
+    "says": "1.5 seconds"
+   },
+   "other": {
+    "who": "engine",
+    "says": "1.05 seconds, as fast as lifting"
+   },
+   "evidence": [],
+   "controlled_test": "none possible",
+   "decision": "a question of technique, set in the exercise file",
+   "status": "open: technique, for the owner"
+  }
+ ]
+}

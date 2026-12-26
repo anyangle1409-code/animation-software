@@ -169,10 +169,11 @@ def check_skeleton(sk, motion, definition, thorax, mode=FULL, step=4, subframes=
         lim = chk.get("elbow_min_flexion_deg", 3)
         out.series("elbow.soft_lockout", "Elbow is never forced straight", [q["flexion"] for q in E[s]], lim, lim, c, frames=fr, side=s,
                    region="elbows", unit="deg", higher_is_worse=False, problem="the elbow is locked or over-stretched", layer="exercise definition")
-        tol = chk.get("forearm_vertical_tolerance_deg", 15)
-        out.series("press.forearm_vertical", "Forearm stays close to vertical under the weight", [q["forearm_vertical"] for q in E[s]],
-                   tol * 0.6, tol, c, frames=fr, side=s, region="elbows", unit="deg", problem="the forearm leans away from the weight",
-                   layer="exercise path")
+        if "forearm_vertical_tolerance_deg" in chk or "modules" not in definition:      # asked of presses only
+            tol = chk.get("forearm_vertical_tolerance_deg", 15)
+            out.series("press.forearm_vertical", "Forearm stays close to vertical under the weight", [q["forearm_vertical"] for q in E[s]],
+                       tol * 0.6, tol, c, frames=fr, side=s, region="elbows", unit="deg", problem="the forearm leans away from the weight",
+                       layer="exercise path")
         if half:
             h, _ = elbow_series(sk, half, s)
             out.series("elbow.sideways_between_frames", "Elbow stays a hinge between frames", [abs(q["sideways"]) for q in h], 2.0, 5.0,
@@ -247,14 +248,17 @@ def check_skeleton(sk, motion, definition, thorax, mode=FULL, step=4, subframes=
         d = max(rotation_angle(allp[0][b][:3, :3] @ allp[-1][b][:3, :3].T) for b in names)
         out.add("motion.loop", "Last frame meets the first", "ok" if d < 0.5 else ("warn" if d < 2 else "fail"), cov(), frame=n - 1, value=d,
                 unit="deg", region="full body", expected="up to 0.5", problem="the loop jumps", layer="timing")
-        tl = definition["timeline"]
-        for kind in ("press", "lower"):
-            ph = [p for p in tl if p["name"].startswith(kind + "_")]
+        kinds = {}
+        for p in definition["timeline"]:                         # phases of the same name in which something moves: press_1 and press_2, hinge_1 and hinge_2
+            name, _, k = p["name"].rpartition("_")
+            if k.isdigit() and (p.get("start") != p.get("end") or "start" not in p):
+                kinds.setdefault(name, []).append(p)
+        for kind, ph in kinds.items():
             if len(ph) >= 2:
                 L = ph[0]["to"] - ph[0]["from"]
                 e = [max(rotation_angle(allp[ph[0]["from"] + k][b][:3, :3] @ allp[ph[1]["from"] + k][b][:3, :3].T) for b in names) for k in range(L + 1)]
                 i = int(np.argmax(e))
-                out.add(f"motion.repetitions.{kind}", f"Second repetition matches the first ({'lifting' if kind == 'press' else 'lowering'})",
+                out.add(f"motion.repetitions.{kind}", f"Second repetition matches the first ({ {'press': 'lifting', 'lower': 'lowering'}.get(kind, kind.replace('_', ' ')) })",
                         "ok" if e[i] < 1 else ("warn" if e[i] < 5 else "fail"), Coverage(mode, {"frames": (2 * (L + 1), 2 * (L + 1))}),
                         frame=ph[1]["from"] + i, value=e[i], unit="deg", region="full body", expected="up to 1",
                         problem="the two repetitions differ", layer="timing")

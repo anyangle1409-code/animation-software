@@ -1,0 +1,188 @@
+{
+  "schema": "hgpt.exercise/3",
+  "status": "DRAFT",
+  "purpose": "development test, not an approved demonstration",
+  "fps": 20,
+  "repetitions": 2,
+  "id": "standing_dumbbell_biceps_curl",
+  "version": "0.4.0-draft",
+  "title": "Standing dumbbell biceps curl",
+  "frame_count": 160,
+  "modules": {
+    "arms": "trunk",
+    "legs": "fixed",
+    "timing": "hand"
+  },
+  "equipment": [
+    {
+      "id": "dumbbell_R",
+      "type": "dumbbell",
+      "hand": "R",
+      "mass_kg": 10,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    },
+    {
+      "id": "dumbbell_L",
+      "type": "dumbbell",
+      "hand": "L",
+      "mass_kg": 10,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    }
+  ],
+  "keyposes": {
+    "hang": {
+      "description": "arms hang beside the thighs, elbows soft, palms face the body",
+      "arms": {
+        "both": {
+          "elbow_flexion": 12,
+          "hand_elevation": 12,
+          "hand_plane": 5,
+          "crease": 0,
+          "palm": 0,
+          "wrist_extension": 5
+        }
+      }
+    },
+    "top": {
+      "description": "forearms up, palms face the shoulders, upper arms a little in front of the trunk",
+      "arms": {
+        "both": {
+          "elbow_flexion": 125,
+          "elevation": 17,
+          "plane": 48,
+          "crease": 0,
+          "palm": -74,
+          "wrist_extension": 0
+        }
+      }
+    }
+  },
+  "timeline": [
+    {
+      "name": "hang_1",
+      "from": 0,
+      "to": 9,
+      "start": "hang",
+      "end": "hang"
+    },
+    {
+      "name": "curl_1",
+      "from": 10,
+      "to": 39,
+      "start": "hang",
+      "end": "top",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "top_1",
+      "from": 40,
+      "to": 49,
+      "start": "top",
+      "end": "top"
+    },
+    {
+      "name": "lower_1",
+      "from": 50,
+      "to": 79,
+      "start": "top",
+      "end": "hang",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "hang_2",
+      "from": 80,
+      "to": 89,
+      "start": "hang",
+      "end": "hang"
+    },
+    {
+      "name": "curl_2",
+      "from": 90,
+      "to": 119,
+      "start": "hang",
+      "end": "top",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "top_2",
+      "from": 120,
+      "to": 129,
+      "start": "top",
+      "end": "top"
+    },
+    {
+      "name": "lower_2",
+      "from": 130,
+      "to": 159,
+      "start": "top",
+      "end": "hang",
+      "easing": "minimum_jerk"
+    }
+  ],
+  "limits_override": {
+    "EL.flexion": [
+      3,
+      140
+    ]
+  },
+  "checks": {
+    "loop": true,
+    "symmetry_tolerance_deg": 3,
+    "dumbbell_clearance_m": 0.01,
+    "technique": [
+      {
+        "id": "upper_arm_still",
+        "title": "Upper arm stays beside the body",
+        "measure": "arm_from_plumb",
+        "problem": "the upper arm swings and helps the weight up",
+        "warn": 20,
+        "fail": 35,
+        "region": "shoulders"
+      },
+      {
+        "id": "full_curl",
+        "title": "The elbow bends all the way at the top",
+        "measure": "elbow_flexion",
+        "phases": [
+          "top"
+        ],
+        "of": "smallest",
+        "problem": "the weight is not lifted far enough",
+        "warn": 115,
+        "fail": 95,
+        "region": "elbows"
+      },
+      {
+        "id": "full_stretch",
+        "title": "The arm is long at the bottom",
+        "measure": "elbow_flexion",
+        "phases": [
+          "hang"
+        ],
+        "problem": "the elbow stays bent at the bottom",
+        "warn": 25,
+        "fail": 45,
+        "region": "elbows"
+      },
+      {
+        "id": "trunk_still",
+        "title": "The trunk does not swing",
+        "measure": "trunk_lean",
+        "from_start": true,
+        "problem": "the trunk swings the weight up",
+        "warn": 3,
+        "fail": 10
+      }
+    ],
+    "handle_level": false
+  },
+  "note": "All angles are choices for a test, not measurements. The forearm turns from a neutral grip to palm up on the way."
+}

@@ -13,6 +13,8 @@ most of that turn into a quarter of the forearm and leave the rest to the wrist,
 the forearm's skin bones, see :data:`arm.EVEN_TURN`) the skin between the solved flesh and the wrist is spread evenly over those bones. The hand keeps the
 model's own weights and shapes.
 
+Hip and knee: when the profile knows the knee, the skin of the leg is handed over there and turns about the joints (:mod:`joints`).
+
 Nothing is named here: which bones and which shapes belong to the arms is found by moving the arms of the model and looking at what follows.
 The model's file is never changed; the new weights exist in the engine's copy and in the exported file only.
 """
@@ -23,6 +25,7 @@ import copy
 import numpy as np
 
 from .deform import apply, blend_matrices, skin_matrices
+from .joints import LegSkin
 from .ownership import followers
 from .rotations import axis_angle
 
@@ -74,7 +77,7 @@ class Carrier:
 
     def of(self, mesh):
         """{"mesh": copy with the new weights, "trunk": skin of trunk, neck and head beside the solved flesh, "moved": vertices with new weights,
-        "turned": vertices whose forearm weights were spread evenly, "keys": arm shapes that no longer act on the trunk} (kept per mesh)."""
+        "turned": vertices whose forearm weights were spread evenly, "legs": the skin round hip and knee (or None), "keys": arm shapes that no longer act on the trunk} (kept per mesh)."""
         if mesh.name not in self._mesh:
             self._mesh[mesh.name] = self._build(mesh)
         return self._mesh[mesh.name]
@@ -106,7 +109,11 @@ class Carrier:
         turned = np.zeros(m.n, bool)
         for s in "RL" if self.turn else "":
             turned |= self._even_turn(m, out, s)
-        return {"mesh": out, "trunk": trunk, "moved": todo, "turned": turned, "keys": arm_keys(m, self.ev, self._poses)}
+        legs = None
+        if "KJC_R" in self.sk.landmarks and "HJC_R" in self.sk.landmarks:
+            legs = LegSkin(self.pkg, self.sk, out, m.with_keys(self.ev.static_values(m)))
+            out.w_bone, out.w = legs.w_bone, legs.w
+        return {"mesh": out, "trunk": trunk, "moved": todo, "turned": turned, "legs": legs, "keys": arm_keys(m, self.ev, self._poses)}
 
     def share_of_turn(self, t):
         """How far the skin turns with the hand at a level of the forearm (0 elbow .. 1 wrist): nothing, then evenly, then all of it, with rounded corners."""
@@ -195,4 +202,6 @@ class Carrier:
             rest = self.ev.key_values(mesh, self._poses[0])
             still = {**v, **{k: rest[k] for k in q["keys"]}}
             X = np.where(q["trunk"][:, None], mesh.with_keys(still), X)
-        return apply(blend_matrices(q["mesh"], skin_matrices(self.pkg, pose)), X)
+        S = skin_matrices(self.pkg, pose)
+        Y = apply(blend_matrices(q["mesh"], S), X)
+        return Y if q["legs"] is None else q["legs"].positions(S, X, Y)

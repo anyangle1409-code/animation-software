@@ -152,6 +152,7 @@ def check_equipment(stage, motion, definition=None, mode=FULL, step=4, subframes
                    includes=[m.name for m in extra] + ["exact handle and head solids", f"{len(seen)} distinct poses among {len(times)} evaluated moments"])
     cl = CheckList("equipment", stage.pkg.meta["name"], version)
     lim = motion.get("checks", {})
+    path = "exercise path" if "modules" in motion else "press path"
     for s, r in rows.items():
         a = {k: np.array(v, float) for k, v in r.items()}
         i = int(a["surface"].argmax())
@@ -178,15 +179,16 @@ def check_equipment(stage, motion, definition=None, mode=FULL, step=4, subframes
         cl.add("equipment.body", "Dumbbell against the body", "fail" if a["body_n"].max() or w < 0 else ("warn" if w < need else "ok"), cov, side=s, region="body, other arm, hair and clothes",
                frame=times[j if a["body_n"].max() else int(a["body_worst"].argmin())], value=a["body_n"].max() if a["body_n"].max() else w,
                unit="skin points inside the dumbbell" if a["body_n"].max() else "mm clearance", expected=f"none inside, {need:g} mm clearance", problem="the dumbbell passes into the body" if a["body_n"].max() else "the dumbbell passes very close to the body",
-               layer="press path", highlight={"vertices": [at_body[s].get(times[j], 0)]}, note=f"nearest {w:.1f} mm")
-        cl.series("equipment.level", "Handle is held level", a["tilt"], 8, 15, cov, frames=times, side=s, region="hand", unit="degrees from level", problem="the dumbbell hangs at an angle",
-                  layer="wrist", provisional=True)
+               layer=path, highlight={"vertices": [at_body[s].get(times[j], 0)]}, note=f"nearest {w:.1f} mm")
+        if lim.get("handle_level", True):                        # an exercise in which the hand turns over (a curl) says that its handle is not meant to stay level
+            cl.series("equipment.level", "Handle is held level", a["tilt"], 8, 15, cov, frames=times, side=s, region="hand", unit="degrees from level", problem="the dumbbell hangs at an angle",
+                      layer="wrist", provisional=True)
         cl.series("equipment.slip", "Handle does not slip in the hand", a["slip"], 0.5, 2.0, cov, frames=times, side=s, region="hand", unit="mm",
                   problem="the handle moves inside the closed hand", layer="equipment animation")
     if len(eqs) == 2:
         need = 1000 * lim.get("dumbbell_clearance_m", 0.01)
         cl.series("equipment.pair", "The two dumbbells stay apart", both, need, 0.0, cov, frames=times, higher_is_worse=False, region="dumbbells", unit="mm between them",
-                  problem="the dumbbells touch or pass through each other", layer="press path")
+                  problem="the dumbbells touch or pass through each other", layer=path)
     series = {"times": [float(t) for t in times], "between_dumbbells_mm": both, **{f"{k}_{s}": v for s, r in rows.items() for k, v in r.items()}}
     return cl, series
 

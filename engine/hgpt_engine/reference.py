@@ -21,6 +21,7 @@ import numpy as np
 from .isb import Frames, clavicle_axial_rotation
 
 DATA = Path(__file__).resolve().parent.parent / "data"
+RATIO_FROM = 120.0                          # share of upper arm to shoulder blade: only compared when the arm is raised at least this far
 FULL_ELEVATION = 174.0                      # evidence: humeral_elevation_max, the end of the published range
 NO_SD_BAND = {"SC_retraction": 15.0, "SC_elevation": 10.0, "SC_posterior_rotation": 15.0,
               "AC_protraction": 15.0, "AC_upward_rotation": 15.0, "AC_posterior_tilt": 15.0}
@@ -41,7 +42,14 @@ PLAIN = {
 
 
 def load_evidence(path=None) -> dict:
-    return json.loads(Path(path or DATA / "evidence_v1.json").read_text())
+    """One file of sources, or all of them together (``data/evidence_v*.json``; a later file adds records and never replaces one)."""
+    if path:
+        return json.loads(Path(path).read_text())
+    parts = [json.loads(p.read_text()) for p in sorted(DATA.glob("evidence_v*.json"))]
+    records = [r for q in parts for r in q["records"]]
+    if len({r["id"] for r in records}) != len(records):
+        raise ValueError("a source is listed twice")
+    return {**parts[0], "id": "+".join(q["id"] for q in parts), "records": records}
 
 
 def assert_disjoint(evidence: dict, prior: dict) -> None:
@@ -106,6 +114,15 @@ def _band(rec, key, sex):
     return float(v), NO_SD_BAND[key], f"mean +/- {NO_SD_BAND[key]:.0f} deg (no deviation published in the excerpt)"
 
 
+def band_at(rec, key, sex, elevation, rest_elevation):
+    """(lowest, highest) change from standing that a judging study allows when the arm is raised so far. Studies give the raised arm; below it the range grows in
+    proportion, which is an assumption."""
+    mean, half, _ = _band(rec, key, sex)
+    u = np.clip((np.asarray(elevation, float) - rest_elevation) / (FULL_ELEVATION - rest_elevation), 0, 1)
+    centre, width = mean * u, np.maximum(half * u, 3.0)          # 3 deg: landmark reading error
+    return centre - width, centre + width
+
+
 def validate_girdle(sk, poses, evidence=None, min_elevation=30.0) -> list[dict]:
     """Rows comparing the motion with each validating study; the worst frame decides."""
     ev = evidence or load_evidence()
@@ -120,13 +137,15 @@ def validate_girdle(sk, poses, evidence=None, min_elevation=30.0) -> list[dict]:
         for key in rec["values"]:
             if key == "GH_per_ST":
                 continue
-            mean, half, how = _band(rec, key, sex)
+            _, _, how = _band(rec, key, sex)
             for s in ("R", "L"):
                 e0 = ser[s]["rest_elevation"]
                 e = np.array([f["HT_elevation"] for f in ser[s]["frames"]])
+                if e.max() < min_elevation:                      # the arm hangs all the time: nothing to compare with these studies
+                    continue
                 v = np.array([f[key] for f in ser[s]["frames"]])
-                u = np.clip((e - e0) / (FULL_ELEVATION - e0), 0, 1)
-                centre, width = mean * u, np.maximum(half * u, 3.0)     # 3 deg: landmark reading error
+                lo, hi = band_at(rec, key, sex, e, e0)
+                centre, width = (lo + hi) / 2, (hi - lo) / 2
                 dev = np.where(e >= min_elevation, (v - centre) / width, 0.0)
                 i = int(np.argmax(np.abs(dev)))
                 rows.append({"check": f"reference.{key}", "title": PLAIN[key], "side": s, "source": rid,
@@ -140,6 +159,8 @@ def validate_girdle(sk, poses, evidence=None, min_elevation=30.0) -> list[dict]:
         for s in ("R", "L"):
             f = ser[s]["frames"]
             i = int(np.argmax([q["HT_elevation"] for q in f]))
+            if f[i]["HT_elevation"] < RATIO_FROM:                # the published ratios hold for the whole way up, not for its first part
+                continue
             st = f[i]["ST_upward_rotation"]
             r = (f[i]["HT_elevation"] - ser[s]["rest_elevation"] - st) / max(st, 1e-6)
             rows.append({"check": "reference.GH_per_ST", "title": PLAIN["GH_per_ST"], "side": s,

@@ -139,6 +139,80 @@ def triangle_strain(rest, posed, tris):
     return out
 
 
+def pairs_within(A, B, r):
+    """(i, j) of all pairs with |A[i] - B[j]| <= r, found over a grid of cells; numpy only."""
+    A, B = np.asarray(A, float), np.asarray(B, float)
+    lo = np.minimum(A.min(0), B.min(0)) - r
+    a, b = np.floor((A - lo) / r).astype(np.int64), np.floor((B - lo) / r).astype(np.int64)
+    n = np.maximum(a.max(0), b.max(0)) + 3
+    key = lambda c: ((c[:, 0] + 1) * n[1] + c[:, 1] + 1) * n[2] + c[:, 2] + 1
+    o = np.argsort(key(b), kind="stable")
+    kb, ka, I, J = key(b)[o], key(a), [], []
+    for x in (-1, 0, 1):
+        for y in (-1, 0, 1):
+            for z in (-1, 0, 1):
+                k = ka + (x * n[1] + y) * n[2] + z
+                f, t = np.searchsorted(kb, k), np.searchsorted(kb, k, side="right")
+                m = t - f
+                i = np.repeat(np.arange(len(A)), m)
+                j = o[np.arange(m.sum()) - np.repeat(np.cumsum(m) - m, m) + np.repeat(f, m)]
+                q = np.sum((A[i] - B[j]) ** 2, 1) <= r * r
+                I.append(i[q])
+                J.append(j[q])
+    return np.concatenate(I), np.concatenate(J)
+
+
+class PatchStrain:
+    """Stretch of the skin over a small round patch about every vertex instead of along single mesh edges, so that it does not depend on how finely the mesh is built.
+
+    The squared stretch in every direction of the surface (metric tensor) is averaged over the triangles whose middle lies within ``radius`` of the vertex, weighted by
+    their resting area; a wall of skin that merely lies against this one (facing the other way) does not count. The result is the largest and the smallest
+    stretch over that patch."""
+
+    def __init__(self, rest, tris, radius=0.005):
+        self.tris, self.n = np.asarray(tris), len(rest)
+        P = np.asarray(rest, float)
+        u, v = P[self.tris[:, 1]] - P[self.tris[:, 0]], P[self.tris[:, 2]] - P[self.tris[:, 0]]
+        c = np.cross(u, v)
+        A = np.linalg.norm(c, axis=1) / 2
+        ok = A > DEGENERATE_AREA_M2
+        n = c / np.maximum(2 * A, 1e-30)[:, None]
+        # dual vectors of the two resting edges: d1.u = 1, d1.v = 0, d2.u = 0, d2.v = 1
+        k = 1 / np.maximum(2 * A, 1e-30)[:, None]
+        self.d1, self.d2 = np.cross(v, n) * k, np.cross(n, u) * k
+        self.area = np.where(ok, A, 0.0)
+        VN = vertex_normals(P, self.tris)
+        i, j = pairs_within(P, P[self.tris].mean(1), radius)
+        own = np.repeat(np.arange(len(self.tris)), 3)
+        i, j = np.r_[i, self.tris.ravel()], np.r_[j, own]        # a vertex's own triangles always count, however large they are
+        _, one = np.unique(i.astype(np.int64) * len(self.tris) + j, return_index=True)
+        i, j = i[one], j[one]
+        keep = (np.sum(VN[i] * n[j], 1) > 0) & ok[j]
+        self.i, self.j = i[keep], j[keep]
+        self.sum = np.bincount(self.i, self.area[self.j], self.n)
+        self.valid = self.sum > 0
+        w, Q = np.linalg.eigh(self._mean(np.sum(u * u, 1), np.sum(u * v, 1), np.sum(v * v, 1)))      # the resting patch itself: its plane and its share in it
+        self.W = Q[:, :, 1:] / np.sqrt(np.maximum(w[:, None, 1:], 1e-12))
+
+    def _mean(self, g11, g12, g22):
+        a, b = self.d1, self.d2
+        out = np.empty((self.n, 3, 3))
+        for p in range(3):
+            for q in range(p, 3):
+                t = g11 * a[:, p] * a[:, q] + g12 * (a[:, p] * b[:, q] + b[:, p] * a[:, q]) + g22 * b[:, p] * b[:, q]
+                out[:, p, q] = out[:, q, p] = np.bincount(self.i, (t * self.area)[self.j], self.n) / np.maximum(self.sum, 1e-30)
+        return out
+
+    def __call__(self, X):
+        """(largest stretch, smallest stretch) per vertex; 1 where a vertex has no surface."""
+        X = np.asarray(X, float)
+        u, v = X[self.tris[:, 1]] - X[self.tris[:, 0]], X[self.tris[:, 2]] - X[self.tris[:, 0]]
+        M = np.swapaxes(self.W, 1, 2) @ self._mean(np.sum(u * u, 1), np.sum(u * v, 1), np.sum(v * v, 1)) @ self.W
+        a, b, c = M[:, 0, 0], M[:, 0, 1], M[:, 1, 1]
+        m, r = (a + c) / 2, np.hypot((a - c) / 2, b)
+        return tuple(np.where(self.valid, np.sqrt(np.maximum(q, 0)), 1.0) for q in (m + r, m - r))
+
+
 def per_vertex_max(n, tris, values, fn=np.maximum, start=0.0):
     out = np.full(n, start)
     for k in range(3):

@@ -34,12 +34,14 @@ DEFAULTS = {
     "limit_short": 25.0,       # and up to this many times more if it is shorter than usual: a shift nobody sees stretches a very short edge many times
     "contact_rounds": 12, "contact_steps": 10, "contact_weight": 25.0, "contact_gap_mm": 0.25, "contact_reach_mm": 16.0,
     "time_passes": 2, "time_sigma": 1.5, "time_weight": 1.5,            # steadiness over a run of poses (sigma in poses)
+    "settle_sigma": 0.0,       # the rounds below switch a correction on in one pose and not in the next: a last pass applies all of them, coming and going over about this many
+                               # frames, and decides nothing anew (0 = no such pass, as in v0.3)
     "crease_mm": 10.0, "crease_gain": 1.35, "crease_keep": 0.75, "crease_max_mm": 16.0,     # a crossing within one small crease is smoothed instead
     "fold_deg": 50.0, "fold_rest_deg": 40.0, "fold_rounds": 12,       # an edge bent further than this (and not so at rest) is a pinched triangle, not a fold: rounded off
     "close": 0.27,             # points nearer to each other than this part of the usual spacing are one spot of skin and move as one
     "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
-SHOULDER = {"bend_mm": 10.0, "relief_slide_mm": 25.0, "fold_floor_m": 0.024}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
+SHOULDER = {"bend_mm": 10.0, "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
 
 
 class SkinLayer:
@@ -168,7 +170,7 @@ class SkinLayer:
         path smoothed over time, so that the skin never picks a different slide from one pose to the next.
         ``index``: the pose every frame of the exercise shows (:mod:`timeline`); without it the poses follow each other as given and the ends are held."""
         from .lattice import polar
-        from .timeline import weights
+        from .timeline import held, weights
         o, state, Y, rec, E = self.o, None, [], [], []
         reliefs = [None] * len(Xs) if reliefs is None else reliefs
         again = len(Xs) >= 3 and o["time_passes"] > 0
@@ -190,17 +192,26 @@ class SkinLayer:
             np.add.at(Wt, (np.repeat(np.arange(len(Xs)), 13), i.ravel()), np.tile(k / k.sum(), len(Xs)))
         else:
             Wt = weights(index, len(Xs), o["time_sigma"], loop)
-        for _ in range(o["time_passes"]):
+        Q, S = [np.ones(len(self.edges))] * len(Xs), [np.zeros(len(self.P), bool)] * len(Xs)
+        last = o["time_passes"] if o["settle_sigma"] else -1
+        for turn in range(o["time_passes"] + (last > 0)):
             slide = np.stack([np.einsum("cji,cj->ci", Rk, y - X) for Rk, y, X in zip(R, Y, Xs)])
             slide = np.tensordot(Wt, slide, axes=(1, 0))
-            ease = Wt @ np.stack(E)                              # spots that had to be smoothed stay so in the neighbouring poses
-            Y, new, E = [], [], []
+            if turn == last:                                     # nothing is decided any more: what the poses needed comes and goes over time
+                We = weights(np.arange(len(Xs)) if index is None else index, len(Xs), o["settle_sigma"], loop and index is not None)
+                ease, pull = 1 + held(np.stack(E) - 1, We), np.exp(held(np.log(np.stack(Q)), We))
+            else:
+                ease, pull = Wt @ np.stack(E), None              # spots that had to be smoothed stay so in the neighbouring poses
+            Y, new, E, Q, S, touch = [], [], [], [], [], S
             for f, (X, F) in enumerate(zip(Xs, Fs)):
-                y, r = self.relax(X, F, (None, np.zeros(len(X), bool), ease[f]), X + np.einsum("cij,cj->ci", R[f], slide[f]), **({} if reliefs[f] is None else {"relief": reliefs[f]}))
+                y, r = self.relax(X, F, (None, touch[f] if turn == last else np.zeros(len(X), bool), ease[f]), X + np.einsum("cij,cj->ci", R[f], slide[f]),
+                                  fixed=None if pull is None else pull[f], **({} if reliefs[f] is None else {"relief": reliefs[f]}))
                 state = r.pop("state")
                 E.append(np.ones(len(X)) if state is None else state[2])
+                Q.append(np.ones(len(self.edges)) if state is None else state[3])
+                S.append(np.zeros(len(X), bool) if state is None else state[1])
                 Y.append(y)
-                new.append({**r, "crossings_first_pass": rec[f]["crossings"]})
+                new.append({**r, "crossings_first_pass": rec[f].get("crossings_first_pass", rec[f]["crossings"])})
             rec = new
         return self._carried(Y, rec)
 
@@ -272,7 +283,7 @@ class SkinLayer:
             G = 0.4 * G + 0.6 * (self.avg @ G)
         return G.reshape(-1, 3, 3)
 
-    def relax(self, X, F, state=None, target=None, obstacle=None, relief=None):
+    def relax(self, X, F, state=None, target=None, obstacle=None, relief=None, fixed=None):
         """Skin over the flesh positions X with the deformation gradient F at every vertex.
 
         ``state`` is the record's ``state`` of a neighbouring pose (where every vertex sat on the flesh, and
@@ -280,6 +291,8 @@ class SkinLayer:
         skin should stay close to (used to keep a sequence steady). ``obstacle``: function of positions that returns
         (signed distance to equipment, outward direction, how far skin may press in); skin is kept outside of it.
         ``relief``: 0..1 per vertex, share of the standing relief that is left (1 or None = all of it).
+        ``fixed``: how many times harder than usual every edge pulls; given, the easing of ``state`` and these pulls are applied as they are and no further
+        round of smoothing or pulling is started (crossings are still parted).
         """
         o, n = self.o, len(X)
         if np.abs(X - self.P).max() < 1e-9:
@@ -288,8 +301,8 @@ class SkinLayer:
         u = self.opened(X)
         if relief is not None:
             u = 1 - (1 - u) * relief
-        start, touch, ease = state if state is not None else (None, np.zeros(n, bool), np.ones(n))
-        y, rec, state = self._solve(X, G, u, start, touch, 1 + (ease - 1) * o["crease_keep"], target, obstacle)
+        start, touch, ease = state[:3] if state is not None else (None, np.zeros(n, bool), np.ones(n))
+        y, rec, state = self._solve(X, G, u, start, touch, ease if fixed is not None else 1 + (ease - 1) * o["crease_keep"], target, obstacle, fixed)
         rec.update({"opened": round(float(u.max()), 3), "state": state})
         return y, rec
 
@@ -432,7 +445,7 @@ class SkinLayer:
         f, h = np.where(~self.pin)[0], np.where(self.pin)[0]
         return sl.splu(A[f][:, f].tocsc(), permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}, diag_pivot_thresh=0.0), A[f][:, h], f, h
 
-    def _solve(self, X, G, u, start, touch, ease, target=None, obstacle=None):
+    def _solve(self, X, G, u, start, touch, ease, target=None, obstacle=None, fixed=None):
         from .lattice import polar
         o, n, a = self.o, len(X), self.area
         lb = (o["bend_mm"] + u * (o["bend_open_mm"] - o["bend_mm"])) / 1000
@@ -453,7 +466,7 @@ class SkinLayer:
             return kb, self.L.T @ ((kb * (1 - q * q * (3 - 2 * q)) * still_here())[:, None] * td) + km * mem
         km = (o["membrane_mm"] / 1000) ** 2
         ks0 = (o["limit_mm"] / 1000) ** 2
-        ks = np.full(len(self.edges), ks0)
+        ks = np.full(len(self.edges), ks0) * (1.0 if fixed is None else fixed)
         tau = (o["membrane_mm"] / o["slide_mm"]) ** 2
         R = polar(G)[0]
         td = np.einsum("cij,cj->ci", G, self.delta) * (1 - u)[:, None]
@@ -497,6 +510,8 @@ class SkinLayer:
         hold = weights()
         lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
         first, cross, known, rounds, it, total, firm, unfold = None, np.zeros((0, 2), int), (), 0, 0, 0, 0, 0
+        if fixed is not None:
+            firm, unfold = o["limit_rounds"], o["fold_rounds"]
         clean, undone = None, False
 
         def eased(spot):                                         # more bending stiffness round a spot, fading out
@@ -610,7 +625,7 @@ class SkinLayer:
                    "off_flesh_mm": round(float(np.abs(np.sum(d * nor, 1)).max()) * 1000, 2),
                    "slide_mm": round(float(np.linalg.norm(y - X, axis=1).max()) * 1000, 2),
                    "crossings_before_contact": first, "crossings": len(cross), "crossings_at_source_defect": len(known), "touching_vertices": int(still.sum()),
-                   "smoothed_vertices": int((ease > 1.2).sum()), "limit_pull_undone": undone, "pinched_vertices": len(self.pinched(y))}, (at, still, ease)
+                   "smoothed_vertices": int((ease > 1.2).sum()), "limit_pull_undone": undone, "pinched_vertices": len(self.pinched(y))}, (at, still, ease, ks / ks0)
 
     def _foot(self, y, X, VN, nor):
         """Nearest point of the flesh surface, never jumping to the far wall of a fold; also (triangle, weights)."""

@@ -860,6 +860,40 @@
    "blind": "as clothes.stretch"
   },
   {
+   "ids": "model.pairs",
+   "measures": "difference between the lengths of right and left limbs of the rig",
+   "basis": "assumption",
+   "why": "5 % is far more than between the arms of one person; nothing is wrong with a model that differs, somebody has to know it",
+   "sources": [],
+   "blind": "bone ends, not joint centres"
+  },
+  {
+   "ids": "model.proportions",
+   "measures": "length of arms and legs of the rig as a share of the stature",
+   "basis": "published",
+   "why": "15 % around averages that were written down from memory; can only be a remark",
+   "sources": [
+    "deleva_1996_segments"
+   ],
+   "blind": "proportions are the owner's decision"
+  },
+  {
+   "ids": "model.landmarks",
+   "measures": "depth of joint centres and bony points under the standing skin",
+   "basis": "assumption",
+   "why": "usual depths, chosen for each landmark",
+   "sources": [],
+   "blind": "no scan of the persons behind the models exists"
+  },
+  {
+   "ids": "model.*",
+   "measures": "facts about the model's file: fingerprint, scale, directions, sides, bones, weights, holes, crossings, helpers, difference to what Blender shows",
+   "basis": "definition",
+   "why": "follow from what the engine needs of a model (docs/MODEL_INTERFACE.md)",
+   "sources": [],
+   "blind": "says nothing about how the model looks"
+  },
+  {
    "ids": "export.vertex_map",
    "measures": "whether every point and triangle of the model is in the exported file",
    "basis": "definition",

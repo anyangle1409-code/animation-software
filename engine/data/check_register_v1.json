@@ -666,7 +666,7 @@
    "blind": "compares the points of the source; the new points of a copy have a row of their own"
   },
   {
-   "ids": "standing.declared.hand",
+   "ids": "standing.declared.*",
    "measures": "the same where a copy was changed on purpose",
    "basis": "definition",
    "why": "an intended difference is still a difference; only the owner can accept it",

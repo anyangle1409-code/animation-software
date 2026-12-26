@@ -542,6 +542,22 @@
    ],
    "limits": "",
    "applies_to": "both"
+  },
+  {
+   "id": "weight.clear_of_body",
+   "group": "equipment",
+   "rule": "A dumbbell that would run into the body is carried past it: the whole arm swings outward or forward from the shoulder by the smallest angle that clears skin and clothes, building up and fading over about 7 frames; equal poses get equal swings.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "clearance",
+    "moves"
+   ],
+   "tests": [
+    "test_clearance"
+   ],
+   "limits": "13 mm margin, at most 25 degrees and 7 frames are engineering choices, not measurements; the press is not touched by it; judged on the skin that follows the bones, so the final check still has to confirm it",
+   "applies_to": "both"
   }
  ],
  "conflicts": [

@@ -1,7 +1,7 @@
 """Exercise definition + model -> motion with a solved grip (offline authoring; the grip needs scipy).
 
     python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve] [--hands DIR] [--solver v04|v03] [--prior GUIDE.json]
-        [--load 0..1]
+        [--load 0..1] [--clearance yes|no]
 
 ``--hands``: take the closed hands from the folder of another exercise of the same model with the same dumbbell instead of solving them again.
 An exercise that moves the legs (``"legs": "planted"``) needs a profile with leg landmarks (tools/add_leg_landmarks.py).
@@ -13,6 +13,8 @@ repeats version 0.3 (joints as rigged, round digits, no closing pull, one skin b
 rule table (tools/import_a41.py). The motion records which guide was used.
 ``--load`` (or ``"girdle_load"`` in the exercise file) lets the shoulder girdle answer to a weight in the hand as published for raising a loaded arm
 (data/girdle_load_v1.json). Off by default: nobody has measured it for a dumbbell press.
+
+``--clearance no`` leaves the arms exactly as written even where a dumbbell then runs into the body; by default they swing out just enough (hgpt_engine/clearance.py).
 
 Writes into OUT_DIR (private data, never committed):
   motion.json              the motion (every frame, both arms, both dumbbells)
@@ -33,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine.adapter import load_config, thorax_of            # noqa: E402
 from hgpt_engine.arm import EVEN_TURN, ArmChain                    # noqa: E402
 from hgpt_engine.balance import Balance                            # noqa: E402
+from hgpt_engine.clearance import Clearance                    # noqa: E402
 from hgpt_engine.deform import ModelPackage                        # noqa: E402
 from hgpt_engine.girdle import GirdleSolver                        # noqa: E402
 from hgpt_engine.grip import CLOSED_HAND, POWER_GRIP, GripSolver, HandModel, HandSkin, contact_report  # noqa: E402
@@ -130,7 +133,12 @@ def main(a):
     follow = cfg.get("ownership", {}).get("engine_follower", {}).get("follows", {})
     legs = LegChain(sk) if d.get("modules", {}).get("legs") == "planted" else None
     stand = Balance(sk, sk.meta["sex"], pkg.body.with_keys(ev.static_values(pkg.body))) if legs else None
-    m = generator(sk, d, ch, follow, legs, stand).generate()
+    g = generator(sk, d, ch, follow, legs, stand)
+    kept = Clearance(pkg, sk, ev, d).solve(g) if held and hasattr(g, "swing") and opt.get("clearance", "yes") == "yes" else None
+    m = g.generate()
+    if kept:
+        m["clearance"] = kept
+        print("dumbbells kept clear of the body:", json.dumps(kept), flush=True)
     guide = ch.girdle.prior
     m["girdle_guide"] = {k: guide.get(k) for k in ("id", "status", "sources", "table_sha256", "origin_not_stated") if guide.get(k) is not None}
     if load:

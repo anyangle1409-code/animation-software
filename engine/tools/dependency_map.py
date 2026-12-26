@@ -18,7 +18,7 @@ REPLACEABLE = {"meshops"}                                          # uses scipy'
 
 # stage -> (what it does, modules of hgpt_engine, tools)
 STAGES = {
-    "Exercise generation": ("exercise file to joint targets, timing, equipment path", ["press", "moves", "body", "upper_back", "exercise", "equipment", "a41", "balance"], ["generate_motion", "import_a41"]),
+    "Exercise generation": ("exercise file to joint targets, timing, equipment path", ["press", "moves", "clearance", "body", "upper_back", "exercise", "equipment", "a41", "balance"], ["generate_motion", "import_a41"]),
     "Anatomical solving": ("skeleton, landmarks, rib cage, shoulder girdle, arm", ["skeleton", "rotations", "isb", "adapt", "adapter", "thorax", "girdle", "arm", "legs", "biomech", "contact", "ik", "muscle_layer", "ownership"], ["build_adapter", "add_leg_landmarks", "carry_calibration"]),
     "Deformation solving": ("flesh, skin, fabric, hand flesh; authoring only", ["hidden_fold", "lattice", "tissue", "timeline", "skin_layer", "hand_tissue", "finger_chain", "thumb_base", "grip", "garment", "dressing", "repair", "layers", "runtime", "wrist_weights", "finger_webs"], ["adapt_copy", "dress_copy", "solve_tissue", "fit_garments", "build_runtime", "repair_model"]),
     "Deformation evaluation": ("posing the model's own rig, measuring surfaces, finding causes", ["deform", "joints", "carrier", "stage", "case", "meshops", "regions", "diagnosis", "axilla", "correctives", "smoothing", "solids", "moments", "replay", "causes"], ["diagnose_layers", "audit_correctives", "attribute_girdle"]),

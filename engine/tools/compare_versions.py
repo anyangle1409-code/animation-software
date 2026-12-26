@@ -25,7 +25,8 @@ from hgpt_engine.regions import NAMES                       # noqa: E402
 FORMAT = "hgpt.comparison/1"
 KEEP = ("id", "title", "side", "region", "level", "value", "unit", "expected", "frame", "layer", "provisional", "problem", "source")
 PUBLIC = ("id", "title", "side", "level", "value", "unit", "expected", "frame", "layer", "provisional", "complete")
-PARTS = {"skeleton": "skeleton and movement", "muscles": "muscle lines", "skin": "skin", "armpit": "armpits", "clothes": "clothes", "equipment": "hands and dumbbells"}
+PARTS = {"skeleton": "skeleton and movement", "muscles": "muscle lines", "skin": "skin", "armpit": "armpits", "clothes": "clothes", "equipment": "hands and dumbbells", "contours": "natural contours", "transfer": "strain outside the active region",
+         "smooth": "evenness in time", "standing": "standing shape", "hands": "grip and fingers"}
 CHAIN = {"export": "the file and the source", "viewer": "the viewer and the source", "blender": "a Blender copy and the source", "viewer_blender": "the viewer and the Blender copy"}      # reports of tools/check_export.py
 TABLES = {
     "joints": ["joint.gap.SC", "joint.gap.AC", "joint.gap.GH", "joint.gap.EJ", "joint.gap.WJ"],

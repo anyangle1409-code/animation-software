@@ -86,6 +86,7 @@ Not in yet: rules of the female handover package.
 |---|---|---|---|---|
 | Weights keep their measured size and lie in the hand; they are never moved or resized to make a grip pass. | definition | – | `equipment`, `equipment_checks` | `test_equipment` |
 | In a press the weight stands over the elbow: the forearm decides the pose of the arm. | definition | – | `press` | `test_engine` |
+| A dumbbell that would run into the body is carried past it: the whole arm swings outward or forward from the shoulder by the smallest angle that clears skin and clothes, building up and fading over about 7 frames; equal poses get equal swings. | assumption | 13 mm margin, at most 25 degrees and 7 frames are engineering choices, not measurements; the press is not touched by it; judged on the skin that follows the bones, so the final check still has to confirm it | `clearance`, `moves` | `test_clearance` |
 
 ## 11. Rules that contradicted each other
 

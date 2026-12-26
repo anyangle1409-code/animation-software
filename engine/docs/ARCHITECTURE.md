@@ -1,17 +1,18 @@
-# Engine v0.3: how it is built
+# Engine v0.4: how it is built
 
 This engine turns a written exercise and a rigged character into a finished, checked, playable exercise. It is our own code (Python and plain JavaScript).
 It is separate from the Home Gym PT application and does not touch it. **Everything it produces is DRAFT until the owner approves it.**
 
 Other documents: `LANDMARKS_AND_ADAPTERS.md`, `SCAPULAR_CONTACT.md`, `ELBOW_AND_PRESS.md`, `MUSCLES_AND_SKIN.md`, `LAYERS_AND_STRETCH.md`, `SMOOTHING_STUDY.md`, `SHADING.md`, `EVIDENCE.md`,
-`A41_IMPORT.md`, `PORTABILITY.md`, `COMPARISON_V02_V03.md`, `LIMITATIONS.md`, `REQUEST_V03.md` (the request, point by point).
+`A41_IMPORT.md`, `MODEL_INTERFACE.md` (what a new model must bring), `RULES.md` (every rule and where it is kept), `PORTABILITY.md`, `COMPARISON_V02_V03.md`, `LIMITATIONS.md`, `REQUEST_V03.md` (the request, point by point).
 
 ## 1. The path from an exercise to a phone
 
 ```
- model.blend ──(read once)──► model package ──► calibration ──┐
-                                model adapter ────────────────┤
- exercise.json ──► generate ──► motion ───────────────────────┤
+ model.blend ──(read once)──► model package ──► entry check ──► (repaired copy) ──► calibration ──┐
+                                                                    model adapter ────────────────┤
+ exercise.json ──► generate (arms, legs, upper back, balance, grip) ──► motion ───────────────────┤
+                                                              ┌───────────────────────────────────┘
                                                               ▼
         rig skin ─► solved flesh ─► solved skin ─► hand skin ─► clothes ─► PLAYED FORM ─► .glb ─► viewer / app
                                                                               │             │         │
@@ -25,7 +26,9 @@ What is checked is always the **played form**: four bones per vertex and a few s
 | Step | Tool | Result |
 |---|---|---|
 | 1 | `extract_model_blender` | model package: bones, meshes, weights, shapes, drivers, constraints as plain arrays |
-| 2 | `build_adapter` | landmarks, rib cage and joint offsets measured on this model |
+| 1a | `check_model` | 44 questions to a model that was handed over: file, bones, sides, weights, surface, fingers, fit to the rig. No model goes on without it |
+| 1b | `adapt_copy` | only where the standing model cannot carry the movement: an experimental copy with a real fold between arm and trunk, and fingers that are joined parted. The points of the source do not move |
+| 2 | `build_adapter`, `add_leg_landmarks`, `carry_calibration` | landmarks, rib cage and joint offsets measured on this model; or carried over from another version of the same skeleton after proving it is the same |
 | 3 | `generate_motion` | joint turns, dumbbell path, grip |
 | 4 | `solve_tissue` | flesh and skin of each shoulder and arm, one solution per different pose |
 | 5 | `build_runtime --only BODY` | the skin as a phone plays it |
@@ -41,12 +44,14 @@ A *case* (`case.py`) is a small private file that names one model, one version a
 
 | Part | Modules | Knows nothing about |
 |---|---|---|
-| Exercise generation | `press`, `exercise`, `equipment`, `a41` | meshes, skin |
-| Anatomical solving | `skeleton`, `adapter`, `thorax`, `girdle`, `arm`, `isb`, `ownership`, `muscle_layer` | the exercise, the skin |
-| Deformation solving | `lattice`, `tissue`, `skin_layer`, `hand_tissue`, `grip`, `garment`, `repair`, `layers`, `runtime` | which exercise it is |
+| Exercise generation | `press`, `exercise`, `moves`, `clearance`, `equipment`, `a41` | meshes, skin |
+| Anatomical solving | `skeleton`, `adapter`, `thorax`, `girdle`, `arm`, `isb`, `ownership`, `muscle_layer`, `joints`, `body`, `legs`, `balance`, `upper_back` | the exercise, the skin |
+| Model preparation | `model_check`, `hidden_fold`, `finger_webs`, `finger_chain`, `thumb_base`, `wrist_weights`, `dressing` | the exercise |
+| Deformation solving | `lattice`, `tissue`, `skin_layer`, `hand_tissue`, `grip`, `garment`, `repair`, `layers`, `timeline`, `runtime` | which exercise it is |
 | Deformation evaluation | `deform`, `stage`, `case`, `meshops`, `regions`, `diagnosis`, `axilla`, `correctives`, `smoothing`, `solids` | how the surface was made |
-| Verification | `coverage`, `checks`, `parallel`, `skeleton_checks`, `muscle_checks`, `reference`, `mesh_checks`, `cloth_checks`, `equipment_checks`, `export_checks` | how the movement was made |
-| Export | `gltf`, `export`, `inspection` | – |
+| Verification | `coverage`, `checks`, `parallel`, `skeleton_checks`, `muscle_checks`, `reference`, `mesh_checks`, `cloth_checks`, `equipment_checks`, `export_checks`, `body_checks`, `shape_checks`, `transfer_checks`, `smooth_checks`, `standing_checks`, `hand_checks`, `moments`, `replay`, `causes`, `uncertainty`, `check_register` | how the movement was made |
+| Comparison with a finished animation | `reference_clip`, `reference_compare` | how the engine makes a movement |
+| Export | `gltf`, `export`, `inspection`, `joint_graphs` | – |
 | Playback | `player` (numpy), `viewer/src` (JavaScript, WebGL 2) | – |
 
 `tools/dependency_map.py` writes this list with the packages every part needs, straight from the source code, and a test keeps it true (`PORTABILITY.md`).
@@ -62,7 +67,7 @@ and a test proves that a doubled shoulder-blade movement is found. No bone that 
 
 **The standing model is sacred.** Every layer that changes skin is exactly zero in the standing pose, and that is measured, not assumed.
 
-**The judge never sees the guide.** The movement is made from one set of sources and judged by another. Both roles are recorded in `data/evidence_v1.json`, and a table can be used as one or the other, never as both.
+**The judge never sees the guide.** The movement is made from one set of sources and judged by another. Both roles are recorded in `data/evidence_v1.json` to `evidence_v3.json`, and a table can be used as one or the other, never as both.
 
 **Say what was looked at.** Every check carries its coverage: frames, half-frames, vertices, triangles, layers, both repetitions. Only two modes exist.
 *Full* means all 160 frames, both repetitions, all four phases, the last frame, the change between the repetitions and every moment half-way between two frames. *Fast* is labelled **sampled and incomplete** in every row.
@@ -74,22 +79,45 @@ A full check may measure two frames once only when their surfaces are proven ide
 
 `DRAFT` → `SKELETON_VERIFIED` → `MESH_VERIFIED` → `EXPORT_VERIFIED` → `REVIEW_CANDIDATE` → `APPROVED`
 
-Every tool of v0.3 writes `DRAFT` on whatever it makes, because failures are still open and because only the owner decides. The levels in between describe what a result without failures would have earned.
+Every tool writes `DRAFT` on whatever it makes, because failures are still open and because only the owner decides. The levels in between describe what a result without failures would have earned.
 **`APPROVED` can only be set by the owner**, in `APPROVALS.md`; no tool writes to that file.
 
 ## 5. Adding things
 
-- **Another exercise for the arms:** write a definition like `exercises/standing_dumbbell_shoulder_press_v2.json` (key poses, timing, equipment). Flesh, skin, clothes, checks, export and viewer do not change.
-  Movements other than forearm-led presses need a new generator beside `press.py`.
-- **Another character:** run step 1, write an adapter (names, sides, bone owners), run step 2 and look at the landmarks in the viewer before going on.
+- **Another exercise:** write a definition (`hgpt.exercise/3`: key poses, timing, equipment) and choose how each part of the body behaves:
+
+  | Part | Ways it can move |
+  |---|---|
+  | arms | `trunk` (angles seen from the chest), `room` (seen from the room, for a leaning trunk), `forearm` (the forearm leads, for presses) |
+  | legs | `fixed`, `planted` (feet stay on the floor, knees and hips are solved, weight stays over the feet) |
+  | timing | led by the hand or by the hips |
+  | upper back | `still`, `with_arms` (straightens as the arms go up) |
+
+  The press, biceps curl, lateral raise, squat and Romanian deadlift are all written this way; none has its own generator. Flesh, skin, clothes, checks, export and viewer do not change.
+- **Another character:** `MODEL_INTERFACE.md`. Run step 1 and the entry check first; look at the landmarks in the viewer before going on.
+- **A finished animation to compare with:** `record_animation_blender` and `import_reference` turn it into a case marked as a reference. It is measured with the same checks. It is never read by anything that makes a movement.
 - **Another dumbbell:** give its measured handle radius, clear length, head length and head radius. The grip is solved again for that handle; the dumbbell is never resized to fit the hand.
 
-## 6. Tests
+## 6. How a surface is built up (v0.4)
 
-`python3 tools/run_tests.py` runs all files at the same time (a little over a minute on four cores). The rule for tests: an instrument is first tried on something whose answer is known, and every check must find a fault that was planted on purpose,
+| Order | Layer | Where | What it may change |
+|---|---|---|---|
+| 1 | rig skin with the model's own shapes | `deform`, `stage` | everything, by the bones |
+| 2 | carrier: the turn of the forearm and the bend of the legs spread evenly over the skin; skin on the ribs rides with the chest | `joints`, `stage` | forearm, legs, trunk |
+| 3 | flesh: 27 muscle paths on each side, volume kept, gliding surfaces, contact with bone | `muscle_layer`, `lattice`, `tissue` | shoulder, armpit, upper arm, upper forearm |
+| 4 | skin sliding over that flesh, with the two walls of the armpit as separate sheets | `skin_layer`, `hidden_fold` | the same area, fading out at its border |
+| 5 | even in time: every pose is solved a second time, held near its own smoothed path | `timeline` | the same area |
+| 6 | closed hand | `grip`, `hand_tissue` | hand only |
+| 7 | clothes give way to the body, never the other way round | `garment` | clothes only |
+
+Every layer can be left out by itself, and `diagnose_layers` says which one a stretch comes from. How hard a muscle works is not modelled: the engine knows lengths and volumes, not effort.
+
+## 7. Tests
+
+`python3 tools/run_tests.py` runs all files at the same time (two to three minutes on four free cores). The rule for tests: an instrument is first tried on something whose answer is known, and every check must find a fault that was planted on purpose,
 among them a fault in a single frame that looking at every fourth frame would miss.
 
-The 24 tests of v0.2 (`tests/test_engine.py`) are kept unchanged and run with the others. The 18 faults the owner listed for v0.3:
+The 24 tests of v0.2 (`tests/test_engine.py`) and all 310 of v0.3 are kept and run with the others. The 18 faults the owner listed for v0.3:
 
 | Fault asked for | A sound example passes | The fault is planted and found |
 |---|---|---|

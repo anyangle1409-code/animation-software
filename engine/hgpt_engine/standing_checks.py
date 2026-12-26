@@ -69,12 +69,17 @@ def check_standing(stage, source=None, model="", version=""):
         what = "; ".join(str(stage.pkg.meta[k].get("what", k)) for k in sorted(changed)) or "a fault of the source mesh repaired by the engine"
         cl.add("standing.declared.hand", "Hands changed on purpose on this copy", "warn", whole(), side=stage.regions().side[j] or None, region="hand", value=d[j], unit="mm, the point that moved furthest",
                problem=f"differs from the source by intention: {what}. Only the owner can accept it", highlight=at(X[j]), note=f"{int((d[declared] > LIMITS['shape'][0]).sum())} points moved", **kw)
+    parted = (stage.pkg.meta.get("adapted") or {}).get("also") or {}
     if me.n > n:
         inner = np.zeros(me.n, bool)
         from .hidden_fold import load_fold
         for f in (load_fold(stage.pkg.path) or {}).values():
             inner[np.asarray(f["arm"])] = inner[np.asarray(f["trunk"])] = True
-        new = np.where((np.arange(me.n) >= n) & ~inner & ~(hand if declared.any() else np.zeros(me.n, bool)))[0]
+        new = np.where((np.arange(me.n) >= n) & ~inner & ~(hand if declared.any() or parted else np.zeros(me.n, bool)))[0]
+        if parted:
+            pairs = [f"{s} {k}" for s, q in parted.items() if s in ("R", "L") for k, v in q.items() if "-" in k]
+            cl.add("standing.declared.fingers", "Fingers parted on purpose on this copy", "warn", whole(), region="hand", value=len(pairs), unit="pairs of fingers whose joined skin was opened",
+                   problem="the source model's fingers are joined by skin beyond a natural web; only the owner can accept the change", note=", ".join(pairs) + "; the walls between them are new, the points of the source did not move", **kw)
         if len(new):
             g = np.abs(mo.SurfaceDistance(P, b.tris).query(X[new])[0]) * 1000
             k = int(g.argmax())

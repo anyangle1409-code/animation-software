@@ -46,7 +46,7 @@
           "hand_elevation": 12,
           "hand_plane": 10,
           "crease": -15,
-          "palm": 5,
+          "palm": 12,
           "wrist_extension": 5
         }
       }
@@ -59,7 +59,7 @@
           "elevation": 88,
           "plane": 20,
           "crease": -20,
-          "palm": 8,
+          "palm": 15,
           "wrist_extension": 5
         }
       }

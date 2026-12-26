@@ -58,3 +58,13 @@ def test_whether_an_exercise_closes():
     b = {"arm": np.eye(4)}
     b["arm"][:3, :3] = axis_angle([1.0, 0, 0], 1.0)
     assert tl.closes(a, dict(a)) and tl.closes(a, {}) and not tl.closes(a, b)
+
+
+def test_a_correction_that_comes_and_goes_is_kept_nearly_whole_where_it_is_needed():
+    W = tl.weights(np.arange(40), sigma=2.0)
+    v = np.zeros(40)
+    v[18:23] = 1.0
+    h = tl.held(v, W)
+    assert h[20] > 0.9 and h[5] < 1e-3 and h.max() <= 1 + 1e-12                  # full where needed, nothing far away, never more than asked
+    assert np.abs(np.diff(h)).max() < 0.5 and (h >= W @ v - 1e-12).all()         # no switch, and at least the plain average
+    assert np.allclose(tl.held(np.full(40, 0.3), W), 0.3) and np.all(tl.held(-v, W) == 0)

@@ -168,7 +168,7 @@ def main(a):
         for r in out["audit"]["keys"]:
             if r["key"] in src:
                 r["value_in_its_own_pose"] = round(float(src[r["key"]]["own_value"]), 3)
-        arm = lambda s: [st.sk.side_bone(b, s) for b in ("clavicle", "scapula", "upperarm", "forearm", "forearm_tw1", "hand")] + [k for k, v in st.cfg["ownership"].get("engine_follower", {}).get("follows", {}).items() if v == st.sk.side_bone("scapula", s)]
+        arm = lambda s: [st.sk.side_bone(b, s) for b in ("clavicle", "scapula", "upperarm", "forearm", "forearm_tw0", "forearm_tw1", "hand") if st.sk.side_bone(b, s) in st.sk.bones] + [k for k, v in st.cfg["ownership"].get("engine_follower", {}).get("follows", {}).items() if v == st.sk.side_bone("scapula", s)]
         out["audit"]["one_arm_raised_moves_the_other_side_mm"] = {f"{w} arm raised": co.crosstalk(st.sk, st.ev, m, st.basis(45), arm(o), s) for s, o, w in (("R", "L", "right"), ("L", "R", "left"))}
         out["coverage"]["audit"] = f"every one of the {st.n} frames, every driven shape of {m.name}"
     if "shares" in parts:

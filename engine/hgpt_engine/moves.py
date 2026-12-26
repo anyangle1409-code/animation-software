@@ -19,6 +19,7 @@ import numpy as np
 
 from . import __version__, press
 from .arm import carried
+from .clearance import swing
 from .body import FIELDS as BODY, BodyChain
 from .exercise import EASINGS, ExerciseError
 from .ik import solve_pose
@@ -117,6 +118,7 @@ class ExerciseGenerator3(ExerciseGenerator2):
         self.body_mass = float(definition.get("body_mass_kg", 75.0))
         self.keys = {n: self._key(k) for n, k in definition["keyposes"].items()}
         self.paths, self._known = {}, {}
+        self.swing = None                                        # (direction, degrees per frame) that keeps the dumbbells off the body (:mod:`clearance`)
 
     # ------------------------------------------------------------------ key poses
     def _key(self, k):
@@ -174,6 +176,16 @@ class ExerciseGenerator3(ExerciseGenerator2):
         M = self.chain.side[s]["M"]
         Qh = (M @ lean @ M.T).T @ q["Q"] if self.m["arms"] == "room" else q["Q"]
         return self.chain.follow(s, Qh, q["elbow_flexion"], wrist_extension=q["wrist_extension"], way=way, room=lean, **{k: q[k] for k in HAND if k in q})
+
+    def _to_weight(self, s, a, lean):
+        """From the shoulder to what the hand holds, in the axes in which the upper arm's turn is written."""
+        i, M = self._arm(s, a, lean)[2], self.chain.side[s]["M"]
+        line = np.asarray(i.get("handle", i["wjc"])) - i["gh"]
+        return M @ (line if self.m["arms"] == "trunk" else lean @ line)
+
+    def arm_axes(self, s):
+        """Leads a direction of the room into those axes, for the frame solved last."""
+        return self.chain.side[s]["M"] @ (self._chest.T if self.m["arms"] == "trunk" else np.eye(3))
 
     def between(self, a, b, v):
         A, B = self.keys[a], self.keys[b]
@@ -260,10 +272,14 @@ class ExerciseGenerator3(ExerciseGenerator2):
         v, way = 0.0 if a == b else self.progress(a, b, tau), self.way_at(frame_no)
         if (b, a) in self.paths or v == 1:                       # one name for the same moment, whether the way there or back leads through it
             a, b, v = b, a, 1 - v
-        key = (a, None if v == 0 else b, round(v, 12), round(way, 12))
+        out = (self.swing[0], float(self.swing[1][frame_no])) if self.swing else (0, 0.0)
+        key = (a, None if v == 0 else b, round(v, 12), round(way, 12), out)
         if key not in self._known:
-            self._known[key] = self._solved(self.between(a, b, v), way)
-        basis, info = self._known[key]
+            state = self.between(a, b, v)
+            if out[1] > 0:
+                state["arms"] = {s: {**q, "Q": swing(q["Q"], self._to_weight(s, q, self._lean(state)), *out)} for s, q in state["arms"].items()}
+            self._known[key] = self._solved(state, way)
+        basis, info, self._chest = self._known[key]
         return dict(basis), {"frame": frame_no, "phase": ph.get("name", ""), **info}
 
     def _solved(self, state, way):
@@ -279,7 +295,7 @@ class ExerciseGenerator3(ExerciseGenerator2):
                 bone = self.sk.bones[h]
                 A = pose[bone.parent] @ inv(self.sk.bones[bone.parent].rest) @ bone.rest
                 basis[h] = inv(A) @ (pose[e] @ inv(rest[e]) @ rest[h])
-        return basis, {**info, **({"body": report} if report else {})}
+        return basis, {**info, **({"body": report} if report else {})}, D[:3, :3]
 
     def generate(self):
         m = super().generate()

@@ -80,6 +80,8 @@ Not in yet: rules of the female handover package.
 |---|---|---|---|---|
 | Clothes give way to the body, never the body to the clothes, and they never hide a fault: the skin under them is checked as well. | definition | – | `garment`, `cloth_checks` | `test_cloth` |
 | A garment without bone weights is bound to the skin under it, whatever file it comes from. | definition | – | `dressing` | `test_dressing` |
+| Separate pieces of one garment that lie within 4 mm of each other when standing are sewn together there: the seam stretches like the fabric but cannot slide apart. | assumption | 4 mm and the stiffness of the seam (that of the fabric) are engineering choices | `garment` | `test_cloth` |
+| Skin is left out under a fitted garment only where cloth lies straight above it in every pose, and only whole triangles that are covered with all three corners. | assumption | more skin than strictly needed stays in the file; it may show through where cloth passes within a millimetre, which clothes.skin_through measures | `garment`, `stage` | `test_cloth` |
 
 ## 10. Equipment
 

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("scipy")
-from hgpt_engine import meshops as mo  # noqa: E402
+from hgpt_engine import garment, meshops as mo  # noqa: E402
 from hgpt_engine.cloth_checks import check_clothes  # noqa: E402
 from hgpt_engine.coverage import FAST, FULL  # noqa: E402
 from hgpt_engine.garment import ClothSheet, GarmentFit, wear  # noqa: E402
@@ -178,6 +178,60 @@ def test_skin_through_cloth_in_one_unsampled_frame_is_found():
 def test_skin_left_out_under_cloth_is_reported_but_does_not_count_as_showing():
     r = row(check_clothes(stage(9, hole=True), FULL, workers=1)[0], "clothes.skin_through")
     assert r["level"] == "ok" and " 0 more" not in r["note"]
+
+
+def two_pieces():
+    """A sleeve and, laid over its upper end, a second one that is not connected to it (a strap on a cup)."""
+    G, T = sleeve()
+    H, U = sleeve(r=0.055)
+    H = H + [0, 0, 0.14]
+    return np.vstack([G, H]), np.vstack([T, U + len(G)]), len(G)
+
+
+def test_separate_pieces_of_a_garment_stay_sewn_together():
+    """The body under the upper piece slides away along itself and bulges; unsewn, the piece is pushed along alone."""
+    B, BT = body()
+    G, T, n = two_pieces()
+    fit = GarmentFit(G, T, B, BT)
+    a, b = garment.seams_between(G, fit.edges, 0.004)
+    assert len(a) > 50 and ((a < n) != (b < n)).all()
+    bodies = []
+    for u in np.linspace(.2, 1, 5):
+        X = B.copy()
+        k = 1 + 0.35 * u * np.exp(-((B[:, 2] - 0.30) / 0.02) ** 2)      # a ridge that wedges itself under the seam
+        X[:, :2] *= k[:, None]
+        bodies.append(X)
+    apart = lambda o: max(np.linalg.norm((X[a] - X[b]) - (G[a] - G[b]), axis=1).max() for X in wear(ClothSheet(G, T, fit, options=o), bodies)[0])
+    assert apart({}) < 0.003 and apart({}) < 0.5 * apart({"sew_mm": 0.0})
+
+
+def test_a_hole_beside_the_cloth_and_a_torn_seam_are_found():
+    assert row(check_clothes(stage(hole=True), FULL, workers=1)[0], "clothes.hole")["level"] == "ok"
+    s = stage(hole=True)
+    B, BT = body()
+    z = B[BT][:, :, 2]
+    s.visible_tris = lambda: np.where((z.max(1) < 0.14) | (z.min(1) > 0.32))[0]          # more skin is left out than the sleeve covers
+    r = row(check_clothes(s, FULL, workers=1)[0], "clothes.hole")
+    assert r["level"] == "fail" and r["value"] == pytest.approx(2 * np.pi * 50 * (170 - 133.3), rel=0.05)     # whole rows of skin triangles go: the first begins at 133 mm, the sleeve at 170
+    G, T, n = two_pieces()
+    s = stage()
+    m1 = s.pkg.meshes[1]
+    m1.n, m1.tris, m1.edges = len(G), T, edges_of(T)
+    torn = G + np.r_[np.zeros((n, 3)), np.tile([0, 0, 0.012], (len(G) - n, 1))]
+    s.rest, old = (lambda m=None: G if m is m1 else B), s.positions
+    s.positions = lambda t, m=None: (torn if t == 7 else G) if m is m1 else old(t)
+    r = row(check_clothes(s, FULL, workers=1)[0], "clothes.seam")
+    assert r["level"] == "fail" and r["frame"] == 7 and 8 < r["value"] < 13
+    s.positions = lambda t, m=None: G if m is m1 else old(t)
+    assert row(check_clothes(s, FULL, workers=1)[0], "clothes.seam")["level"] == "ok"
+
+
+def test_skin_beside_a_narrow_strap_is_not_taken_for_covered():
+    B, BT = body()
+    G, T = sleeve()
+    keep = np.abs(np.arctan2(G[T].mean(1)[:, 1], G[T].mean(1)[:, 0])) < 0.35              # a strap along the body, 35 mm wide
+    c = GarmentFit(G, T[keep], B, BT, {"border_mm": 0.0}).covered(G, B, len(B))
+    assert c.any() and np.abs(np.arctan2(B[c][:, 1], B[c][:, 0])).max() < 0.35 + 0.06
 
 
 # ------------------------------------------------------------------ inside-out parts

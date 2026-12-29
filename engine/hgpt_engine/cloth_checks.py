@@ -12,11 +12,54 @@ import numpy as np
 
 from . import meshops as mo
 from .checks import CheckList
+from .garment import seams_between
 from .coverage import FULL, Coverage, frame_list
 from .mesh_checks import SQUEEZE, STRETCH
 from .parallel import Workers
 
 _J = {}
+SEWN_MM = 4.0            # separate pieces of a garment that lie so close when standing belong together
+
+
+HEIGHTS = (0.0, 0.002, 0.005, 0.010, 0.018, 0.030)       # metres above the skin at which cloth is looked for
+
+
+def bare(C, N, Y, T, near=20):
+    """For skin places ``C`` with outward directions ``N``: is there no cloth (``Y``, ``T``) straight above, up to 35 mm? One bool each."""
+    from scipy.spatial import cKDTree
+    A, U, V = Y[T[:, 0]], Y[T[:, 1]] - Y[T[:, 0]], Y[T[:, 2]] - Y[T[:, 0]]
+    tree, open_ = cKDTree(A + (U + V) / 3), np.ones(len(C), bool)
+    for h in HEIGHTS:
+        i = np.where(open_)[0]
+        if not len(i):
+            break
+        c = tree.query(C[i] + h * N[i], k=min(near, len(T)))[1].reshape(len(i), -1)
+        k = np.repeat(i, c.shape[1])
+        c = c.ravel()
+        q = np.cross(N[k], V[c])
+        d = np.sum(U[c] * q, 1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            f = 1 / d
+            t = C[k] - A[c]
+            u = np.sum(t * q, 1) * f
+            w = np.cross(t, U[c])
+            v, x = np.sum(N[k] * w, 1) * f, np.sum(V[c] * w, 1) * f
+        hit = (np.abs(d) > 1e-16) & (u >= -1e-3) & (v >= -1e-3) & (u + v <= 1.001) & (x > -0.004) & (x < 0.035)
+        open_[k[hit]] = False
+    return open_
+
+
+def _holes(k):
+    """Area of left-out skin that no cloth covers in one pose, square millimetres, and where."""
+    X, Ys = _J["bodies"][k]
+    T = _J["tris"][_J["hidden"]]
+    n = np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]])
+    a = np.linalg.norm(n, axis=1)
+    C, N = X[T].mean(1), n / np.maximum(a, 1e-18)[:, None]
+    Y = np.vstack(Ys)
+    o = np.cumsum([0] + [len(y) for y in Ys[:-1]])
+    b = bare(C, N, Y, np.vstack([c["tris"] + j for c, j in zip(_J["cloth"], o)]))
+    return float(a[b].sum() / 2 * 1e6), np.round(C[b][:40], 4).tolist()
 
 
 def _measure(k):
@@ -55,7 +98,8 @@ def check_clothes(stage, mode=FULL, step=4, subframes=1, version="", workers=Non
         R = stage.rest(m)
         base, defect = mo.source_crossings(R, m.tris, m.edges)
         cloth.append({"tris": np.asarray(m.tris), "edges": m.edges, "rest": R, "base": base, "defect": defect})
-    poses, seen, index = [], {}, []
+        cloth[-1]["sewn"] = seams_between(R, m.edges, SEWN_MM / 1000) if m.role == "garment" else (np.zeros(0, int),) * 2
+    poses, seen, index, bodies, body_of = [], {}, [], [], {}
     b0 = stage.rest()
     for i, m in enumerate(meshes):                                                  # the model's own standing pose first, for comparison
         poses.append((b0, cloth[i]["rest"], i))
@@ -71,21 +115,39 @@ def check_clothes(stage, mode=FULL, step=4, subframes=1, version="", workers=Non
                 poses.append((X, Y, i))
             row.append(seen[k])
         index.append(row)
-    _J.update(poses=poses, cloth=cloth, visible=vis, hidden=hid, tris=np.asarray(body.tris))
+        if tuple(row) not in body_of:
+            body_of[tuple(row)] = len(bodies)
+            bodies.append((X, [poses[j][1] for j in row]))
+    _J.update(poses=poses, bodies=bodies, cloth=cloth, visible=vis, hidden=hid, tris=np.asarray(body.tris))
     w = workers if workers is not None else min(4, os.cpu_count() or 1)
     if w > 1 and len(poses) > 3:
         with Workers(w) as ex:
             res = list(ex.map(_measure, range(len(poses))))
+            gone = list(ex.map(_holes, range(len(bodies)))) if len(hid) and meshes else []
     else:
         res = [_measure(k) for k in range(len(poses))]
+        gone = [_holes(k) for k in range(len(bodies))] if len(hid) and meshes else []
     _J.clear()
     whole = sum(t.is_integer() for t in times)
     series = {"times": times}
+    if gone:
+        v = [gone[body_of[tuple(row)]] for row in index]
+        a = np.array([q[0] for q in v])
+        cl.series("clothes.hole", "No hole in the body beside the clothes", a, 5.0, 40.0, Coverage(mode, {"frames": (whole, stage.n), "body triangles left out": (len(hid), len(hid))}, subframes=len(times) - whole),
+                  frames=times, region="clothing", unit="square mm of left-out skin with nothing above it", problem="one can look through the body where skin was left out under cloth that is not there", layer="garment",
+                  provisional=True, highlight={"points": v[int(a.argmax())][1]})
+        series["hole_mm2"] = a.tolist()
     for i, m in enumerate(meshes):
         r0, rr = res[i], [res[row[i]] for row in index]
         cov = Coverage(mode, {"frames": (whole, stage.n), "garment triangles": (len(m.tris), len(m.tris)), "body triangles": (len(body.tris), len(body.tris))}, subframes=len(times) - whole,
                        includes=[f"{len({row[i] for row in index})} distinct pairs of surfaces among {len(times)} evaluated moments"])
         a = {k: np.array([r[k] for r in rr], float) for k in ("through", "under", "stretch", "stretch_max", "squeeze", "self", "beside")}
+        A, B = cloth[i]["sewn"]
+        if len(A):
+            rest = np.linalg.norm(cloth[i]["rest"][A] - cloth[i]["rest"][B], axis=1)
+            slide = [float((np.linalg.norm(poses[row[i]][1][A] - poses[row[i]][1][B], axis=1) - rest).max() * 1000) for row in index]
+            cl.series("clothes.seam", f"The pieces stay sewn together: {m.name}", slide, 3.0, 10.0, cov, frames=times, region="clothing", unit="mm further apart than standing", problem="a strap comes off the piece it belongs to",
+                      layer="garment", provisional=True)
         name = {"garment": "clothing", "footwear": "shoes", "hair": "hair"}[m.role]
         j = int(a["through"].argmax())
         cl.add("clothes.skin_through", f"Skin showing through: {m.name}", "ok" if a["through"].max() == 0 else ("warn" if a["through"].max() <= r0["through"] else "fail"), cov, region=name,

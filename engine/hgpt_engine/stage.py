@@ -88,10 +88,12 @@ class Stage:
         if not g and not fitted:
             return np.arange(len(m.tris))
         hid = np.any([m.group_weight(q) > 0 for q in g], axis=0) if g else np.zeros(m.n, bool)
-        if fitted:
-            hid = hid.copy()
-            hid[self.garments.hide] = True
-        return np.where(~hid[m.tris].any(axis=1))[0]
+        out = hid[m.tris].any(axis=1)
+        if fitted:                                               # only what lies under the cloth with all its corners: beside a narrow strap a long triangle would leave a hole
+            under = np.zeros(m.n, bool)
+            under[self.garments.hide] = True
+            out |= under[m.tris].all(axis=1)
+        return np.where(~out)[0]
 
     def weighted(self, mesh):
         """The mesh with the bone weights that are in use."""

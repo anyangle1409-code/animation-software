@@ -88,12 +88,14 @@ Every tool writes `DRAFT` on whatever it makes, because failures are still open 
 
   | Part | Ways it can move |
   |---|---|
-  | arms | `trunk` (angles seen from the chest), `room` (seen from the room, for a leaning trunk), `forearm` (the forearm leads, for presses) |
+  | arms | `trunk` (angles seen from the chest), `room` (seen from the room, for a leaning or lying trunk), `forearm` (the forearm leads, for presses). In `room`, a key pose may name the forearm (`lean_in`, `lean_forward`, `flare`) instead of the upper arm: the weight is then balanced over the elbow, as in every press |
   | legs | `fixed`, `planted` (feet stay on the floor, knees and hips are solved, weight stays over the feet) |
+  | support | none, or a flat bench: the person lies on their own back, feet stay on the floor, no balance to solve (`support`) |
+  | hold | one dumbbell in each hand, or one in both hands before the chest (`two_hands`) |
   | timing | led by the hand or by the hips |
   | upper back | `still`, `with_arms` (straightens as the arms go up) |
 
-  The press, biceps curl, lateral raise, squat and Romanian deadlift are all written this way; none has its own generator. Flesh, skin, clothes, checks, export and viewer do not change.
+  The press, biceps curl, lateral raise, bent-over row, bench press, squat, goblet squat and Romanian deadlift are all written this way; none has its own generator. Flesh, skin, clothes, checks, export and viewer do not change.
 - **Another character:** `MODEL_INTERFACE.md`. Run step 1 and the entry check first; look at the landmarks in the viewer before going on.
 - **A finished animation to compare with:** `record_animation_blender` and `import_reference` turn it into a case marked as a reference. It is measured with the same checks. It is never read by anything that makes a movement.
 - **Another dumbbell:** give its measured handle radius, clear length, head length and head radius. The grip is solved again for that handle; the dumbbell is never resized to fit the hand.
@@ -106,6 +108,7 @@ Every tool writes `DRAFT` on whatever it makes, because failures are still open 
 | 2 | carrier: the turn of the forearm and the bend of the legs spread evenly over the skin; skin on the ribs rides with the chest | `joints`, `stage` | forearm, legs, trunk |
 | 3 | flesh: 27 muscle paths on each side, volume kept, gliding surfaces, contact with bone | `muscle_layer`, `lattice`, `tissue` | shoulder, armpit, upper arm, upper forearm |
 | 4 | skin sliding over that flesh, with the two walls of the armpit as separate sheets | `skin_layer`, `hidden_fold` | the same area, fading out at its border |
+| 4b | crumpled slivers along seams of rebuilt skin carried evenly | `seams` | a few points of the seam |
 | 5 | even in time: every pose is solved a second time, held near its own smoothed path | `timeline` | the same area |
 | 6 | closed hand | `grip`, `hand_tissue` | hand only |
 | 7 | clothes give way to the body, never the other way round | `garment` | clothes only |

@@ -836,6 +836,22 @@
    "blind": ""
   },
   {
+   "ids": "clothes.seam",
+   "measures": "how far separate pieces of one garment, close together when standing, move apart",
+   "basis": "assumption",
+   "why": "stretch fabric gives a few millimetres; 10 shows as a torn strap",
+   "sources": [],
+   "blind": "pieces further apart than 4 mm when standing are not taken as sewn"
+  },
+  {
+   "ids": "clothes.hole",
+   "measures": "area of the skin that is left out under clothes although no cloth lies straight above it",
+   "basis": "assumption",
+   "why": "5 square millimetres are a dot on a phone, 40 a visible hole",
+   "sources": [],
+   "blind": "looks 35 mm along the skin's own direction, not from the camera"
+  },
+  {
    "ids": "clothes.skin_through",
    "measures": "pairs of triangles where skin shows through cloth",
    "basis": "definition",

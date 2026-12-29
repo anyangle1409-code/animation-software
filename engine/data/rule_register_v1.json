@@ -606,6 +606,37 @@
    "basis": "assumption",
    "sources": [],
    "applies_to": "both"
+  },
+  {
+   "id": "clothes.sewn_pieces",
+   "group": "clothes",
+   "rule": "Separate pieces of one garment that lie within 4 mm of each other when standing are sewn together there: the seam stretches like the fabric but cannot slide apart.",
+   "where": [
+    "garment"
+   ],
+   "tests": [
+    "test_cloth"
+   ],
+   "limits": "4 mm and the stiffness of the seam (that of the fabric) are engineering choices",
+   "basis": "assumption",
+   "sources": [],
+   "applies_to": "both"
+  },
+  {
+   "id": "clothes.skin_left_out",
+   "group": "clothes",
+   "rule": "Skin is left out under a fitted garment only where cloth lies straight above it in every pose, and only whole triangles that are covered with all three corners.",
+   "where": [
+    "garment",
+    "stage"
+   ],
+   "tests": [
+    "test_cloth"
+   ],
+   "limits": "more skin than strictly needed stays in the file; it may show through where cloth passes within a millimetre, which clothes.skin_through measures",
+   "basis": "assumption",
+   "sources": [],
+   "applies_to": "both"
   }
  ],
  "conflicts": [

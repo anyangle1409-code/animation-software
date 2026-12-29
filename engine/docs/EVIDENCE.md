@@ -805,4 +805,85 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 | What it says about a standing dumbbell press | where fingers that a model has joined by skin should part; one half is used, the other texts would part them less |
 | Confidence | medium |
 
+### Barbell against dumbbell bench press, results: angular kinematics
+
+`dumbbell_bench_ranges` · **SIZE: used to build the rib cage and the shoulder blade**
+
+| | |
+|---|---|
+| Authors | student laboratory report, University of Michigan |
+| Year | 1998 |
+| Where | https://public.websites.umich.edu/~mvs330/w98/benchpress/results2.html |
+| How it was measured | video analysis |
+| Who | very small, not stated in the excerpt |
+| Movement | flat dumbbell bench press |
+| Load | not in the excerpt |
+| Zero position | not in the excerpt |
+| Angle convention | horizontal movement of the shoulder and bend of the elbow |
+| Values | `shoulder_range_deg` 81; `elbow_range_deg` 117 |
+| Spread | none given |
+| What it says about a standing dumbbell press | only an order of size for the test exercise, whose elbow moves through 90 degrees and so stays well inside |
+| Confidence | low |
+
+### Scapular kinematics and task specificity: the effect of load direction
+
+`scapula_press_task` · **SIZE: used to build the rib cage and the shoulder blade**
+
+| | |
+|---|---|
+| Authors | not in the excerpt |
+| Year | 2025 |
+| Where | https://pubmed.ncbi.nlm.nih.gov/40886433/ |
+| How it was measured | biplane x-ray video with motion capture |
+| Who | 10 healthy adults |
+| Movement | weighted press-up task against weighted pull-down task |
+| Plane of the arm | 3-D |
+| Load | cable machine |
+| Zero position | not in the excerpt |
+| Angle convention | humerothoracic, glenohumeral, scapulothoracic |
+| Values |  |
+| Spread | not in the excerpt |
+| What it says about a standing dumbbell press | the closest known 3-D measurement of a loaded press; no numbers could be read, so nothing is calibrated with it. First paper to obtain in full |
+| Confidence | unused |
+
+### Comparison of different rowing exercises: trunk muscle activation and lumbar spine motion, load, and stiffness
+
+`bent_row_spine` · **SIZE: used to build the rib cage and the shoulder blade**
+
+| | |
+|---|---|
+| Authors | Fenwick, Brown, McGill |
+| Year | 2009 |
+| Where | https://pubmed.ncbi.nlm.nih.gov/19197209/ |
+| How it was measured | surface EMG, position sensor at the spine, video |
+| Who | 7 healthy men |
+| Movement | standing bent-over barbell row |
+| Plane of the arm | sagittal |
+| Load | not in the excerpt |
+| Zero position | not in the excerpt |
+| Values |  |
+| Spread | not in the excerpt |
+| What it says about a standing dumbbell press | why the row is checked for a still trunk and an unchanged back: the bent-over row loads the spine most of the rows compared. The lean of 52 degrees is a choice; the excerpt names none |
+| Confidence | medium |
+
+### Kinematic and EMG activities during front and back squat variations in maximum loads
+
+`front_loaded_squat_trunk` · **SIZE: used to build the rib cage and the shoulder blade**
+
+| | |
+|---|---|
+| Authors | not in the excerpt |
+| Year | 2015 |
+| Where | https://pubmed.ncbi.nlm.nih.gov/25630691/ |
+| How it was measured | motion capture and EMG |
+| Who | not in the excerpt |
+| Movement | front and back squat |
+| Plane of the arm | sagittal |
+| Load | maximum |
+| Zero position | not in the excerpt |
+| Values |  |
+| Spread | not in the excerpt |
+| What it says about a standing dumbbell press | a weight in front goes with a more upright trunk and the same knee movement; therefore the goblet squat leans 26 degrees against 32 without a weight. No study of the goblet squat itself was found |
+| Confidence | medium |
+
 <!-- end of sources -->

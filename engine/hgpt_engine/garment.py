@@ -125,8 +125,11 @@ class GarmentFit:
         q, m, s, t, _ = self._nearest(B[V], BN[V], X, NG, T, cKDTree(X[T].mean(1)), o["reach_mm"] / 1000)
         under = (s < 0) & (s > -o["reach_mm"] / 1000 + 1e-9)
         hem = cKDTree(X[self.border]).query(q)[0] > o["border_mm"] / 1000 if len(self.border) else np.ones(len(V), bool)
+        v, n = q - B[V], BN[V]                                   # the cloth has to lie above the point, not beside it: next to a strap the nearest cloth is its edge
+        up = np.sum(v * n, 1)
+        above = np.linalg.norm(v - up[:, None] * n, axis=1) < 0.001 + 0.35 * np.abs(up)
         out = np.zeros(all_body, bool)
-        out[V[under & hem]] = True
+        out[V[under & hem & above]] = True
         return out
 
 
@@ -136,8 +139,23 @@ CLOTH = {
     "bend_mm": 7.0, "sliver_mm": 1.5,  # features smaller than this keep the shape they have at rest; triangles thinner than this count less
     "contact_mm": 5.0,               # contact stiffness as a length: smaller = harder
     "gap_mm": 1.2, "fold_mm": 6.0, "round_mm": 50.0, "hug_mm": 7.0, "hug_pull": 0.35, "hug_reach_mm": 25.0,
+    "sew_mm": 4.0,                   # separate pieces of a garment that lie so close at rest are sewn together there
     "iterations": 60, "contact_every": 3, "tolerance_mm": 0.02,
 }
+
+
+def seams_between(P, E, reach):
+    """(points, partners) where separate pieces of one garment overlap at rest, for example a strap laid on a cup: each such point and the nearest point of the other piece."""
+    from scipy.spatial import cKDTree
+    piece = mo.pieces(np.ones(len(P), bool), E)
+    a, b = [], []
+    names = np.unique(piece)
+    for k in names if len(names) > 1 else ():
+        own, other = np.where(piece == k)[0], np.where(piece != k)[0]
+        d, j = cKDTree(P[other]).query(P[own], distance_upper_bound=reach)
+        a.append(own[np.isfinite(d)])
+        b.append(other[j[np.isfinite(d)]])
+    return (np.concatenate(a), np.concatenate(b)) if a else (np.zeros(0, int), np.zeros(0, int))
 
 
 class ClothSheet:
@@ -192,7 +210,12 @@ class ClothSheet:
         self.curv = self.B @ P
         self.kc = self.va / (o["contact_mm"] / 1000) ** 2
         self.stiff = o["beyond"]
-        H = (self.stiff * K + self.B.T @ self.B + sp.diags(self.kc)).tocsr()
+        a, b = self.sewn = seams_between(P, fit.edges, o["sew_mm"] / 1000)
+        w = np.sqrt(self.stiff * np.maximum(K.diagonal()[a], np.median(K.diagonal()[T.ravel()])))
+        i = np.arange(len(a))
+        self.S = sp.coo_matrix((np.r_[w, -w], (np.r_[i, i], np.r_[a, b])), shape=(len(a), n)).tocsr()
+        self.apart = (P[a] - P[b]) * w[:, None]
+        H = (self.stiff * K + self.B.T @ self.B + self.S.T @ self.S + sp.diags(self.kc)).tocsr()
         f = self.f = np.where(self.free)[0]
         self.h = np.where(~self.free & (np.bincount(T.ravel(), minlength=n) > 0))[0]
         self.lu = sl.splu(H[f][:, f].tocsc())
@@ -244,7 +267,7 @@ class ClothSheet:
             if it % o["contact_every"] == 0:
                 R = self.fit.turn(X)
                 q, n, d = self.fit.gap_near(X[f], np.einsum("vij,vj->vi", R[f], self.fit.out0[f]), near)
-                bend = self.B.T @ np.einsum("vij,vj->vi", R, self.curv)
+                bend = self.B.T @ np.einsum("vij,vj->vi", R, self.curv) + self.S.T @ np.einsum("vij,vj->vi", R[self.sewn[0]], self.apart)
             else:
                 d = np.sum((X[f] - q) * n, 1)
             need = g - d

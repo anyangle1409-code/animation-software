@@ -81,6 +81,17 @@ The first version of today had 25 failures. The 20 that remain:
 Two of them (upper arm 4.1x, sudden change 0.51) are new since the skin is steadied less over time; in return the sharp crease behind the shoulder is gone.
 At the elbow the picture is clean: real skin tucks into a fold there, this mesh has no fold and can only bunch up. The limit was not changed.
 
+### Shoulder press, woman (engine's copy of r78, a test source)
+
+| Check | ok / warning / failure |
+|---|---|
+| all checks of the played form | 393 / 128 / **7** of 528, complete |
+| exported file against the engine | 25 / 0 / 0, complete |
+| viewer against the engine | 23 / 0 / 0, complete |
+
+The 7: skin stretched at the front fold (2.8x and 2.4x), back fold (2.2x) and behind the armpit (2.3x), limit 2.2x; one sharp bend of the back fold (65.2 degrees, limit 65); forearm skin
+at the seam (squeezed 2.4x); her right little finger stays open.
+
 ### Seven other movements: skeleton, equipment and hands
 
 Measured on the bodies as the bones carry them, every frame, complete. The solved skin of these movements is still being made and is **not** covered by this table.
@@ -103,7 +114,7 @@ All 21 came from the same seven exercise files, without a correction for a singl
 What blocks a release is in `LIMITATIONS.md`. Next, in this order:
 
 1. solve flesh and skin of the seven movements (`solve_tissue.py`), build the played form, check it completely, export;
-2. press of Male 07c with exercise version 5 and press of the woman with the present skin rules: solve, check, export;
+2. press of Male 07c with exercise version 5: solve, check, export;
 3. the step along the upper arm half-way up and the stretch at the front of the shoulder;
 4. one common body file for all exercises, so that a phone loads the body once;
 5. tests on a real iPhone and a real Windows computer.

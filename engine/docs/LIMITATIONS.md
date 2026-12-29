@@ -17,7 +17,7 @@ Status: **DRAFT.** A failure stays a failure and a warning stays a warning until
 - Behind the shoulder a soft crease remains with the arms at the top.
 - At the inside of the bent elbow real skin tucks into a fold. The mesh has no fold there, so its skin only bunches up (up to 7.8 times over one centimetre; the limit is 4). It looks clean, but the check fails and stays failed.
 - Half-way up a step of 10 to 11 mm runs along the upper arm; the limit is 8.
-- Hips, knees and elbows outside the shoulder's area use the skin of the rig, without solved flesh.
+- Hips and knees use the skin of the rig, turned about the joints, without solved flesh: thigh and calf meet behind a bent knee, but nothing bulges out sideways, and the groin only folds.
 - Muscle shapes are estimates of length and thickness. They are **not** measured activity.
 
 ## Clothes and hair

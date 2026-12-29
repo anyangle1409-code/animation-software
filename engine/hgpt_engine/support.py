@@ -73,6 +73,34 @@ def back_points(meshes, co, order, sk):
     return {k: np.vstack([p[k] for p in parts]) for k in ("trunk", "head")}
 
 
+def lay_hair(P, root, head, across, origin, rotation, sdf, give=0.010, step=2.0):
+    """Long hair of a head that lies on a pad: nobody lies on a pony tail, it is laid over the top of the head. Returns the turn (4x4, standing model) of the hair about its root.
+
+    ``P`` hair and ``root`` its fastening in the standing model, ``head`` the head's movement (4x4), ``across`` the axis from ear to ear; ``sdf`` distance to the support in its own
+    frame ``rotation``/``origin``. The hair is turned upwards until no more than ``give`` of it presses into the pad: the smallest such turn is where it comes to lie.
+    None if it is clear of the pad as it hangs, or if no turn frees it."""
+    from .rotations import axis_angle
+    P, root = np.asarray(P, float), np.asarray(root, float)
+
+    def turned(a):
+        G = np.eye(4)
+        G[:3, :3] = axis_angle(across, a)
+        G[:3, 3] = root - G[:3, :3] @ root
+        return G
+
+    def deepest(a):
+        M = head @ turned(a)
+        return float(sdf((P @ M[:3, :3].T + M[:3, 3] - origin) @ rotation).min())
+    if deepest(0.0) >= -give:
+        return None
+    up = np.cross(across, P.mean(0) - root)                                          # the way that lifts the tip away from the back first
+    sign = 1.0 if up @ np.array([0, 0, 1.0]) >= 0 else -1.0
+    for a in np.arange(60.0, 200.0, step):
+        if deepest(sign * a) >= -give:
+            return turned(sign * a)
+    return None
+
+
 class LyingBody(BodyChain):
     """``trunk_lean`` -90 = flat on the back; ``knee_flexion`` decides how far the hips are from the feet. The weight rests on the bench, so there is no balance to solve."""
 

@@ -226,6 +226,18 @@ def test_a_hole_beside_the_cloth_and_a_torn_seam_are_found():
     assert row(check_clothes(s, FULL, workers=1)[0], "clothes.seam")["level"] == "ok"
 
 
+def test_skin_left_out_by_the_source_without_cover_is_named_apart():
+    class Stage(types.SimpleNamespace):
+        pass
+    s = Stage(**vars(stage(hole=True)))
+    B, BT = body()
+    z = B[BT][:, :, 2]
+    own, fit = np.where((z.max(1) < 0.14) | (z.min(1) > 0.32))[0], np.where((z.max(1) < 0.14) | (z.min(1) > 0.38))[0]
+    s.visible_tris = lambda fitted_too=True: fit if fitted_too else own                   # the source leaves out too much below, the fitting too much above
+    r = row(check_clothes(s, FULL, workers=1)[0], "clothes.hole")
+    assert r["level"] == "fail" and np.array(r["highlight"]["points"])[:, 2].min() > 0.3 and not r["note"].startswith("0 ")
+
+
 def test_skin_beside_a_narrow_strap_is_not_taken_for_covered():
     B, BT = body()
     G, T = sleeve()

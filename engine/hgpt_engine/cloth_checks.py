@@ -21,11 +21,12 @@ _J = {}
 SEWN_MM = 4.0            # separate pieces of a garment that lie so close when standing belong together
 
 
-HEIGHTS = (0.0, 0.002, 0.005, 0.010, 0.018, 0.030)       # metres above the skin at which cloth is looked for
+HEIGHTS = (0.0, 0.002, 0.005, 0.010, 0.018, 0.030, -0.005, -0.012, -0.020)       # metres above (below) the skin at which cloth is looked for
 
 
 def bare(C, N, Y, T, near=20):
-    """For skin places ``C`` with outward directions ``N``: is there no cloth (``Y``, ``T``) straight above, up to 35 mm? One bool each."""
+    """For skin places ``C`` with outward directions ``N``: is there no cloth (``Y``, ``T``) on the line straight through, up to 35 mm above? One bool each.
+    Cloth up to 25 mm below counts too: a toe that is left out because it reaches through the shoe leaves no hole, the shoe itself closes the view."""
     from scipy.spatial import cKDTree
     A, U, V = Y[T[:, 0]], Y[T[:, 1]] - Y[T[:, 0]], Y[T[:, 2]] - Y[T[:, 0]]
     tree, open_ = cKDTree(A + (U + V) / 3), np.ones(len(C), bool)
@@ -44,7 +45,7 @@ def bare(C, N, Y, T, near=20):
             u = np.sum(t * q, 1) * f
             w = np.cross(t, U[c])
             v, x = np.sum(N[k] * w, 1) * f, np.sum(V[c] * w, 1) * f
-        hit = (np.abs(d) > 1e-16) & (u >= -1e-3) & (v >= -1e-3) & (u + v <= 1.001) & (x > -0.004) & (x < 0.035)
+        hit = (np.abs(d) > 1e-16) & (u >= -1e-3) & (v >= -1e-3) & (u + v <= 1.001) & (x > -0.025) & (x < 0.035)
         open_[k[hit]] = False
     return open_
 
@@ -59,7 +60,11 @@ def _holes(k):
     Y = np.vstack(Ys)
     o = np.cumsum([0] + [len(y) for y in Ys[:-1]])
     b = bare(C, N, Y, np.vstack([c["tris"] + j for c, j in zip(_J["cloth"], o)]))
-    return float(a[b].sum() / 2 * 1e6), np.round(C[b][:40], 4).tolist()
+    own = _J["own_holes"]
+    if own is None:
+        return b
+    b, was = b & ~own, b & own
+    return float(a[b].sum() / 2 * 1e6), np.round(C[b][:40], 4).tolist(), float(a[was].sum() / 2 * 1e6)
 
 
 def _measure(k):
@@ -118,7 +123,11 @@ def check_clothes(stage, mode=FULL, step=4, subframes=1, version="", workers=Non
         if tuple(row) not in body_of:
             body_of[tuple(row)] = len(bodies)
             bodies.append((X, [poses[j][1] for j in row]))
-    _J.update(poses=poses, bodies=bodies, cloth=cloth, visible=vis, hidden=hid, tris=np.asarray(body.tris))
+    _J.update(own_holes=None, poses=poses, bodies=[(b0, [c["rest"] for c in cloth])] + bodies, cloth=cloth, visible=vis, hidden=hid, tris=np.asarray(body.tris))
+    if len(hid) and meshes:                                                         # what the model's own groups leave out without cover while it stands is a fault of the source
+        by_model = np.setdiff1d(hid, stage.visible_tris(fitted_too=False)) if stage.__class__.__name__ == "Stage" else hid[:0]
+        _J["own_holes"] = _holes(0) & np.isin(hid, by_model)
+    _J["bodies"] = bodies
     w = workers if workers is not None else min(4, os.cpu_count() or 1)
     if w > 1 and len(poses) > 3:
         with Workers(w) as ex:
@@ -135,7 +144,7 @@ def check_clothes(stage, mode=FULL, step=4, subframes=1, version="", workers=Non
         a = np.array([q[0] for q in v])
         cl.series("clothes.hole", "No hole in the body beside the clothes", a, 5.0, 40.0, Coverage(mode, {"frames": (whole, stage.n), "body triangles left out": (len(hid), len(hid))}, subframes=len(times) - whole),
                   frames=times, region="clothing", unit="square mm of left-out skin with nothing above it", problem="one can look through the body where skin was left out under cloth that is not there", layer="garment",
-                  provisional=True, highlight={"points": v[int(a.argmax())][1]})
+                  provisional=True, highlight={"points": v[int(a.argmax())][1]}, note=f"{v[0][2]:.0f} square mm more are left out by the model's own file without cloth above them while it stands")
         series["hole_mm2"] = a.tolist()
     for i, m in enumerate(meshes):
         r0, rr = res[i], [res[row[i]] for row in index]

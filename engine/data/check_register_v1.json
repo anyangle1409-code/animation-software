@@ -849,7 +849,7 @@
    "basis": "assumption",
    "why": "5 square millimetres are a dot on a phone, 40 a visible hole",
    "sources": [],
-   "blind": "looks 35 mm along the skin's own direction, not from the camera"
+   "blind": "looks along the skin's own direction (35 mm out, 25 mm in), not from the camera"
   },
   {
    "ids": "clothes.skin_through",

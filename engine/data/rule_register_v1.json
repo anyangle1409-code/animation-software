@@ -637,6 +637,23 @@
    "basis": "assumption",
    "sources": [],
    "applies_to": "both"
+  },
+  {
+   "id": "support.hair",
+   "group": "support",
+   "rule": "Long hair that would lie under the head on a bench is laid over the top of the head: turned about its fastening just far enough that it rests on the pad.",
+   "where": [
+    "support",
+    "case",
+    "stage"
+   ],
+   "tests": [
+    "test_supports"
+   ],
+   "limits": "the hair keeps its shape and does not spread on the pad",
+   "basis": "assumption",
+   "sources": [],
+   "applies_to": "both"
   }
  ],
  "conflicts": [

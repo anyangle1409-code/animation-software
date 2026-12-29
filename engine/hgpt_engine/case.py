@@ -20,7 +20,7 @@ from .layers import GarmentResult, HandShapes, TissueResult
 from .runtime import Runtime
 from .rotations import from_quat_wxyz
 from .solids import DumbbellSolid
-from .support import solid as support_solid
+from .support import lay_hair, solid as support_solid
 from .stage import Stage
 
 COLOUR = {"body": (.80, .70, .62), "garment": (.20, .27, .36), "footwear": (.75, .75, .78), "hair": (.30, .22, .17), "equipment": (.32, .33, .35), "support": (.24, .25, .28)}
@@ -48,6 +48,25 @@ class Case:
             self.stage.runtime = Runtime.load(at(spec["runtime"]))
         self.solids = {s: DumbbellSolid(e["definition"]) for s, e in self.motion["equipment"].items()}
         self.support = support_solid(self.motion["support"]["definition"]) if self.motion.get("support") else None
+        if self.support is not None:
+            self._lay_hair()
+
+    def _lay_hair(self):
+        """Hair that would lie under the head goes over the top of it (hgpt_engine/support.py: lay_hair)."""
+        st, s = self.stage, self.motion["support"]
+        body = st.rest()
+        for m in self.others:
+            if m.role != "hair" or "head" not in st.pkg.bones:
+                continue
+            P = st.rest(m)
+            d = np.array([np.linalg.norm(body - p, axis=1).min() for p in P[:: max(1, len(P) // 400)]])
+            root = P[:: max(1, len(P) // 400)][d < 0.008]
+            if not len(root):
+                continue
+            head = st.pose(0)["head"] @ np.linalg.inv(st.pkg.bones["head"].rest)
+            G = lay_hair(P, root.mean(0), head, st.sk.anatomical_right, np.asarray(s["origin"], float), from_quat_wxyz(s["rotation"])[:3, :3], self.support.sdf)
+            if G is not None:
+                st.laid[m.name] = G
 
     def bench(self):
         """What the body lies on, at its place: (points, triangles)."""

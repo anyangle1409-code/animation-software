@@ -132,3 +132,23 @@ def test_the_same_combination_serves_every_moment():
     assert M.sum() == pytest.approx(1, abs=1e-6)
     A = np.array([[1.0, 0.2, 0], [0, 0.9, 0.1], [0.3, 0, 1.1]])
     assert M @ (P[o] @ A) == pytest.approx((M @ P[o]) @ A)
+
+
+def test_long_hair_is_laid_over_the_head_and_not_through_the_pad():
+    """A tail hanging down behind a lying head comes to rest on the pad; one that hangs clear of it stays as it is."""
+    from hgpt_engine.support import BenchSolid, lay_hair
+    rng = np.random.default_rng(1)
+    tail = np.array([0, 0.08, 1.60]) + rng.uniform(-1, 1, (400, 3)) * [0.03, 0.03, 0.15] - [0, 0, 0.15]
+    root = np.array([0, 0.05, 1.60])
+    lie = np.eye(4)
+    lie[:3, :3] = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]                                      # flat on the back: up (z) goes along the bench, back (y) goes down
+    lie[:3, 3] = [0, -0.8, 0.43 + 0.05]                                                   # the back of the head (y = 0.05) on the pad
+    b = BenchSolid({"width": 0.28, "length": 1.2, "height": 0.43, "pad": 0.07})
+    depth = lambda G: b.sdf((tail @ (lie @ G)[:3, :3].T) + (lie @ G)[:3, 3]).min()
+    G = lay_hair(tail, root, lie, np.array([-1.0, 0, 0]), np.zeros(3), np.eye(3), b.sdf)
+    assert depth(np.eye(4)) < -0.030 and -0.0101 <= depth(G) < 0.005
+    assert np.allclose(G[:3, :3] @ root + G[:3, 3], root) and np.allclose(G[:3, :3] @ G[:3, :3].T, np.eye(3))
+    assert ((tail @ (lie @ G)[:3, :3].T) + (lie @ G)[:3, 3])[:, 1].mean() > 0.8            # beyond the top of the head
+    far = lie.copy()
+    far[2, 3] += 0.3
+    assert lay_hair(tail, root, far, np.array([-1.0, 0, 0]), np.zeros(3), np.eye(3), b.sdf) is None

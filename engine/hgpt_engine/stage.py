@@ -51,6 +51,7 @@ class Stage:
         self.carrier = Carrier(self.pkg, self.ev, self.sk, self.cfg, lambda m: tissue.share(m, self.body.name), turn=(motion or {}).get("forearm_turn")) if carrier else None
         self.recorded = recorded or {}          # {mesh name: (frames, vertices, 3)} geometry recorded elsewhere (e.g. by Blender)
         self.recorded_rest = recorded_rest or {}
+        self.laid = {}                                           # hair that is laid aside because the head lies on something: mesh name -> turn (4x4, standing model)
         if hidden not in ("adapter", "model"):
             raise ValueError(hidden)
         self.hidden = hidden
@@ -75,8 +76,9 @@ class Stage:
         return P
 
     # ------------------------------------------------------------------ surfaces
-    def visible_tris(self, mesh=None):
-        """Triangle indices that are shown: skin under clothing is left out with the model's own vertex groups."""
+    def visible_tris(self, mesh=None, fitted_too=True):
+        """Triangle indices that are shown: skin under clothing is left out with the model's own vertex groups, and under fitted garments where cloth
+        covers it in every pose (``fitted_too=False``: only the first of the two)."""
         m = mesh or self.body
         if self.hidden == "model":
             return np.where(~m.hidden_vertices()[m.tris].any(axis=1))[0]
@@ -89,7 +91,7 @@ class Stage:
             return np.arange(len(m.tris))
         hid = np.any([m.group_weight(q) > 0 for q in g], axis=0) if g else np.zeros(m.n, bool)
         out = hid[m.tris].any(axis=1)
-        if fitted:                                               # only what lies under the cloth with all its corners: beside a narrow strap a long triangle would leave a hole
+        if fitted and fitted_too:                                # only what lies under the cloth with all its corners: beside a narrow strap a long triangle would leave a hole
             under = np.zeros(m.n, bool)
             under[self.garments.hide] = True
             out |= under[m.tris].all(axis=1)
@@ -112,6 +114,9 @@ class Stage:
 
     def positions(self, t, mesh=None):
         m = mesh or self.body
+        if m.name in self.laid and not (self.runtime is not None and m.name in self.runtime.meshes):
+            M = self.pose(t)["head"] @ np.linalg.inv(self.pkg.bones["head"].rest) @ self.laid[m.name]
+            return self.rest(m) @ M[:3, :3].T + M[:3, 3]
         if m.name in self.recorded:
             R = self.recorded[m.name]
             a = int(np.floor(t))

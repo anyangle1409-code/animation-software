@@ -98,7 +98,13 @@ Not in yet: rules of the female handover package.
 |---|---|---|---|---|
 | Lying, the person's own back decides the position: buttocks and upper back both touch the pad, which gives way by 8 mm; the hips are as far from the feet as the asked bend of the knees allows; the neck lets the head down until it rests. | assumption | the back is not flattened by its weight and shows no extra arch; 8 mm and the 30 degree limit of the neck are choices | `support`, `moves` | `test_supports`, `test_moves` |
 
-## 12. Rules that contradicted each other
+## 12. Support
+
+| Rule | Where it comes from | Limits | Code | Tests |
+|---|---|---|---|---|
+| Long hair that would lie under the head on a bench is laid over the top of the head: turned about its fastening just far enough that it rests on the pad. | assumption | the hair keeps its shape and does not spread on the pad | `support`, `case`, `stage` | `test_supports` |
+
+## 13. Rules that contradicted each other
 
 Decided by evidence and by the same measurement on both movements. What is only a matter of technique stays open for the owner.
 
@@ -117,7 +123,7 @@ Decided by evidence and by the same measurement on both movements. What is only 
 | outward turn of the shoulder blade | press made by hand for the male model (a43, K3v1): about 1 degree | engine: about 1 degree the same way | `mcclure_2001_scapula` | none: people measured without a load turn it out much further (24 degrees on average, with a wide spread); neither movement reaches the average | open: a known gap of both movements |
 | sideways bend of the elbow in the male reference | press made by hand for the male model (a43, K3v1): 3 degrees off the plane, by the package's own measure | engine's measure of the same movement: 33 to 56 degrees on the way up, against the elbow axis of the standing model | `vanroy_2005_carrying` | not settled which turn of the upper arm the reference means; the engine's own press bends about one fixed axis by either measure | open: question for the model session |
 
-## 13. What became of every rule of the handover package of the male model (a43)
+## 14. What became of every rule of the handover package of the male model (a43)
 
 | Their rule | Result | Our rule | Note |
 |---|---|---|---|

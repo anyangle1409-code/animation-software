@@ -27,6 +27,7 @@ DEFAULTS = {
     "crease_reach_m": (0.010, 0.034),          # beside the edge of the hidden fold the old crease is released together with the fold: fully within the first, not at all beyond the second distance
     "crease_line_m": 0.0, "crease_gap_m": 0.012, "crease_line_reach_m": (0.008, 0.026),    # the furrow that runs on from the end of the fold: radius below which skin counts as creased (0 = not followed,
                                                # as in v0.3), widest gap in the line, and how far beside it the crease is released
+    "relief_squeeze": (0.0, 0.0),              # skin pushed together to the first share of its width has lost its standing relief, at the second it still has all of it (0, 0 = always kept)
     "membrane_mm": 4.0, "slide_mm": 95.0,      # distance over which stretch evens out
     "fold_reach_m": 0.034, "fold_open_m": (0.010, 0.045),
     "fold_floor_m": 0.0,                       # the floor of a furrow opens with its walls where they are this near (0 = every point is judged by the wall opposite to it alone)
@@ -44,7 +45,7 @@ DEFAULTS = {
     "close": 0.27,             # points nearer to each other than this part of the usual spacing are one spot of skin and move as one
     "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
-SHOULDER = {"bend_mm": 18.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crease_line_reach_m": (0.020, 0.050), "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "even_sigma": 1.2}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
+SHOULDER = {"bend_mm": 18.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crease_line_reach_m": (0.020, 0.050), "relief_squeeze": (0.7, 1.0), "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "even_sigma": 1.2}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
 
 
 class SkinLayer:
@@ -164,6 +165,19 @@ class SkinLayer:
             i, j = np.r_[k, q[:, 0], q[:, 1]], np.r_[k, q[:, 1], q[:, 0]]
             m = np.argsort(i, kind="stable")
             self.floor = j[m], np.r_[0, np.cumsum(np.bincount(i, minlength=len(k)))[:-1]]
+
+    def squeezed(self, G):
+        """1 = keeps the standing relief, towards 0 = flat: skin that is pushed together. A shallow line between two muscles pushed to half its width at full depth
+        would stand up as a cut; the flesh beside it fills it instead."""
+        lo, hi = self.o["relief_squeeze"]
+        N = self.N0
+        A = G - np.einsum("cij,cj->ci", G, N)[:, :, None] * N[:, None, :]      # what happens to directions within the skin
+        c = np.einsum("cji,cjk->cik", A, A)
+        tr = np.trace(c, axis1=1, axis2=2)
+        q = 0.5 * (tr ** 2 - np.einsum("cij,cji->c", c, c))                    # product of the two squared stretches within the skin
+        least = np.sqrt(np.maximum(0.5 * tr - np.sqrt(np.maximum(0.25 * tr ** 2 - q, 0)), 0))
+        t = np.clip((least - lo) / (hi - lo), 0, 1)
+        return t * t * (3 - 2 * t)
 
     def _floor_follows(self, u):
         """The points at the bottom of a furrow lie close together also when its walls have opened wide; seen for themselves they would keep the standing
@@ -375,6 +389,8 @@ class SkinLayer:
         u = self.opened(X)
         if relief is not None:
             u = 1 - (1 - u) * relief
+        if o["relief_squeeze"][1]:
+            u = 1 - (1 - u) * self.squeezed(G)
         start, touch, ease = state[:3] if state is not None else (None, np.zeros(n, bool), np.ones(n))
         y, rec, state = self._solve(X, G, u, start, touch, ease if fixed is not None else 1 + (ease - 1) * o["crease_keep"], target, obstacle, fixed)
         rec.update({"opened": round(float(u.max()), 3), "state": state})

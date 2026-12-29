@@ -496,6 +496,21 @@
    "applies_to": "both"
   },
   {
+   "id": "skin.relief_when_pushed_together",
+   "group": "skin",
+   "rule": "Skin that is pushed together loses the fine relief of the standing model: a shallow line between two muscles pushed to two thirds of its width at full depth would stand up as a cut.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "skin_layer"
+   ],
+   "tests": [
+    "test_skin_layer"
+   ],
+   "limits": "fades from full width to 70 percent of it; chosen by comparing pictures on one male body, no measured source",
+   "applies_to": "both"
+  },
+  {
    "id": "copy.standing",
    "group": "skin",
    "rule": "Working copies keep every point of the standing model where it was. New points may be added where two surfaces were joined.",

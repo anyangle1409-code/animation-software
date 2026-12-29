@@ -82,6 +82,46 @@ def test_a_body_that_no_swing_clears_is_refused(parts, body):  # noqa: F811
         run(parts, pkg, curl())
 
 
+def test_the_arm_itself_does_not_pass_through_a_broad_trunk(parts, tmp_path):  # noqa: F811
+    """No weight in the hands: a trunk as wide as the arms hang makes them swing out until their skin only touches it; a narrow one changes nothing."""
+    sk = parts[0]
+    P0 = sk.fk({})
+    names = list(sk.bones)
+    d = curl()
+    d.pop("equipment")
+
+    def model(half, name):
+        hip = np.mean([np.asarray(sk.landmark_world(P0, f"HJC_{s}")) for s in "RL"], axis=0)
+        A, TA = box(hip + [-half, -0.11, 0.0], hip + [half, 0.13, 0.42], 14)
+        X, T, W = [A], [TA], [np.eye(len(names))[[names.index("pelvis")] * len(A)]]
+        for s in "RL":
+            g, e, w = (np.asarray(sk.landmark_world(P0, f"{q}_{s}")) for q in ("GH", "EJC", "WJC"))
+            for a, b, bone in ((g, e, "upperarm"), (e, w, "forearm")):
+                n = (b - a) / np.linalg.norm(b - a)
+                u = np.cross(n, [0, 1.0, 0]) / np.linalg.norm(np.cross(n, [0, 1.0, 0]))
+                t, h = np.meshgrid(np.arange(12) * np.pi / 6, np.linspace(0.02, 0.98, 15), indexing="ij")
+                X.append(a + h.ravel()[:, None] * (b - a) + 0.03 * (np.cos(t.ravel())[:, None] * u + np.sin(t.ravel())[:, None] * np.cross(n, u)))
+                i = np.arange(t.size).reshape(t.shape)
+                p, q = i[:, :-1].ravel(), np.roll(i, -1, 0)[:, :-1].ravel()
+                T.append(np.vstack([np.column_stack([p, q, q + 1]), np.column_stack([p, q + 1, p + 1])]) + sum(map(len, X[:-1])))
+                W.append(np.eye(len(names))[[names.index(sk.side_bone(bone, s))] * t.size])
+        synthetic.write_skin(tmp_path / name, sk, np.vstack(X), np.vstack(T), np.vstack(W), name)
+        return ModelPackage(tmp_path / name)
+
+    def deepest(half, name):
+        pkg, ev = model(half, name), None
+        ev = RigEvaluator(pkg)
+        g = moves.generator(sk, d, parts[1], {}, parts[2], parts[3])
+        C = cl.Clearance(pkg, sk, ev, d)
+        look = lambda: max(float(at(X).max()) for X, at in C.depth(g.solve_frame(0)[0]).values())
+        assert all(len(v) for v in C.arm.values()), "each arm has skin that is watched"
+        return look(), C.solve(g), look()
+    before, rec, after = deepest(0.23, "broad")
+    assert before > 0.02 and 0 < rec["largest_swing_deg"] <= cl.MOST_DEG and after < cl.ARM_PRESS + 0.002
+    before, rec, _ = deepest(0.10, "narrow")
+    assert before == 0 and rec is None
+
+
 def test_the_hump_is_never_below_the_need_and_keeps_a_hold_still():
     need = np.zeros(60)
     need[20:30] = 3.0

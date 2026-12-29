@@ -511,6 +511,21 @@
    "applies_to": "both"
   },
   {
+   "id": "skin.steady_sideways",
+   "group": "skin",
+   "rule": "Neighbouring poses steady where the skin has slid to, not how deep it lies: its depth follows from the flesh of its own pose. Otherwise a crease that is still closed a few poses earlier is pressed into a pose in which it is open.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "skin_layer"
+   ],
+   "tests": [
+    "test_skin_layer"
+   ],
+   "limits": "weight 0.5 of the pull of the flesh; chosen by comparing pictures and the time checks on one male body, no measured source",
+   "applies_to": "both"
+  },
+  {
    "id": "copy.standing",
    "group": "skin",
    "rule": "Working copies keep every point of the standing model where it was. New points may be added where two surfaces were joined.",
@@ -602,6 +617,22 @@
     "test_clearance"
    ],
    "limits": "13 mm margin, at most 25 degrees and 7 frames are engineering choices, not measurements; the press is not touched by it; judged on the skin that follows the bones, so the final check still has to confirm it",
+   "applies_to": "both"
+  },
+  {
+   "id": "arm.clear_of_trunk",
+   "group": "equipment",
+   "rule": "An arm that would hang through the side of a broad trunk is carried past it with the same smallest swing: from 60 percent of the upper arm down to the wrist its skin may touch trunk and thighs and press at most 5 mm into them.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "clearance",
+    "moves"
+   ],
+   "tests": [
+    "test_clearance"
+   ],
+   "limits": "5 mm and 60 percent are engineering choices; no measured source",
    "applies_to": "both"
   },
   {

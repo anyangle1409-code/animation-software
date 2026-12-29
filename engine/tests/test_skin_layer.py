@@ -306,6 +306,23 @@ def test_skin_pushed_together_across_a_line_loses_it_and_along_the_line_keeps_it
         assert np.allclose(kept, left, atol=0.1), (size, kept.min(), kept.max())      # the slanting triangles tilt the direction by a few degrees
 
 
+def test_neighbouring_poses_steady_the_slide_but_not_the_depth():
+    """A crease that is still closed a few poses earlier must not be pressed into a pose in which it is open: only sideways the skin follows the target."""
+    a, b = np.meshgrid(np.arange(0, 61, 4) / 1000.0, np.arange(0, 61, 4) / 1000.0, indexing="ij")
+    P = np.column_stack([a.ravel(), b.ravel(), np.zeros(a.size)])
+    i, n = np.arange(a.size).reshape(a.shape), len(a)
+    p, q, r, s = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()
+    T, mid = np.vstack([np.column_stack([p, q, r]), np.column_stack([p, r, s])]), i[n // 2, n // 2]
+    F = np.broadcast_to(np.eye(3), (len(P), 3, 3))
+    X = P + [0, 0, 0.05]                                         # the flesh has only moved up
+    out = {}
+    for k in (0.0, 1.0):
+        L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"time_sideways": k})
+        out[k] = L.relax(X, F, target=X + [0.004, 0, -0.004])[0][mid] - X[mid]
+    assert out[0.0][2] < -0.001 and abs(out[1.0][2]) < 1e-4
+    assert out[1.0][0] > 0.001 and np.isclose(out[1.0][0], out[0.0][0], rtol=0.2)
+
+
 def test_a_finely_built_area_is_not_taken_for_one_spot():
     x = np.r_[np.arange(0, 11, 5), np.arange(11, 16), np.arange(20, 41, 5)] / 1000.0
     n = len(x)

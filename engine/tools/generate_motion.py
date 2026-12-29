@@ -146,11 +146,11 @@ def main(a):
     g = generator(sk, d, ch, follow, legs, stand, back, hold)
     if hold:
         print("hold", json.dumps(hold.record))
-    kept = Clearance(pkg, sk, ev, d).solve(g) if held and hasattr(g, "swing") and opt.get("clearance", "yes") == "yes" else None
+    kept = Clearance(pkg, sk, ev, d).solve(g) if not hold and hasattr(g, "swing") and opt.get("clearance", "yes") == "yes" else None
     m = g.generate()
     if kept:
         m["clearance"] = kept
-        print("dumbbells kept clear of the body:", json.dumps(kept), flush=True)
+        print("dumbbells and arms kept clear of the body:", json.dumps(kept), flush=True)
     guide = ch.girdle.prior
     m["girdle_guide"] = {k: guide.get(k) for k in ("id", "status", "sources", "table_sha256", "origin_not_stated") if guide.get(k) is not None}
     if load:

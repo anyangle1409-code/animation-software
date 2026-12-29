@@ -37,6 +37,7 @@ DEFAULTS = {
     "limit_short": 25.0,       # and up to this many times more if it is shorter than usual: a shift nobody sees stretches a very short edge many times
     "contact_rounds": 12, "contact_steps": 10, "contact_weight": 25.0, "contact_gap_mm": 0.25, "contact_reach_mm": 16.0,
     "time_passes": 2, "time_sigma": 1.5, "time_weight": 1.5,            # steadiness over a run of poses (sigma in poses)
+    "time_sideways": 0.0,      # 1 = the neighbouring poses steady only where the skin has slid to; how deep it lies there follows from the flesh of its own pose (0 = both, as in v0.3)
     "settle_sigma": 0.0,       # the rounds below switch a correction on in one pose and not in the next: a last pass applies all of them, coming and going over about this many
                                # frames, and decides nothing anew (0 = no such pass, as in v0.3)
     "even_sigma": 0.0,         # and at the very end the slide of the skin over the flesh is evened out over about this many frames (0 = not)
@@ -45,7 +46,7 @@ DEFAULTS = {
     "close": 0.27,             # points nearer to each other than this part of the usual spacing are one spot of skin and move as one
     "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
-SHOULDER = {"bend_mm": 14.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crease_line_reach_m": (0.020, 0.050), "relief_squeeze": (0.55, 0.9), "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "even_sigma": 1.2}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
+SHOULDER = {"bend_mm": 14.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crease_line_reach_m": (0.020, 0.050), "relief_squeeze": (0.55, 0.9), "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "time_sideways": 1.0, "time_weight": 0.5, "even_sigma": 1.2}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
 
 
 class SkinLayer:
@@ -661,7 +662,10 @@ class SkinLayer:
             c -= np.sum(c * nm, 1)[:, None] * nm                 # only sideways: skin slides, it is not pulled off the flesh
             rhs = base + hold[:, None] * p + self.Le.T @ (ks[:, None] * (e + c))
             if target is not None:
-                rhs = rhs + kt[:, None] * target
+                t = target
+                if o["time_sideways"]:                           # otherwise a crease that is still closed a few poses earlier is carried into this one
+                    t = t + o["time_sideways"] * nor * np.sum(nor * (p - t), 1)[:, None]
+                rhs = rhs + kt[:, None] * t
             z = lu.solve(rhs[f] - Afh @ X[h])
             r = z - y[f]
             step = float(np.abs(r).max())

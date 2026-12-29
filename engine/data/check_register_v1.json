@@ -932,6 +932,14 @@
    "why": "far below what can be seen",
    "sources": [],
    "blind": "as export.positions"
+  },
+  {
+   "ids": "support.*",
+   "measures": "distance of back, head, arms, legs, clothes and dumbbells from the bench on the final surface, every frame and half-way between",
+   "basis": "assumption",
+   "why": "firm foam gives way by some millimetres under a lying person; more than about a finger's breadth is seen as hovering or sinking in",
+   "sources": [],
+   "blind": "the back is not flattened by its own weight and the pad is not dented in the picture"
   }
  ]
 }

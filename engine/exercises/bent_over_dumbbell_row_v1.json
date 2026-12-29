@@ -1,0 +1,210 @@
+{
+  "schema": "hgpt.exercise/3",
+  "status": "DRAFT",
+  "purpose": "development test, not an approved demonstration",
+  "fps": 20,
+  "repetitions": 2,
+  "id": "bent_over_dumbbell_row",
+  "version": "0.4.0-draft",
+  "title": "Bent-over dumbbell row",
+  "frame_count": 160,
+  "modules": {
+    "arms": "room",
+    "legs": "planted",
+    "timing": "hand"
+  },
+  "equipment": [
+    {
+      "id": "dumbbell_R",
+      "type": "dumbbell",
+      "hand": "R",
+      "mass_kg": 12,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    },
+    {
+      "id": "dumbbell_L",
+      "type": "dumbbell",
+      "hand": "L",
+      "mass_kg": 12,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    }
+  ],
+  "keyposes": {
+    "hang": {
+      "description": "hinged forward, back straight, arms hang plumb under the shoulders",
+      "body": {
+        "knee_flexion": 26,
+        "trunk_lean": 52,
+        "lumbar_flexion": 0,
+        "neck_extension": 16,
+        "weight_forward": 0.03
+      },
+      "arms": {
+        "both": {
+          "elbow_flexion": 10,
+          "hand_elevation": 4,
+          "hand_plane": 60,
+          "crease": -25,
+          "handle_yaw": -70,
+          "wrist_extension": 3
+        }
+      }
+    },
+    "top": {
+      "description": "elbows drawn back past the trunk, dumbbells beside the lower ribs, forearms plumb",
+      "body": {
+        "knee_flexion": 26,
+        "trunk_lean": 52,
+        "lumbar_flexion": 0,
+        "neck_extension": 16,
+        "weight_forward": 0.03
+      },
+      "arms": {
+        "both": {
+          "elbow_flexion": 82,
+          "elevation": 74,
+          "plane": -76,
+          "crease": -6,
+          "handle_yaw": -78,
+          "wrist_extension": 0
+        }
+      }
+    }
+  },
+  "timeline": [
+    {
+      "name": "hang_1",
+      "from": 0,
+      "to": 9,
+      "start": "hang",
+      "end": "hang"
+    },
+    {
+      "name": "pull_1",
+      "from": 10,
+      "to": 39,
+      "start": "hang",
+      "end": "top",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "top_1",
+      "from": 40,
+      "to": 49,
+      "start": "top",
+      "end": "top"
+    },
+    {
+      "name": "lower_1",
+      "from": 50,
+      "to": 79,
+      "start": "top",
+      "end": "hang",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "hang_2",
+      "from": 80,
+      "to": 89,
+      "start": "hang",
+      "end": "hang"
+    },
+    {
+      "name": "pull_2",
+      "from": 90,
+      "to": 119,
+      "start": "hang",
+      "end": "top",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "top_2",
+      "from": 120,
+      "to": 129,
+      "start": "top",
+      "end": "top"
+    },
+    {
+      "name": "lower_2",
+      "from": 130,
+      "to": 159,
+      "start": "top",
+      "end": "hang",
+      "easing": "minimum_jerk"
+    }
+  ],
+  "limits_override": {
+    "EL.flexion": [
+      3,
+      140
+    ]
+  },
+  "checks": {
+    "loop": true,
+    "symmetry_tolerance_deg": 3,
+    "dumbbell_clearance_m": 0.01,
+    "technique": [
+      {
+        "id": "back_shape",
+        "title": "The back keeps its shape",
+        "measure": "spine_flexion",
+        "from_start": true,
+        "problem": "the back rounds under the load",
+        "warn": 6,
+        "fail": 15
+      },
+      {
+        "id": "trunk_still",
+        "title": "The trunk stays bent forward and still",
+        "measure": "trunk_lean",
+        "from_start": true,
+        "problem": "the trunk swings the weight up",
+        "warn": 3,
+        "fail": 10
+      },
+      {
+        "id": "hinge",
+        "title": "The trunk is bent well forward",
+        "measure": "trunk_lean",
+        "of": "smallest",
+        "problem": "too upright: a shrug instead of a row",
+        "warn": 40,
+        "fail": 25
+      },
+      {
+        "id": "full_stretch",
+        "title": "The arm is long at the bottom",
+        "measure": "elbow_flexion",
+        "phases": [
+          "hang"
+        ],
+        "problem": "the elbow stays bent at the bottom",
+        "warn": 25,
+        "fail": 45,
+        "region": "elbows"
+      },
+      {
+        "id": "full_pull",
+        "title": "The elbow is drawn up past the trunk",
+        "measure": "arm_from_plumb",
+        "phases": [
+          "top"
+        ],
+        "of": "smallest",
+        "problem": "the weight is not lifted far enough",
+        "warn": 50,
+        "fail": 35,
+        "region": "shoulders"
+      }
+    ]
+  },
+  "note": "All angles are choices for a test, not measurements. Directions of the arm are counted in the room (0 = plumb, plane 0 = to the side, 90 = forward, -90 = back)."
+}

@@ -45,6 +45,8 @@ from hgpt_engine.ownership import make_evaluator                   # noqa: E402
 from hgpt_engine.reference_clip import refuse                      # noqa: E402
 from hgpt_engine.skeleton import Skeleton                          # noqa: E402
 from hgpt_engine.solids import DumbbellSolid                       # noqa: E402
+from hgpt_engine.support import back_points                       # noqa: E402
+from hgpt_engine.two_hands import BOTH, GobletHold, held_by_both  # noqa: E402
 
 
 def setup(pkg_dir, profile, adapter, prior=None, version="v04", load=0.0):
@@ -112,6 +114,11 @@ def take_hands(folder, out, equipment):
                 (out / f).write_bytes((folder / f).read_bytes())
 
 
+def _back(pkg, ev, sk):
+    worn = [m for m in pkg.meshes if m is pkg.body or m.role == "garment"]
+    return back_points(worn, [m.with_keys(ev.static_values(m)) for m in worn], pkg.order, sk)
+
+
 def main(a):
     opt = {a[i][2:]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith("--")}
     pkg_dir, profile, adapter, exercise, out = a[:5]
@@ -120,8 +127,8 @@ def main(a):
         raise SystemExit(f"unknown solver {version}")
     d = load_definition(exercise)
     Path(out).mkdir(parents=True, exist_ok=True)
-    held = [e["hand"] for e in d.get("equipment", [])]           # an empty hand keeps the shape the model has
-    if opt.get("hands"):
+    held = [e["hand"] for e in d.get("equipment", []) if e["hand"] != BOTH]           # an empty hand keeps the shape the model has
+    if opt.get("hands") and held:
         take_hands(Path(opt["hands"]), Path(out), d.get("equipment", []))
     elif held:
         with ProcessPoolExecutor(2) as ex:
@@ -133,7 +140,12 @@ def main(a):
     follow = cfg.get("ownership", {}).get("engine_follower", {}).get("follows", {})
     legs = LegChain(sk) if d.get("modules", {}).get("legs") == "planted" else None
     stand = Balance(sk, sk.meta["sex"], pkg.body.with_keys(ev.static_values(pkg.body))) if legs else None
-    g = generator(sk, d, ch, follow, legs, stand)
+    back = _back(pkg, ev, sk) if d.get("support") else None
+    one = held_by_both(d)
+    hold = GobletHold(sk, ch, ev, pkg, DumbbellSolid(one), d["hold"]) if one else None
+    g = generator(sk, d, ch, follow, legs, stand, back, hold)
+    if hold:
+        print("hold", json.dumps(hold.record))
     kept = Clearance(pkg, sk, ev, d).solve(g) if held and hasattr(g, "swing") and opt.get("clearance", "yes") == "yes" else None
     m = g.generate()
     if kept:

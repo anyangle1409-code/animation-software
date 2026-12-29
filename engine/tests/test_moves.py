@@ -84,17 +84,41 @@ def test_an_impossible_stand_is_refused_not_faked(parts):
 
 
 # ---------------------------------------------------------------------------------------------- whole exercises
+def flat_back(sk):
+    """A made-up back: a level board from the hips to above the shoulders, 9 cm behind the hips, and the back of a head."""
+    hip = sum(np.asarray(sk.bones[sk.side_bone("thigh", s)].rest[:3, 3]) for s in "RL") / 2
+    up, fw = np.asarray(sk.up, float), np.asarray(sk.forward, float)
+    across = np.cross(up, fw)
+    board = [hip - 0.09 * fw + z * up + x * across for z in np.linspace(-0.05, 0.5, 23) for x in (-0.1, 0, 0.1)]
+    return {"trunk": np.array(board), "head": np.array([hip - 0.05 * fw + 0.7 * up])}
+
+
+class ReadyHold:
+    """Stands for a solved two-handed hold (the solver itself: test_supports)."""
+    def __init__(self, sk, ch):
+        self.sk, self.grip, self.record = sk, {s: {} for s in "RL"}, {}
+
+    def solve(self):
+        return {s: {"elbow_flexion": 125.0, "elevation": 15.0, "plane": 55.0, "crease": -20.0, "palm": -40.0, "wrist_extension": 40.0} for s in "RL"}
+
+    def track(self, poses):
+        o = np.r_[np.asarray(self.sk.bones["spine_03"].rest[:3, 3]) + 0.3 * np.asarray(self.sk.forward), 1]
+        inv = np.linalg.inv(self.sk.bones["spine_03"].rest)
+        return [{"centre": (P["spine_03"] @ inv @ o)[:3].tolist(), "axis": [0, 0, 1.0], "rotation": [1.0, 0, 0, 0]} for P in poses]
+
+
 @pytest.fixture(scope="module", params=[p.stem for p in E3])
 def played(request, parts):
     sk, ch, legs, bal = parts
     d = json.loads((HERE / f"{request.param}.json").read_text())
-    G = moves.generator(sk, d, ch, legs=legs, balance=bal)
+    G = moves.generator(sk, d, ch, legs=legs, balance=bal, back=flat_back(sk) if d.get("support") else None, hold=ReadyHold(sk, ch) if d.get("hold") else None)
     motion = G.generate()
     return d, G, motion, [sk.fk(basis_from_frame(f)) for f in motion["frames"]]
 
 
 def test_there_are_exercises_of_the_new_kind():
-    assert {p.stem for p in E3} >= {"standing_dumbbell_biceps_curl_v1", "dumbbell_lateral_raise_v1", "bodyweight_squat_v1", "dumbbell_romanian_deadlift_v1"}
+    assert {p.stem for p in E3} >= {"standing_dumbbell_biceps_curl_v1", "dumbbell_lateral_raise_v1", "bodyweight_squat_v1", "dumbbell_romanian_deadlift_v1",
+                                      "bent_over_dumbbell_row_v1", "dumbbell_bench_press_v1", "goblet_squat_v1"}
 
 
 def test_every_key_pose_is_reached_and_the_loop_closes(played, parts):
@@ -106,7 +130,7 @@ def test_every_key_pose_is_reached_and_the_loop_closes(played, parts):
                 a = ch.elbow_angles(s, poses[f])
                 want = G.keys[name]["arms"][s]["elbow_flexion"]
                 assert motion["solver"][f][s]["flexion"] == pytest.approx(want, abs=1e-9)
-                assert a["flexion"] == pytest.approx(want, abs=0.5)       # measured on the bones, about the axis of the ISB frame, which is not quite the hinge's
+                assert a["flexion"] == pytest.approx(want, abs=max(0.5, 0.01 * want))      # measured on the bones, about the axis of the ISB frame, which is not quite the hinge's: the gap grows with the bend
                 assert a["elbow_gap_mm"] < 1e-3 and a["wrist_gap_mm"] < 1e-3
     assert max(np.abs(poses[-1][n] - poses[0][n]).max() for n in poses[0]) < 1e-9
 
@@ -127,7 +151,7 @@ def test_what_is_held_stays_in_the_hand_and_the_hand_empties_without_it(played, 
     d, _, motion, poses = played
     sk = parts[0]
     assert set(motion["equipment"]) == {e["hand"] for e in d["equipment"]}
-    for s, e in motion["equipment"].items():
+    for s, e in [(h, e) for k, e in motion["equipment"].items() for h in ("RL" if k == "both" else k)]:
         q = [np.linalg.inv(P[sk.side_bone("hand", s)]) @ np.r_[f["centre"], 1] for P, f in zip(poses, e["frames"])]
         assert np.ptp(np.array(q), axis=0).max() < 1e-9
 
@@ -139,7 +163,10 @@ def test_planted_feet_stay_and_the_weight_stays_over_them(played, parts):
         for s in "RL":
             assert np.abs(P[sk.side_bone("foot", s)] - sk.bones[sk.side_bone("foot", s)].rest).max() < 1e-6
     if d["modules"]["legs"] == "planted":
-        assert all(0.3 < i["body"]["weight_on_foot"] < 0.65 for i in motion["solver"])
+        if d.get("support"):                                     # lying, nothing has to balance; the back is level and the pad gives way a little
+            assert all("weight_on_foot" not in i["body"] and i["body"]["knee_flexion"] == pytest.approx(88, abs=1e-3) for i in motion["solver"])
+        else:
+            assert all(0.3 < i["body"]["weight_on_foot"] < 0.65 for i in motion["solver"])
         assert all(np.linalg.norm(np.subtract(sk.landmark_world(P, f"KJC_{s}"), sk.landmark_world(P, f"KJCS_{s}"))) < 1e-9 for P in poses for s in "RL")
 
 

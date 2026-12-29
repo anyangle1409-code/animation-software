@@ -18,10 +18,12 @@ import numpy as np
 from .equipment_checks import equipment_pose
 from .layers import GarmentResult, HandShapes, TissueResult
 from .runtime import Runtime
+from .rotations import from_quat_wxyz
 from .solids import DumbbellSolid
+from .support import solid as support_solid
 from .stage import Stage
 
-COLOUR = {"body": (.80, .70, .62), "garment": (.20, .27, .36), "footwear": (.75, .75, .78), "hair": (.30, .22, .17), "equipment": (.32, .33, .35)}
+COLOUR = {"body": (.80, .70, .62), "garment": (.20, .27, .36), "footwear": (.75, .75, .78), "hair": (.30, .22, .17), "equipment": (.32, .33, .35), "support": (.24, .25, .28)}
 
 
 class Case:
@@ -45,6 +47,12 @@ class Case:
         if spec.get("runtime"):
             self.stage.runtime = Runtime.load(at(spec["runtime"]))
         self.solids = {s: DumbbellSolid(e["definition"]) for s, e in self.motion["equipment"].items()}
+        self.support = support_solid(self.motion["support"]["definition"]) if self.motion.get("support") else None
+
+    def bench(self):
+        """What the body lies on, at its place: (points, triangles)."""
+        P, T = self.support.mesh()
+        return P @ from_quat_wxyz(self.motion["support"]["rotation"])[:3, :3].T + np.asarray(self.motion["support"]["origin"], float), T
 
     @classmethod
     def load(cls, path):
@@ -71,4 +79,7 @@ class Case:
             for s in self.solids:
                 P, T = self.dumbbell(s, t)
                 out.append({"P": P, "tris": T, "colour": COLOUR["equipment"], "flat": True, "name": f"dumbbell_{s}"})
+            if self.support:
+                P, T = self.bench()
+                out.append({"P": P, "tris": T, "colour": COLOUR["support"], "flat": True, "name": "bench"})
         return out

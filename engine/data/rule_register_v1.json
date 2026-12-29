@@ -558,6 +558,54 @@
    ],
    "limits": "13 mm margin, at most 25 degrees and 7 frames are engineering choices, not measurements; the press is not touched by it; judged on the skin that follows the bones, so the final check still has to confirm it",
    "applies_to": "both"
+  },
+  {
+   "id": "support.lies_on_own_back",
+   "group": "body",
+   "rule": "Lying, the person's own back decides the position: buttocks and upper back both touch the pad, which gives way by 8 mm; the hips are as far from the feet as the asked bend of the knees allows; the neck lets the head down until it rests.",
+   "where": [
+    "support",
+    "moves"
+   ],
+   "tests": [
+    "test_supports",
+    "test_moves"
+   ],
+   "limits": "the back is not flattened by its weight and shows no extra arch; 8 mm and the 30 degree limit of the neck are choices",
+   "basis": "assumption",
+   "sources": [],
+   "applies_to": "both"
+  },
+  {
+   "id": "hold.both_palms",
+   "group": "equipment",
+   "rule": "A weight held by both hands stands before the person's own breastbone, clear of skin and clothes; each palm lies against the lower rim of its upper head, pressing inward and up, and the fingers close side by side until the skin meets the metal.",
+   "where": [
+    "two_hands",
+    "moves"
+   ],
+   "tests": [
+    "test_supports"
+   ],
+   "limits": "where joints are at ease and how the palm is turned are choices; forces and friction are not computed; the weight leans with the trunk",
+   "basis": "assumption",
+   "sources": [],
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.seam_slivers",
+   "group": "skin",
+   "rule": "Where rebuilt skin was joined to a model, triangles far smaller than their neighbours that crumple are carried as one fixed combination of the skin round them, the same for every moment; a patch is put back if it does not help or makes skin cross.",
+   "where": [
+    "seams"
+   ],
+   "tests": [
+    "test_supports"
+   ],
+   "limits": "0.35 of the usual area, 40 degrees, 0.6 of the usual edge and 4 mm are engineering choices; the standing model is not changed",
+   "basis": "assumption",
+   "sources": [],
+   "applies_to": "both"
   }
  ],
  "conflicts": [

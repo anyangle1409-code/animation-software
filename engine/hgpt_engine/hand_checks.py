@@ -170,7 +170,7 @@ class Closure:
     def __init__(self, stage, motion):
         from .deform import led_by
         sk, me, pkg = stage.sk, stage.body, stage.pkg
-        self.eqs, self.hands, self.tris = motion["equipment"], {}, {}
+        self.eqs, self.hands, self.tris = {s: e for s, e in motion["equipment"].items() if s in ("R", "L")}, {}, {}
         self.solids = {s: DumbbellSolid(e["definition"]) for s, e in self.eqs.items()}
         self.sk = sk
         for s in self.eqs:

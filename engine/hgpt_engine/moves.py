@@ -11,6 +11,7 @@ The press itself stays with :mod:`press` (its forearm is balanced under the load
 """
 from __future__ import annotations
 
+import copy
 import json
 import math
 from pathlib import Path
@@ -25,11 +26,14 @@ from .exercise import EASINGS, ExerciseError
 from .ik import solve_pose
 from .press import ExerciseGenerator2, dumbbell_axes
 from .rotations import axis_angle, to_quat_wxyz, unit
+from .support import LyingBody
+from .two_hands import BOTH
 from .upper_back import UpperBack
 
 SCHEMA = "hgpt.exercise/3"
 ARM = ("elbow_flexion", "crease", "wrist_extension")
-DIRECTION = (("elevation", "plane"), ("hand_elevation", "hand_plane"))    # of the upper arm, or of the line from the shoulder to the hand: one of the two
+DIRECTION = (("elevation", "plane"), ("hand_elevation", "hand_plane"))    # of the upper arm, or of the line from the shoulder to the hand: one of the two,
+FOREARM = ("lean_in", "lean_forward", "flare")                    # or, for a weight balanced over the elbow (every press), the forearm in the room as in :mod:`press`
 HAND = ("palm", "handle_yaw")                                     # one of them
 
 
@@ -56,18 +60,21 @@ def validate(d):
         for s in "RL":
             q = k.get("arms")
             q = q if isinstance(q, str) else (q or {}).get(s, (q or {}).get("both"))
-            if q == "standing":
+            if q == "standing" or q == "hold" and d.get("hold") and m.get("arms") == "trunk":
                 hands.add("palm")
                 continue
             q = q if isinstance(q, dict) else {}
-            miss = [f for f in ARM if f not in q]
+            pressed = any(f in q for f in FOREARM)
+            miss = [f for f in ARM + (FOREARM if pressed else ()) if f not in q and not (pressed and f == "crease")]
+            if pressed and m.get("arms") != "room":
+                miss.append("modules.arms 'room': a balanced forearm is upright in the room")
             one = [f for f in HAND if f in q]
             hands |= set(one)
             if len(one) != 1:
                 miss.append("either palm or handle_yaw")
-            if sum(all(f in q for f in pair) for pair in DIRECTION) != 1:
+            if sum(all(f in q for f in pair) for pair in DIRECTION) + pressed != 1:
                 miss.append("either elevation and plane or hand_elevation and hand_plane")
-            unknown = sorted(set(q) - set(ARM) - set(HAND) - {f for pair in DIRECTION for f in pair})
+            unknown = sorted(set(q) - set(ARM) - set(HAND) - set(FOREARM) - {f for pair in DIRECTION for f in pair})
             if miss or unknown:
                 errs.append(f"keypose {n}.{s}: missing {miss}, unknown {unknown}")
         b = k.get("body", {})
@@ -101,8 +108,8 @@ def _turned(A, B, v):
 
 
 class ExerciseGenerator3(ExerciseGenerator2):
-    def __init__(self, sk, definition, chain, followers=None, legs=None, balance=None):
-        """``legs``, ``balance``: only needed when the body moves."""
+    def __init__(self, sk, definition, chain, followers=None, legs=None, balance=None, back=None, hold=None):
+        """``legs``, ``balance``: only needed when the body moves; ``back``: skin of the trunk, for a body that lies on something (:mod:`support`)."""
         errs = validate(definition)
         if errs:
             raise ExerciseError("; ".join(errs))
@@ -112,9 +119,21 @@ class ExerciseGenerator3(ExerciseGenerator2):
         if self.m["legs"] == "planted":
             if legs is None or balance is None:
                 raise ExerciseError("this exercise moves the legs: the generator needs the leg chain and the balance")
-            self.body = BodyChain(sk, legs, balance)
+            if definition.get("support"):
+                if back is None:
+                    raise ExerciseError("this exercise is done lying: the generator needs the skin of the back")
+                self.body = LyingBody(sk, legs, balance, definition["support"], back)
+            else:
+                self.body = BodyChain(sk, legs, balance)
         self.back = UpperBack(sk) if self.m.get("upper_back") == "with_arms" else None
-        self.mass = {e["hand"]: float(e.get("mass_kg", 0.0)) for e in definition.get("equipment", [])}
+        self.mass = {s: float(e.get("mass_kg", 0.0)) / (2 if e["hand"] == BOTH else 1) for e in definition.get("equipment", []) for s in ("RL" if e["hand"] == BOTH else e["hand"])}
+        self.hold = hold
+        if definition.get("hold"):
+            if hold is None:
+                raise ExerciseError("both hands carry one weight: the generator needs the solved hold (two_hands.GobletHold)")
+            self.held = hold.solve()
+            self.chain = copy.copy(chain)                        # the caller's chain keeps its own grip
+            self.chain.grip = hold.grip
         self.body_mass = float(definition.get("body_mass_kg", 75.0))
         self.keys = {n: self._key(k) for n, k in definition["keyposes"].items()}
         self.paths, self._known = {}, {}
@@ -131,12 +150,19 @@ class ExerciseGenerator3(ExerciseGenerator2):
             lean = self._lean({"arms": arms, "body": body})
             for s in "RL":
                 q = k["arms"] if isinstance(k["arms"], str) else k["arms"].get(s, k["arms"].get("both"))
-                q = self.chain.standing(s) if q == "standing" else {f: float(v) for f, v in q.items()}
+                q = self.chain.standing(s) if q == "standing" else self.held[s] if q == "hold" else {f: float(v) for f, v in q.items()}
                 hand = next(f for f in HAND if f in q)
                 a = {"elbow_flexion": q["elbow_flexion"], hand: q[hand], "wrist_extension": q["wrist_extension"]}
+                if "flare" in q:
+                    arms[s] = self._balanced(s, {**a, **{f: q[f] for f in FOREARM}})
+                    continue
                 a["Q"] = self.chain.upper_arm(s, q["elevation"], q["plane"], q["crease"]) if "elevation" in q else self._hand_towards(s, a, q["hand_elevation"], q["hand_plane"], q["crease"], lean)
                 arms[s] = a
         return {"arms": arms, "body": body}
+
+    def _balanced(self, s, a):
+        """The upper arm that belongs to a forearm balanced under its load."""
+        return {**a, "Q": self.chain.press_turn(s, a["elbow_flexion"], a["lean_in"], a["lean_forward"], a["flare"])[0]} if "flare" in a else a
 
     def _bend(self, state):
         """Backward bend of the upper back that goes with the arms of this state, degrees."""
@@ -190,7 +216,7 @@ class ExerciseGenerator3(ExerciseGenerator2):
     def between(self, a, b, v):
         A, B = self.keys[a], self.keys[b]
         mix = lambda p, q: {f: _turned(p[f], q[f], v) if f == "Q" else p[f] + (q[f] - p[f]) * v for f in p}
-        return {"arms": {s: mix(A["arms"][s], B["arms"][s]) for s in "RL"}, "body": mix(A["body"], B["body"])}
+        return {"arms": {s: self._balanced(s, mix(A["arms"][s], B["arms"][s])) for s in "RL"}, "body": mix(A["body"], B["body"])}
 
     # ------------------------------------------------------------------ one pose
     def assemble(self, state, way=0.0):
@@ -300,6 +326,13 @@ class ExerciseGenerator3(ExerciseGenerator2):
     def generate(self):
         m = super().generate()
         m["modules"], m["checks"] = self.m, self.d.get("checks", {})
+        if self.d.get("hold"):
+            e = next(q for q in self.d["equipment"] if q["hand"] == BOTH)
+            m["equipment"] = {BOTH: {"definition": e, "frames": self.hold.track([self.sk.fk(self.solve_frame(f)[0]) for f in range(self.d["frame_count"])])}}
+            m["hold"] = {**self.d["hold"], "solved": self.hold.record}
+        if self.d.get("support"):
+            o, R = self.body.place()
+            m["support"] = {"definition": self.d["support"], "origin": o.tolist(), "rotation": to_quat_wxyz(R), "how_it_lies": self.body.contact}
         return m
 
 
@@ -314,8 +347,8 @@ def load_definition(path):
     return d
 
 
-def generator(sk, definition, chain, followers=None, legs=None, balance=None):
+def generator(sk, definition, chain, followers=None, legs=None, balance=None, back=None, hold=None):
     """The generator that an exercise file asks for."""
     if definition.get("schema") == SCHEMA:
-        return ExerciseGenerator3(sk, definition, chain, followers, legs, balance)
+        return ExerciseGenerator3(sk, definition, chain, followers, legs, balance, back, hold)
     return ExerciseGenerator2(sk, definition, chain, followers)

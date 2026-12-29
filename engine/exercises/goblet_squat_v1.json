@@ -1,0 +1,172 @@
+{
+  "schema": "hgpt.exercise/3",
+  "status": "DRAFT",
+  "purpose": "development test, not an approved demonstration",
+  "fps": 20,
+  "repetitions": 2,
+  "id": "goblet_squat",
+  "version": "0.4.0-draft",
+  "title": "Goblet squat",
+  "frame_count": 152,
+  "modules": {
+    "arms": "trunk",
+    "legs": "planted",
+    "timing": "hips"
+  },
+  "equipment": [
+    {
+      "id": "dumbbell",
+      "type": "dumbbell",
+      "hand": "both",
+      "mass_kg": 16,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    }
+  ],
+  "keyposes": {
+    "stand": {
+      "description": "standing, the dumbbell upright before the chest, its upper head in both palms",
+      "arms": "hold",
+      "body": {}
+    },
+    "bottom": {
+      "description": "thighs about level, chest up, elbows between or just above the thighs",
+      "body": {
+        "knee_flexion": 108,
+        "trunk_lean": 26,
+        "lumbar_flexion": 0,
+        "neck_extension": 10,
+        "weight_forward": 0.03
+      },
+      "arms": "hold"
+    }
+  },
+  "timeline": [
+    {
+      "name": "stand_1",
+      "from": 0,
+      "to": 9,
+      "start": "stand",
+      "end": "stand"
+    },
+    {
+      "name": "down_1",
+      "from": 10,
+      "to": 39,
+      "start": "stand",
+      "end": "bottom",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "bottom_1",
+      "from": 40,
+      "to": 45,
+      "start": "bottom",
+      "end": "bottom"
+    },
+    {
+      "name": "up_1",
+      "from": 46,
+      "to": 75,
+      "start": "bottom",
+      "end": "stand",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "stand_2",
+      "from": 76,
+      "to": 85,
+      "start": "stand",
+      "end": "stand"
+    },
+    {
+      "name": "down_2",
+      "from": 86,
+      "to": 115,
+      "start": "stand",
+      "end": "bottom",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "bottom_2",
+      "from": 116,
+      "to": 121,
+      "start": "bottom",
+      "end": "bottom"
+    },
+    {
+      "name": "up_2",
+      "from": 122,
+      "to": 151,
+      "start": "bottom",
+      "end": "stand",
+      "easing": "minimum_jerk"
+    }
+  ],
+  "limits_override": {
+    "EL.flexion": [
+      3,
+      140
+    ]
+  },
+  "checks": {
+    "loop": true,
+    "symmetry_tolerance_deg": 3,
+    "technique": [
+      {
+        "id": "depth",
+        "title": "The thighs come close to level",
+        "measure": "thigh_above_level",
+        "phases": [
+          "bottom"
+        ],
+        "problem": "the squat is not deep enough",
+        "warn": 15,
+        "fail": 35,
+        "region": "legs"
+      },
+      {
+        "id": "back_shape",
+        "title": "The back keeps its shape",
+        "measure": "spine_flexion",
+        "from_start": true,
+        "problem": "the back rounds or hollows under the load",
+        "warn": 10,
+        "fail": 20
+      },
+      {
+        "id": "knees_follow_feet",
+        "title": "The knees point the way the feet do",
+        "measure": "knee_outside_foot_mm",
+        "phases": [
+          "bottom"
+        ],
+        "of": "smallest",
+        "problem": "the knees fall inside the feet",
+        "warn": -15,
+        "fail": -40,
+        "unit": "mm outside the line of the foot",
+        "region": "legs"
+      },
+      {
+        "id": "shin_and_trunk",
+        "title": "The trunk leans about as far as the shins",
+        "measure": "trunk_lean",
+        "problem": "the squat turns into a bow",
+        "warn": 45,
+        "fail": 60
+      }
+    ],
+    "handle_level": false
+  },
+  "note": "All angles are choices for a test, not measurements. The hold is solved from the person's own chest and hands; the arms keep it while the hips go down.",
+  "hold": {
+    "type": "goblet",
+    "head_below_shoulder": 0.05,
+    "clear": 0.015,
+    "palm_up": 40
+  }
+}

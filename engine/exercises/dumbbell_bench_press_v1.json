@@ -1,0 +1,200 @@
+{
+  "schema": "hgpt.exercise/3",
+  "status": "DRAFT",
+  "purpose": "development test, not an approved demonstration",
+  "fps": 20,
+  "repetitions": 2,
+  "id": "dumbbell_bench_press",
+  "version": "0.4.0-draft",
+  "title": "Dumbbell bench press",
+  "frame_count": 160,
+  "modules": {
+    "arms": "room",
+    "legs": "planted",
+    "timing": "hand"
+  },
+  "equipment": [
+    {
+      "id": "dumbbell_R",
+      "type": "dumbbell",
+      "hand": "R",
+      "mass_kg": 16,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    },
+    {
+      "id": "dumbbell_L",
+      "type": "dumbbell",
+      "hand": "L",
+      "mass_kg": 16,
+      "shape": "hex",
+      "handle_radius": 0.016,
+      "clear_length": 0.135,
+      "head_length": 0.083,
+      "head_circumradius": 0.0694
+    }
+  ],
+  "keyposes": {
+    "bottom": {
+      "description": "lying, feet on the floor; forearms upright, elbows a little below the shoulders and about 60 degrees from the trunk",
+      "body": {
+        "knee_flexion": 88,
+        "trunk_lean": -90,
+        "lumbar_flexion": 0,
+        "neck_extension": "standing",
+        "weight_forward": 0
+      },
+      "arms": {
+        "both": {
+          "elbow_flexion": 100,
+          "lean_in": 0,
+          "lean_forward": 0,
+          "flare": 28,
+          "handle_yaw": 12,
+          "wrist_extension": 4
+        }
+      }
+    },
+    "top": {
+      "description": "arms nearly straight above the shoulders",
+      "body": {
+        "knee_flexion": 88,
+        "trunk_lean": -90,
+        "lumbar_flexion": 0,
+        "neck_extension": "standing",
+        "weight_forward": 0
+      },
+      "arms": {
+        "both": {
+          "elbow_flexion": 10,
+          "lean_in": -2,
+          "lean_forward": 0,
+          "flare": 28,
+          "handle_yaw": 12,
+          "wrist_extension": 4
+        }
+      }
+    }
+  },
+  "timeline": [
+    {
+      "name": "top_1",
+      "from": 0,
+      "to": 9,
+      "start": "top",
+      "end": "top"
+    },
+    {
+      "name": "lower_1",
+      "from": 10,
+      "to": 39,
+      "start": "top",
+      "end": "bottom",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "bottom_1",
+      "from": 40,
+      "to": 49,
+      "start": "bottom",
+      "end": "bottom"
+    },
+    {
+      "name": "press_1",
+      "from": 50,
+      "to": 79,
+      "start": "bottom",
+      "end": "top",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "top_2",
+      "from": 80,
+      "to": 89,
+      "start": "top",
+      "end": "top"
+    },
+    {
+      "name": "lower_2",
+      "from": 90,
+      "to": 119,
+      "start": "top",
+      "end": "bottom",
+      "easing": "minimum_jerk"
+    },
+    {
+      "name": "bottom_2",
+      "from": 120,
+      "to": 129,
+      "start": "bottom",
+      "end": "bottom"
+    },
+    {
+      "name": "press_2",
+      "from": 130,
+      "to": 159,
+      "start": "bottom",
+      "end": "top",
+      "easing": "minimum_jerk"
+    }
+  ],
+  "limits_override": {
+    "EL.flexion": [
+      3,
+      140
+    ]
+  },
+  "checks": {
+    "loop": true,
+    "symmetry_tolerance_deg": 3,
+    "dumbbell_clearance_m": 0.01,
+    "technique": [
+      {
+        "id": "full_press",
+        "title": "The arm is long at the top",
+        "measure": "elbow_flexion",
+        "phases": [
+          "top"
+        ],
+        "problem": "the press stops too early",
+        "warn": 25,
+        "fail": 45,
+        "region": "elbows"
+      },
+      {
+        "id": "full_depth",
+        "title": "The elbows come down level with the trunk",
+        "measure": "elbow_flexion",
+        "phases": [
+          "bottom"
+        ],
+        "of": "smallest",
+        "problem": "the weights are not lowered far enough",
+        "warn": 85,
+        "fail": 70,
+        "region": "elbows"
+      },
+      {
+        "id": "trunk_still",
+        "title": "The trunk stays on the bench",
+        "measure": "trunk_lean",
+        "from_start": true,
+        "problem": "the back lifts off",
+        "warn": 2,
+        "fail": 6
+      }
+    ]
+  },
+  "note": "All angles are choices for a test, not measurements. The forearm is balanced under the load as in the standing press; the trunk lies where the person's own back touches the pad.",
+  "support": {
+    "type": "flat_bench",
+    "height": 0.43,
+    "width": 0.28,
+    "length": 1.2,
+    "pad": 0.07,
+    "beyond_hips": 0.06
+  }
+}

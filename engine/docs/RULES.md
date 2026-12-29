@@ -72,6 +72,7 @@ Not in yet: rules of the female handover package.
 | Skin of the trunk follows the trunk, not the shoulder blade or the arm. | assumption | – | `carrier` | `test_forearm_turn`, `test_blender` |
 | Flesh and skin move evenly from frame to frame; the evening-out never moves a bone. | assumption | – | `timeline`, `skin_layer` | `test_timeline`, `test_skin_layer` |
 | Working copies keep every point of the standing model where it was. New points may be added where two surfaces were joined. | definition | – | `hidden_fold`, `standing_checks` | `test_armpit_copy` |
+| Where rebuilt skin was joined to a model, triangles far smaller than their neighbours that crumple are carried as one fixed combination of the skin round them, the same for every moment; a patch is put back if it does not help or makes skin cross. | assumption | 0.35 of the usual area, 40 degrees, 0.6 of the usual edge and 4 mm are engineering choices; the standing model is not changed | `seams` | `test_supports` |
 
 ## 9. Clothes
 
@@ -87,8 +88,15 @@ Not in yet: rules of the female handover package.
 | Weights keep their measured size and lie in the hand; they are never moved or resized to make a grip pass. | definition | – | `equipment`, `equipment_checks` | `test_equipment` |
 | In a press the weight stands over the elbow: the forearm decides the pose of the arm. | definition | – | `press` | `test_engine` |
 | A dumbbell that would run into the body is carried past it: the whole arm swings outward or forward from the shoulder by the smallest angle that clears skin and clothes, building up and fading over about 7 frames; equal poses get equal swings. | assumption | 13 mm margin, at most 25 degrees and 7 frames are engineering choices, not measurements; the press is not touched by it; judged on the skin that follows the bones, so the final check still has to confirm it | `clearance`, `moves` | `test_clearance` |
+| A weight held by both hands stands before the person's own breastbone, clear of skin and clothes; each palm lies against the lower rim of its upper head, pressing inward and up, and the fingers close side by side until the skin meets the metal. | assumption | where joints are at ease and how the palm is turned are choices; forces and friction are not computed; the weight leans with the trunk | `two_hands`, `moves` | `test_supports` |
 
-## 11. Rules that contradicted each other
+## 11. Body
+
+| Rule | Where it comes from | Limits | Code | Tests |
+|---|---|---|---|---|
+| Lying, the person's own back decides the position: buttocks and upper back both touch the pad, which gives way by 8 mm; the hips are as far from the feet as the asked bend of the knees allows; the neck lets the head down until it rests. | assumption | the back is not flattened by its weight and shows no extra arch; 8 mm and the 30 degree limit of the neck are choices | `support`, `moves` | `test_supports`, `test_moves` |
+
+## 12. Rules that contradicted each other
 
 Decided by evidence and by the same measurement on both movements. What is only a matter of technique stays open for the owner.
 
@@ -107,7 +115,7 @@ Decided by evidence and by the same measurement on both movements. What is only 
 | outward turn of the shoulder blade | press made by hand for the male model (a43, K3v1): about 1 degree | engine: about 1 degree the same way | `mcclure_2001_scapula` | none: people measured without a load turn it out much further (24 degrees on average, with a wide spread); neither movement reaches the average | open: a known gap of both movements |
 | sideways bend of the elbow in the male reference | press made by hand for the male model (a43, K3v1): 3 degrees off the plane, by the package's own measure | engine's measure of the same movement: 33 to 56 degrees on the way up, against the elbow axis of the standing model | `vanroy_2005_carrying` | not settled which turn of the upper arm the reference means; the engine's own press bends about one fixed axis by either measure | open: question for the model session |
 
-## 12. What became of every rule of the handover package of the male model (a43)
+## 13. What became of every rule of the handover package of the male model (a43)
 
 | Their rule | Result | Our rule | Note |
 |---|---|---|---|

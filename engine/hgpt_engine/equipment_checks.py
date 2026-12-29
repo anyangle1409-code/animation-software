@@ -59,7 +59,7 @@ def nearest(sdf, L, tris, d, known, reach=0.04):
 def check_equipment(stage, motion, definition=None, mode=FULL, step=4, subframes=1, version="", extra=(), hand_vertices=None):
     """``extra``: other visible meshes (hair, clothes) that must stay clear of the dumbbells."""
     body, sk = stage.body, stage.sk
-    eqs = motion["equipment"]
+    eqs = {s: e for s, e in motion["equipment"].items() if s in ("R", "L")}      # one weight in both hands: two_hands.check_hold
     solids = {s: DumbbellSolid({**e["definition"], **(definition or {})}) for s, e in eqs.items()}
     from .deform import bone_share, led_by
     from .grip import DIGITS
@@ -84,6 +84,10 @@ def check_equipment(stage, motion, definition=None, mode=FULL, step=4, subframes
     if mode == FULL and subframes:
         times = sorted(times + [f + (k + 1) / (subframes + 1) for f in range(n - 1) for k in range(subframes)])
     rows = {s: {k: [] for k in ("deep", "soft", "touch", "worst", "head_worst", "body_n", "body_worst", "tilt", "slip", "digits", "thumb", "open", "surface")} for s in eqs}
+    bench = None
+    if motion.get("support"):
+        from .support import RestCheck
+        bench = RestCheck(stage, motion, extra)
     both, at_body, at_hand, at_thumb, seen = [], {s: {} for s in eqs}, {s: {} for s in eqs}, {s: {} for s in eqs}, {}
     first = {}
     mesh = {s: q.mesh(48)[0] for s, q in solids.items()}
@@ -94,6 +98,8 @@ def check_equipment(stage, motion, definition=None, mode=FULL, step=4, subframes
                 for k in rows[s]:
                     rows[s][k].append(rows[s][k][seen[key]])
             both.append(both[seen[key]])
+            if bench:
+                bench.repeat(seen[key])
             continue
         seen[key] = len(both)
         X = stage.positions(t)
@@ -142,6 +148,8 @@ def check_equipment(stage, motion, definition=None, mode=FULL, step=4, subframes
                 w = min(w, gap(X, np.where(hand[s, "thumb_end"])[0], hand[s, "thumb_end", "tris"], np.where(hand[s, "fingers"])[0], hand[s, "fingers", "tris"]))
             r["thumb"].append(float(max(w, 0) * 1000))
             r["open"].append(open_part((X - c) @ R, h, hand[s, "tris"], solids[s]))
+        if bench:
+            bench.add(X, Z, [mesh[s] @ frame[s][1].T + frame[s][0] for s in eqs])
         if len(eqs) == 2:
             (c0, R0), (c1, R1) = frame["R"], frame["L"]
             both.append(float(min(solids["L"].sdf((mesh["R"] @ R0.T + c0 - c1) @ R1).min(), solids["R"].sdf((mesh["L"] @ R1.T + c1 - c0) @ R0).min()) * 1000))
@@ -189,6 +197,11 @@ def check_equipment(stage, motion, definition=None, mode=FULL, step=4, subframes
         need = 1000 * lim.get("dumbbell_clearance_m", 0.01)
         cl.series("equipment.pair", "The two dumbbells stay apart", both, need, 0.0, cov, frames=times, higher_is_worse=False, region="dumbbells", unit="mm between them",
                   problem="the dumbbells touch or pass through each other", layer=path)
+    if bench:
+        bench.report(cl, times, cov)
+    if "both" in motion["equipment"]:
+        from .two_hands import check_hold
+        check_hold(cl, stage, motion, times, extra, cov, 1000 * lim.get("body_clearance_m", 0.01))
     series = {"times": [float(t) for t in times], "between_dumbbells_mm": both, **{f"{k}_{s}": v for s, r in rows.items() for k, v in r.items()}}
     return cl, series
 

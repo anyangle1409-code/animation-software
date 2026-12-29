@@ -76,7 +76,7 @@ def measures(sk, poses, motion=None, times=None, balance=None, body_kg=BODY_KG):
         loins = turn("spine_01") if "spine_01" in sk.bones else p
         fwd = lambda R: math.degrees(math.atan2((R @ up)[0], (R @ up)[1]))
         q = {"trunk_lean": fwd(c), "pelvis_tilt": fwd(p), "spine_flexion": fwd(p.T @ c), "neck_extension": -fwd(c.T @ h), "head_tilt": fwd(h), "lower_back": fwd(p.T @ loins), "chest_back": -fwd(p.T @ c),
-             "trunk_sideways": math.degrees(math.asin(float(np.clip((c @ up)[2], -1, 1)))), "trunk_twist": math.degrees(math.atan2(-(c[2, 0]), c[0, 0]))}
+             "trunk_sideways": math.degrees(math.asin(float(np.clip((c @ up)[2], -1, 1)))), "trunk_twist": math.degrees(math.atan2(-c[2, 0], math.hypot(c[0, 0], c[1, 0])))}
         if balance is not None:
             loads = []
             for s, e in (motion or {}).get("equipment", {}).items():
@@ -126,7 +126,7 @@ def check_body(sk, motion, definition, balance=None, mode=FULL, step=4, subframe
         out.series("foot.flat", "Heel and toes stay on the floor", v, 0.5, 2.0, c2, frames=t, side=s, region="legs", unit="deg", problem="the foot tips", layer="leg solver")
     d = [abs(a["knee_flexion"] - b["knee_flexion"]) for a, b in zip(m["R"], m["L"])]
     out.series("symmetry.knees", "Both knees bend equally", d, 5.0, 10.0, cov(), frames=fr, region="legs", unit="deg", problem="left and right leg differ", layer="exercise definition / model asymmetry")
-    if balance is not None:
+    if balance is not None and not motion.get("support"):        # lying, the bench carries the weight
         x = np.array([q["weight_on_foot"] for q in m["body"]])
         out.series("balance.over_feet", "The weight stays over the feet", np.minimum(x, 1 - x), 0.2, 0.0, cov(), frames=fr, region="full body", higher_is_worse=False,
                    unit="of the foot's length to its nearer end", problem="a person would fall over in this pose", layer="exercise definition / body solver", provisional=True,

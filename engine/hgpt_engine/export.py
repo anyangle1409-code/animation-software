@@ -87,6 +87,11 @@ def export_case(case, path, textures=None, equipment=None, fps=20.0, name=None):
                 p["mesh"] = G.rigid_mesh("Dumbbell_" + p["name"], p["P"] @ C, p["N"] @ C, p["T"], mat)      # local frame is kept: C undone here
             G.j["nodes"][top]["children"].append(G.node(name=f"HGPT_Dumbbell_{s}_{p['name']}", mesh=p["mesh"]))
         dumb[s] = top
+    if getattr(case, "support", None):
+        P, T = case.bench()
+        Q = P[T].reshape(-1, 3)
+        mesh = G.rigid_mesh("Bench", Q, np.repeat(mo.face_normals(P, T), 3, axis=0), np.arange(len(Q)).reshape(-1, 3), G.material("bench", (.05, .05, .055), .7, 0.0))
+        G.j["scenes"][0]["nodes"].append(G.node(name="HGPT_Bench", mesh=mesh))
     G.animation("press", np.arange(st.n) / fps)
     for n, (q, t) in local_transforms(st, frames).items():
         rest = G.j["nodes"][ids[n]]

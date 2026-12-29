@@ -201,7 +201,7 @@ class ExerciseGenerator2:
         return basis, info
 
     def generate(self):
-        frames, infos, eq = [], [], {e["hand"]: [] for e in self.d.get("equipment", [])}
+        frames, infos, eq = [], [], {e["hand"]: [] for e in self.d.get("equipment", []) if e["hand"] in ("R", "L")}
         cache = {}                                               # orientation of each dumbbell in its hand, fixed at the first frame
         for f in range(self.d["frame_count"]):
             basis, info = self.solve_frame(f)
@@ -224,5 +224,5 @@ class ExerciseGenerator2:
                 "frame_count": self.d["frame_count"],
                 "basis_convention": "Blender pose-bone matrix_basis: rot = rotation_quaternion (w,x,y,z), loc = location (bone-local, metres); bones not listed are at rest",
                 "frames": frames,
-                "equipment": {e["hand"]: {"definition": e, "frames": eq[e["hand"]]} for e in self.d.get("equipment", [])},
+                "equipment": {e["hand"]: {"definition": e, "frames": eq[e["hand"]]} for e in self.d.get("equipment", []) if e["hand"] in eq},
                 "solver": infos}

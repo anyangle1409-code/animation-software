@@ -305,6 +305,36 @@
    "applies_to": "both"
   },
   {
+   "id": "skin.waist_follows_trunk",
+   "group": "legs and trunk",
+   "rule": "Skin and cloth of the waist follow pelvis and spine, not the thighs: round the hip joint the largest share of a thigh falls from all to nothing between two heights, low at the groin, higher at the outside and behind.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "joints"
+   ],
+   "tests": [
+    "test_joints"
+   ],
+   "limits": "from 60 mm below to 50 mm above the hip joint in front, 100/100 outside, 130/95 behind, 110/10 inside, for a stature of 1.75 m; judged from the place of groin crease, trochanter and pelvic crest, no measured source; needs the solved flesh of the shoulders, because the skin of the trunk is only handed over then",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.thigh_meets_calf",
+   "group": "legs and trunk",
+   "rule": "Behind a deeply bent knee thigh and calf lie against each other: neither crosses the plane half-way between them.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "joints"
+   ],
+   "tests": [
+    "test_joints"
+   ],
+   "limits": "sets in between 25 and 70 degrees of bend; the skin comes to rest within 3 mm of the plane; flesh does not bulge out sideways; engineering choices",
+   "applies_to": "both"
+  },
+  {
    "id": "legs.shin_turn",
    "group": "legs and trunk",
    "rule": "In a squat the shin turns inwards as the knee bends.",

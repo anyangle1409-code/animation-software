@@ -93,10 +93,11 @@ def test_a_bent_knee_keeps_its_distance_from_the_joint(leg, s, deg):
     averaged = plain(M, new, X)
     Y = L.positions(M, X, averaged)
     k = L.knee[s][np.abs(X[L.knee[s], 2] - c[2]) < 0.03]
+    k = k[(X[k] - c) @ np.asarray(sk.forward, float) > 0]         # behind the joint thigh and calf meet: the next test
     d = lambda P: np.linalg.norm(P[k] - c, axis=1)
     assert len(k) > 50 and np.abs(d(Y) - d(X)).max() < 1e-9
     assert (d(X) - d(averaged)).max() > (0.003 if deg == 40 else 0.02)           # known-bad: the average of two bones sinks in
-    far = np.setdiff1d(np.arange(len(X)), np.concatenate([L.knee[s], L.hip]))
+    far = np.setdiff1d(np.arange(len(X)), np.concatenate([L.knee[s], L.hip, L.back[s]]))
     assert np.abs(Y[far] - averaged[far]).max() < 1e-12                          # and nothing else is touched
 
 
@@ -109,6 +110,59 @@ def test_a_raised_thigh_keeps_the_hips_distance_and_the_other_leg_stands(leg):
     k = L.hip[right[L.hip]]
     assert len(k) > 50 and np.abs(np.linalg.norm(Y[k] - c, axis=1) - np.linalg.norm(X[k] - c, axis=1)).max() < 1e-9
     assert np.abs(Y[~right] - X[~right]).max() < 1e-12
+
+
+@pytest.mark.parametrize("s", ["R", "L"])
+def test_thigh_and_calf_meet_behind_a_deeply_bent_knee(leg, s):
+    """Neither passes through the other; without the rule they do, by centimetres. A slightly bent knee is left alone."""
+    sk, X, mesh, L, i = leg
+    M = bent(leg, s, 115)[0]
+    a, b = M[i[sk.side_bone("thigh", s)]], M[i[sk.side_bone("shin", s)]]
+    c, t, R = L.at[s]["knee"], L.axis[s], a[:, :3].T @ b[:, :3]
+    n = t + R @ t
+    n, h = n / np.linalg.norm(n), (t - R @ t) / np.linalg.norm(t - R @ t)
+    k = L.back[s]
+    good = L.positions(M, X, plain(M, L, X))
+    over = lambda Y: (-np.sign(L.along[k]) * ((Y[k] - c) @ n))[(Y[k] - c) @ h > 0.03].max()
+    keep, joints.MEET_FROM = joints.MEET_FROM, (9.0, 10.0)       # the rule switched off
+    try:
+        bad = L.positions(M, X, plain(M, L, X))
+    finally:
+        joints.MEET_FROM = keep
+    assert over(good) < 1e-6 and over(bad) > 0.02, (over(good), over(bad))
+    Y = np.random.default_rng(1).normal(0, 0.1, (50, 3)) + c
+    assert (joints.meet(Y, c, t, axis_angle([1, 0, 0], 20), np.linspace(-0.1, 0.1, 50)) == Y).all()
+
+
+def test_the_waist_follows_the_trunk_when_the_hips_bend(leg):
+    """A rig whose thighs hold skin of the waist, as in the real fixtures: belly and lower back stay with the pelvis, the legs keep their skin."""
+    sk, X, mesh, L, i = leg
+    up, rest = np.asarray(sk.up, float), sk.fk({})
+    thigh = [i[sk.side_bone("thigh", s)] for s in "RL"]
+    pelvis = i[sk.bones[sk.side_bone("thigh", "R")].parent]
+    w = mesh.w.copy()
+    mid = (np.asarray(sk.landmark_world(rest, "HJC_R")) + sk.landmark_world(rest, "HJC_L")) / 2
+    q = np.linspace(0, 2 * np.pi, 40, endpoint=False)
+    ring = np.vstack([mid + np.column_stack([0.16 * np.cos(q), 0.11 * np.sin(q), np.full(40, h)]) for h in np.linspace(0.12, 0.25, 6)])
+    X = np.vstack([X, ring])                                     # a waist above the legs, two fifths of it held by the thighs: the fault
+    waist = np.arange(len(X)) >= mesh.n
+    w = np.vstack([w, np.tile([0.4, 0.0, 0.6], (len(ring), 1))])
+    first = np.where(ring @ np.asarray(sk.anatomical_right, float) > 0, thigh[0], thigh[1])
+    B = np.vstack([mesh.w_bone, np.column_stack([first, first, np.full(len(ring), pelvis)])])
+    z = (X - mid) @ up
+    bad = Mesh(w_bone=B, w=w)
+    G = joints.LegSkin(NS(bone_index=i), sk, bad, X)
+    held = np.where(np.isin(G.w_bone, thigh), G.w, 0).sum(1)
+    assert held[waist].max() < 1e-9 and np.allclose(G.w.sum(1), 1) and (held <= np.where(np.isin(bad.w_bone, thigh), bad.w, 0).sum(1) + 1e-9)[z > -0.05].all()
+    M = np.repeat(np.eye(4)[None, :3], len(i), 0)                 # pelvis and trunk stand, both thighs come forward
+    side = np.cross(up, np.asarray(sk.forward, float))
+    for s in "RL":
+        c, R = np.asarray(sk.landmark_world(rest, f"HJC_{s}")), np.asarray(axis_angle(side, -80))
+        for b in ("thigh", "shin"):
+            M[i[sk.side_bone(b, s)]] = np.column_stack([R, c - R @ c])
+    good, before = G.positions(M, X, plain(M, G, X)), plain(M, bad, X)
+    assert np.linalg.norm(good - X, axis=1)[waist].max() < 1e-6
+    assert np.linalg.norm(before - X, axis=1)[waist].max() > 0.03, "without the rule the waist is dragged along"
 
 
 def test_a_mesh_that_does_not_reach_the_legs_passes_through(leg):

@@ -23,6 +23,7 @@ Status: **DRAFT.** A failure stays a failure and a warning stays a warning until
 ## Clothes and hair
 - Garments that slide are fitted as elastic cloth. Hair keeps its shape; it does not swing.
 - What already crosses in the source (skin through a strap while she stands, toes through the shoes) is named in the report and not repaired.
+- The woman's present sports bra has ragged edges and small tears at the straps already while she stands; the engine carries them along. The bra shown in v0.3 was another one with clean edges. Which bra is used, and its repair, belong to the model work and the owner.
 
 ## Models
 - All bodies are fixtures for development. The woman's hands are small in the source, her right little finger does not close, and the fingers of the a43 base are joined in the source.

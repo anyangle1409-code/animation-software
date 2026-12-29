@@ -31,6 +31,9 @@ Every correction is a rule of the engine and serves all bodies and movements. No
 | Shaking skin | every frame was solved for itself | flesh is steadied over time, the skin follows the flesh |
 | Steps where solved skin meets rig skin | a sharp line at the edge of the solved area | seams are evened over their neighbourhood (`even_seams.py`) |
 | Body against equipment | dumbbells touched the thighs, the head or each other | the path keeps a distance, measured on the played skin |
+| Arms against the trunk | hanging arms ran up to 37 mm through the flank of a broad body, and held elbows 33 mm | the arm swings out by the smallest angle that clears trunk and thighs; with one weight in both hands the elbows go round the trunk while the palms stay on it |
+| Arm not in line at the top of the press | elbow 5 cm in front of the shoulder joint | the elbow is brought to 1.5 cm in front of it; checked in every pose (`press.arm_in_line`) |
+| Sharp crease behind the raised shoulder | the steadying over time pressed a crease that is still closed a few poses earlier into the open pose | neighbouring poses steady only where the skin slides to, not how deep it lies; fine muscle lines fade only where skin is pushed together across them |
 | Lying on a bench | body floated or sank | the back is laid on the pad by contact; the pad gives way 8 mm |
 | Clothes | straps slid off the cups by up to 21 mm; skin left out beside a strap made see-through holes | pieces that belong together are sewn; skin is only left out where cloth lies straight above it in every pose |
 | Source faults | woman: both thumbs inside out, left thumb wired to the wrist. a43: neighbouring fingers joined | repaired or declared on the engine's copies; reported to the model work |
@@ -51,4 +54,54 @@ Eight exercises are written this way: shoulder press, biceps curl, lateral raise
 
 ## 4. Results
 
-Being measured. This section is filled from the reports; until then no result is claimed here.
+State of 2026-12-29. "Complete" means every frame, every moment half-way between frames and every point was examined. A technical pass is **not** a visual approval and **not** a proof against recorded people.
+
+### Shoulder press, man (a43 base), version 5
+
+| Check | ok / warning / failure |
+|---|---|
+| all checks of the played form, 160 frames and 159 in-between moments | 338 / 165 / **20** of 523 |
+| exported file against the engine | 19 / 0 / 0, complete |
+| viewer against the engine | 17 / 0 / 0, complete |
+
+Coverage of the full check is not complete: at 55 % of the upper arm one cross-section cannot be measured because arm and trunk are joined there while standing.
+The first version of today had 25 failures. The 20 that remain:
+
+| Where | Worst value | Limit |
+|---|---|---|
+| skin pushed together over 1 cm: inside of the elbow, forearm beside it, front of the upper arm | 7.8x, 6.3x, 4.1x | 4x |
+| skin stretched over 1 cm: front shoulder, chest, front fold, outer armpit wall, back of the hand; armpit hollow | 2.9x, 2.7x, 2.3x, 2.3x, 2.2x; 2.5x | 2.2x |
+| folds of the armpit bend sharply (back both sides, front right) | 73 degrees | 65 |
+| skin between arm and trunk at the bottom, right | 2.21 arm radii | 2.2 |
+| the same measure changes suddenly, left | 0.51 per frame | 0.5 |
+| step along the upper arm half-way up, both sides | 11.3 mm | 8 |
+
+Two of them (upper arm 4.1x, sudden change 0.51) are new since the skin is steadied less over time; in return the sharp crease behind the shoulder is gone.
+At the elbow the picture is clean: real skin tucks into a fold there, this mesh has no fold and can only bunch up. The limit was not changed.
+
+### Seven other movements: skeleton, equipment and hands
+
+Measured on the bodies as the bones carry them, every frame, complete. The solved skin of these movements is still being made and is **not** covered by this table.
+
+| Movement | Man a43 | Man 07c | Woman r78 |
+|---|---|---|---|
+| Romanian deadlift | 158 / 9 / 0 | 158 / 9 / 0 | 158 / 6 / 1 |
+| biceps curl | 139 / 6 / 0 | 140 / 5 / 0 | 137 / 5 / 1 |
+| lateral raise | 151 / 14 / 0 | 152 / 13 / 0 | 155 / 7 / 1 |
+| bodyweight squat | 111 / 8 / 0 | 111 / 8 / 0 | 112 / 5 / 0 |
+| bent-over row | 162 / 3 / 0 | 162 / 3 / 0 | 157 / 5 / 1 |
+| bench press | 157 / 10 / 0 | 159 / 8 / 0 | 158 / 6 / 1 |
+| goblet squat | 106 / 1 / 0 | 106 / 1 / 0 | 104 / 1 / 0 |
+
+The woman's one failure is always the same: her right little finger does not close round the handle; her hands are small in the source.
+All 21 came from the same seven exercise files, without a correction for a single body.
+
+## 5. Remaining problems and the exact next action
+
+What blocks a release is in `LIMITATIONS.md`. Next, in this order:
+
+1. solve flesh and skin of the seven movements (`solve_tissue.py`), build the played form, check it completely, export;
+2. press of Male 07c with exercise version 5 and press of the woman with the present skin rules: solve, check, export;
+3. the step along the upper arm half-way up and the stretch at the front of the shoulder;
+4. one common body file for all exercises, so that a phone loads the body once;
+5. tests on a real iPhone and a real Windows computer.

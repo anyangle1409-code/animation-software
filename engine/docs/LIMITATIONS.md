@@ -14,7 +14,9 @@ Status: **DRAFT.** A failure stays a failure and a warning stays a warning until
 - **The flesh of the shoulder is solved for each body and each exercise.** This is automatic but slow, about a quarter of an hour of work per side, and much of the file belongs to one exercise only.
 - Skin still stretches and is squeezed beyond the limits in small places at the chest, front shoulder, elbow and forearm of the man.
 - The folds of the armpit bend by 67 to 74 degrees between neighbouring cuts; the limit is 65. Plain walls without any flesh already give 54 to 56 there.
-- Behind the shoulder a small double crease shows with the arms at the top.
+- Behind the shoulder a soft crease remains with the arms at the top.
+- At the inside of the bent elbow real skin tucks into a fold. The mesh has no fold there, so its skin only bunches up (up to 7.8 times over one centimetre; the limit is 4). It looks clean, but the check fails and stays failed.
+- Half-way up a step of 10 to 11 mm runs along the upper arm; the limit is 8.
 - Hips, knees and elbows outside the shoulder's area use the skin of the rig, without solved flesh.
 - Muscle shapes are estimates of length and thickness. They are **not** measured activity.
 

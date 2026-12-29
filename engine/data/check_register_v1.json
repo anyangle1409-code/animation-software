@@ -820,6 +820,14 @@
    "blind": ""
   },
   {
+   "ids": "hold.under",
+   "measures": "number of skin points of each palm within 3 mm of the lower rim of a weight held in both hands",
+   "basis": "assumption",
+   "why": "a weight held upright in front of the chest rests on both palms; fewer than 8 points is a touch, not a support",
+   "sources": [],
+   "blind": "how the weight is shared between friction and support is not computed"
+  },
+  {
    "ids": "equipment.level",
    "measures": "lean of the handle",
    "basis": "assumption",

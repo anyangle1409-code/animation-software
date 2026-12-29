@@ -18,7 +18,6 @@ The limits are reasoned, not taken from measurements of people; they are marked 
 from __future__ import annotations
 
 import numpy as np
-from scipy.spatial import cKDTree
 
 from . import meshops as mo
 from .checks import CheckList
@@ -285,6 +284,7 @@ class Contours:
     def crosses(X, tris, loop, point, normal):
         """Whether an outline runs over any of these triangles. Its size does not tell: an upper arm joined to a bit of forearm can be hardly larger than the arm."""
         cut = [q for q, _ in mo.section_loops(X, tris, point, normal)] if len(tris) else []
+        from scipy.spatial import cKDTree
         return bool(cut) and float(cKDTree(np.asarray(loop)).query(np.vstack(cut))[0].min()) < 1e-9
 
     def sections(self, X, pose, standing=None):

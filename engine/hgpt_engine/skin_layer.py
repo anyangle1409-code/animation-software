@@ -35,11 +35,16 @@ DEFAULTS = {
     "limit": (0.62, 1.55), "limit_mm": 12.0,   # stretch range the skin tries to keep by sliding along the flesh
     "limit_gain": 40.0, "limit_far": 2.2, "limit_rounds": 4,       # an edge that is ``limit_far`` times outside that range pulls (1 + gain) times harder
     "limit_short": 25.0,       # and up to this many times more if it is shorter than usual: a shift nobody sees stretches a very short edge many times
+    "squeeze_gain": 0.0,       # the same as ``limit_gain`` for edges that are too short (0 = one value for both): skin that is squeezed together, as in the crook of the elbow,
+                               # spreads it along the arm; pulling as hard on stretched skin only moves the stretch to its neighbours
     "contact_rounds": 12, "contact_steps": 10, "contact_weight": 25.0, "contact_gap_mm": 0.25, "contact_reach_mm": 16.0,
     "time_passes": 2, "time_sigma": 1.5, "time_weight": 1.5,            # steadiness over a run of poses (sigma in poses)
     "time_sideways": 0.0,      # 1 = the neighbouring poses steady only where the skin has slid to; how deep it lies there follows from the flesh of its own pose (0 = both, as in v0.3)
     "settle_sigma": 0.0,       # the rounds below switch a correction on in one pose and not in the next: a last pass applies all of them, coming and going over about this many
                                # frames, and decides nothing anew (0 = no such pass, as in v0.3)
+    "settle_rounds": 0,        # 0 = that last pass applies the harder pulls the poses had found from its first step on. That holds skin where it happens to be before it has come
+                               # to rest, and in the crook of a bent joint it slips together again. Otherwise the pass finds them anew in so many rounds: how hard an edge pulls
+                               # grows evenly with how far out it is, so nothing is switched on or off; only the smoothed spots, which are, are taken as given
     "untangle": 0,             # 1: poses that still cross themselves are solved again from a clean neighbour (:meth:`SkinLayer.untangle`)
     "untangle_steps": (1,),       # more numbers: tried again with the fold closing in so many small steps
     "even_sigma": 0.0,         # and at the very end the slide of the skin over the flesh is evened out over about this many frames (0 = not)
@@ -621,7 +626,7 @@ class SkinLayer:
             return kb, self.L.T @ ((kb * (1 - q * q * (3 - 2 * q)) * still_here())[:, None] * td) + km * mem
         km = (o["membrane_mm"] / 1000) ** 2
         ks0 = (o["limit_mm"] / 1000) ** 2
-        ks = np.full(len(self.edges), ks0) * (1.0 if fixed is None else fixed)
+        ks = np.full(len(self.edges), ks0) * (1.0 if fixed is None or o["settle_rounds"] else fixed)
         tau = (o["membrane_mm"] / o["slide_mm"]) ** 2
         R = polar(G)[0]
         td = np.einsum("cij,cj->ci", G, self.delta) * (1 - u)[:, None]
@@ -666,7 +671,7 @@ class SkinLayer:
         lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
         first, cross, known, rounds, it, total, firm, unfold = None, np.zeros((0, 2), int), (), 0, 0, 0, 0, 0
         if fixed is not None:
-            firm, unfold = o["limit_rounds"], o["fold_rounds"]
+            firm, unfold = o["limit_rounds"] - o["settle_rounds"], o["fold_rounds"]
         clean, undone = None, False
 
         def eased(spot):                                         # more bending stiffness round a spot, fading out
@@ -681,7 +686,8 @@ class SkinLayer:
             q = np.linalg.norm(y[E0] - y[E1], axis=1) / rest
             v = np.log(np.maximum(np.maximum(q / o["limit"][1], o["limit"][0] / np.maximum(q, 1e-6)), 1)) / np.log(o["limit_far"])
             v = np.clip(v, 0, 1)
-            ks[:] = np.maximum(ks, ks0 * (1 + o["limit_gain"] * short * v * v * (3 - 2 * v)))
+            gain = np.where(q < o["limit"][0], o["squeeze_gain"] or o["limit_gain"], o["limit_gain"])
+            ks[:] = np.maximum(ks, ks0 * (1 + gain * short * v * v * (3 - 2 * v)))
         gs, fs = [], []
         while True:
             it, total = it + 1, total + 1

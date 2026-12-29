@@ -74,6 +74,36 @@ def test_far_out_edges_pull_harder():
     assert r[40.0].min() >= r[0.0].min() - 1e-6
 
 
+def test_squeezed_skin_can_be_held_harder_than_stretched_skin():
+    """A strip pushed together to a third of its length: with its own, larger strength the squeeze is shared out over a longer piece; stretched skin does not notice it."""
+    P, T, _ = tube_layer()
+    w = ((P[:, 2] > 0.05) & (P[:, 2] < 0.31)).astype(float)
+    least, most = {}, {}
+    for g in (0.0, 300.0):
+        L = SkinLayer(P, T, np.arange(len(P)), w, {"limit": (0.9, 1.55), "limit_gain": 1.0, "squeeze_gain": g})
+        least[g] = ratios(L, L.relax(*strip_stretch(P, 1 / 3))[0]).min()
+        most[g] = ratios(L, L.relax(*strip_stretch(P, 3.0))[0]).max()
+    assert least[300.0] > least[0.0] + 0.01
+    assert abs(most[300.0] - most[0.0]) < 1e-3
+
+
+def test_the_last_pass_finds_its_pulls_anew_when_asked():
+    """Pulls taken over from an earlier pass change the skin of the last pass; with ``settle_rounds`` it finds its own, which open squeezed skin."""
+    P, T, _ = tube_layer()
+    w = ((P[:, 2] > 0.05) & (P[:, 2] < 0.31)).astype(float)
+    X, F = strip_stretch(P, 1 / 3)
+    o = {"limit": (0.9, 1.55), "squeeze_gain": 300.0}
+    free = SkinLayer(P, T, np.arange(len(P)), w, o)
+    out = {}
+    for n in (0, 4):
+        L = SkinLayer(P, T, np.arange(len(P)), w, {**o, "settle_rounds": n})
+        state = (None, np.zeros(len(P), bool), np.ones(len(P)))
+        out[n] = [L.relax(X, F, state, X, fixed=np.full(len(L.edges), g))[0] for g in (1.0, 50.0)]
+    assert np.abs(out[0][0] - out[0][1]).max() > 1e-4
+    assert np.abs(out[4][0] - out[4][1]).max() < 1e-12
+    assert ratios(free, out[4][0]).min() > ratios(free, out[0][0]).min() + 0.01            # better than a pass without any harder pull
+
+
 def test_harder_pull_is_undone_when_it_brings_crossings(monkeypatch):
     """The pull is an improvement only as long as the skin stays clean; otherwise the last clean skin is returned."""
     P, T, L = tube_layer()

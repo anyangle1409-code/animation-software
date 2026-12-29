@@ -291,19 +291,19 @@ def test_the_furrow_that_runs_on_from_the_fold_belongs_to_it():
     assert not L._crease_line(np.zeros(len(P), bool)).any()
 
 
-def test_skin_that_is_pushed_together_loses_its_standing_relief():
-    """A shallow line pushed to half its width would stand up as a cut. Stretching, turning and pressing through the thickness leave the relief alone."""
-    P, T, _ = tube_layer()
-    L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"relief_squeeze": (0.7, 1.0)})
-    N = L.N0
+def test_skin_pushed_together_across_a_line_loses_it_and_along_the_line_keeps_it():
+    """A shallow line pushed to half its width would stand up as a cut. A muscle that shortens along its lines keeps them, and so does skin that turns, stretches or thins."""
+    x, v = np.arange(-24, 25, 3) / 1000.0, np.arange(0, 61, 3) / 1000.0
+    X, V = np.meshgrid(x, v, indexing="ij")
+    P, n = np.column_stack([X.ravel(), V.ravel(), -0.003 * np.exp(-(X.ravel() / 0.007) ** 2)]), len(v)
+    i = np.arange(len(P)).reshape(len(x), n)
+    a, b, c, d = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()
+    L = SkinLayer(P, np.vstack([np.column_stack([a, b, c]), np.column_stack([a, c, d])]), np.arange(len(P)), np.ones(len(P)), {"relief_squeeze": (0.7, 1.0)})
+    line = (np.abs(P[:, 0]) < 0.001) & ~L.pin
     Q = axis_angle(np.array([0.3, 0.5, 0.8]) / np.linalg.norm([0.3, 0.5, 0.8]), 1.1)
-    t = np.cross(N, [0.2, -0.7, 0.4])
-    t /= np.linalg.norm(t, axis=1)[:, None]                                    # a direction within the skin at every point
-    for width, left in ((0.5, 0.0), (0.7, 0.0), (0.85, 0.5), (1.0, 1.0), (1.6, 1.0)):
-        G = Q @ (np.eye(3) + (width - 1) * t[:, :, None] * t[:, None, :])
-        assert np.allclose(L.squeezed(G), left, atol=1e-6), width
-    thin = np.eye(3)[None] - 0.6 * N[:, :, None] * N[:, None, :]
-    assert np.allclose(L.squeezed(thin), 1, atol=1e-6), "thinner skin is not narrower skin"
+    for size, left in (((0.5, 1, 1), 0.0), ((0.85, 1, 1), 0.5), ((1, 0.5, 1), 1.0), ((1, 1, 0.5), 1.0), ((1.6, 1, 1), 1.0), ((1, 1, 1), 1.0)):
+        kept = L.squeezed(np.broadcast_to(Q @ np.diag(size), (len(P), 3, 3)))[line]
+        assert np.allclose(kept, left, atol=0.1), (size, kept.min(), kept.max())      # the slanting triangles tilt the direction by a few degrees
 
 
 def test_a_finely_built_area_is_not_taken_for_one_spot():

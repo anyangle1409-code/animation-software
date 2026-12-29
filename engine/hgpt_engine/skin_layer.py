@@ -49,7 +49,7 @@ SHOULDER = {"bend_mm": 18.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crea
 
 
 class SkinLayer:
-    crease = pairs = None
+    crease = pairs = across = None
 
     def __init__(self, P, tris, idx, w, options=None, fold=None):
         """``fold``: the hidden fold between arm and trunk of an adapted model (``hidden_fold.load_fold``), or None."""
@@ -166,17 +166,32 @@ class SkinLayer:
             m = np.argsort(i, kind="stable")
             self.floor = j[m], np.r_[0, np.cumsum(np.bincount(i, minlength=len(k)))[:-1]]
 
+    def _across(self):
+        """For every point the direction within the resting skin in which it is bent most: across a line between two muscles, not along it."""
+        N, (a, b) = self.N0, self.edges.T
+        a, b = np.r_[a, b], np.r_[b, a]
+        d = self.P[b] - self.P[a]
+        t = d - np.sum(d * N[a], 1)[:, None] * N[a]
+        L = np.maximum(np.linalg.norm(t, axis=1), 1e-9)
+        t /= L[:, None]
+        k = np.sum((N[b] - N[a]) * t, 1) / L                                    # bend along this edge, 1/m
+        S = np.zeros((len(N), 3, 3))
+        np.add.at(S, a, (k * L)[:, None, None] * t[:, :, None] * t[:, None, :])
+        S /= np.maximum(np.bincount(a, L, len(N)), 1e-12)[:, None, None]
+        m = np.einsum("cij,cjk->cik", S, S)                                     # inwards and outwards count alike; neighbours are asked too
+        for _ in range(2):
+            m = 0.5 * m + 0.5 * (self.avg @ m.reshape(len(N), 9)).reshape(-1, 3, 3)
+        e = np.linalg.eigh(m)[1][:, :, 2]
+        e -= np.sum(e * N, 1)[:, None] * N
+        return e / np.maximum(np.linalg.norm(e, axis=1), 1e-9)[:, None]
+
     def squeezed(self, G):
-        """1 = keeps the standing relief, towards 0 = flat: skin that is pushed together. A shallow line between two muscles pushed to half its width at full depth
-        would stand up as a cut; the flesh beside it fills it instead."""
+        """1 = keeps the standing relief, towards 0 = flat: skin that is pushed together ACROSS its lines. A shallow line between two muscles pushed to half its width
+        at full depth would stand up as a cut; the flesh beside it fills it instead. A muscle that shortens along its lines keeps them."""
+        if self.across is None:
+            self.across = self._across()
         lo, hi = self.o["relief_squeeze"]
-        N = self.N0
-        A = G - np.einsum("cij,cj->ci", G, N)[:, :, None] * N[:, None, :]      # what happens to directions within the skin
-        c = np.einsum("cji,cjk->cik", A, A)
-        tr = np.trace(c, axis1=1, axis2=2)
-        q = 0.5 * (tr ** 2 - np.einsum("cij,cji->c", c, c))                    # product of the two squared stretches within the skin
-        least = np.sqrt(np.maximum(0.5 * tr - np.sqrt(np.maximum(0.25 * tr ** 2 - q, 0)), 0))
-        t = np.clip((least - lo) / (hi - lo), 0, 1)
+        t = np.clip((np.linalg.norm(np.einsum("cij,cj->ci", G, self.across), axis=1) - lo) / (hi - lo), 0, 1)
         return t * t * (3 - 2 * t)
 
     def _floor_follows(self, u):

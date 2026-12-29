@@ -498,7 +498,7 @@
   {
    "id": "skin.relief_when_pushed_together",
    "group": "skin",
-   "rule": "Skin that is pushed together loses the fine relief of the standing model: a shallow line between two muscles pushed to two thirds of its width at full depth would stand up as a cut.",
+   "rule": "Skin that is pushed together across the fine lines of the standing model loses them: a shallow line between two muscles pushed to two thirds of its width at full depth would stand up as a cut. A muscle that shortens along its lines keeps them.",
    "basis": "assumption",
    "sources": [],
    "where": [

@@ -81,6 +81,19 @@ The first version of today had 25 failures. The 20 that remain:
 Two of them (upper arm 4.1x, sudden change 0.51) are new since the skin is steadied less over time; in return the sharp crease behind the shoulder is gone.
 At the elbow the picture is clean: real skin tucks into a fold there, this mesh has no fold and can only bunch up. The limit was not changed.
 
+#### v06b: the file for the app (2026-12-29)
+
+Movement and shape are those of version 5 (v05d) above; the table stays valid. New is the look and the way into the app:
+
+- Skin, hair, shorts and shoes carry the model's own pictures (`picture_sheet.py`). The skin picture had hard colour edges under the arm that a standing man never shows; `mend_picture.py`
+  finds them by measuring and works the colour out anew from the skin around. Shape untouched. One nipple that the supplied softened picture had lost is taken from the original picture.
+- The zigzag border between handle and head of the dumbbell is cut as a ring (`clean_border.py`); surface area before and after 0.1242981 m2.
+- Exported file 19 / 0 / 0 and viewer 17 / 0 / 0, complete. Phone copy 15.1 MB, at most 0.105 mm and 0.009 degrees from the full file.
+- Tried in an isolated copy of the newest app version (Chromium at phone size, no real iPhone): loads in 1.9 s, without network in 0.9 s, three speeds, four views, zoom, background, graphics loss.
+  The app's player had no drag to turn although its document names it; the package adds it. The app's own tests give the same result with and without the package while the entry is `pending`.
+- Seen in the pictures and still open: small lumps on the biceps beside the bent elbow, a small bump in the outline behind the upper arm at the top, a crease behind the left shoulder at the bottom,
+  slim fingertips, deeply carved lines under the shoulder blades and a wider waist than the original (both in the standing model), an uneven waistband.
+
 ### Shoulder press, woman (engine's copy of r78, a test source)
 
 | Check | ok / warning / failure |
@@ -113,8 +126,12 @@ All 21 came from the same seven exercise files, without a correction for a singl
 
 What blocks a release is in `LIMITATIONS.md`. Next, in this order:
 
-1. solve flesh and skin of the seven movements (`solve_tissue.py`), build the played form, check it completely, export;
-2. press of Male 07c with exercise version 5: solve, check, export;
-3. the step along the upper arm half-way up and the stretch at the front of the shoulder;
-4. one common body file for all exercises, so that a phone loads the body once;
-5. tests on a real iPhone and a real Windows computer.
+**The owner has set one goal: the man's shoulder press working in the app. No other exercise and no female work until that is reached.**
+
+1. The owner looks at v06b (films, close-ups, demo page) and approves or names what must change.
+2. ChatGPT puts the package into the app following its `INTEGRATION_STEPS.md`; the entry stays `pending` until the owner has approved.
+3. Test on a real iPhone.
+4. Only then: the open points of v06b above, then the paused exercises. Deadlift, curl and lateral raise are solved and exported; squat is solved but not played; row and bench are partly solved.
+
+Private sources are stored in the private models repository, branches `assets/male-a43-shoulder-press-v06b-20261229` (with a script that makes the same file again, bit for bit, tested from a
+fresh download) and `assets/paused-exercise-work-20261229`.

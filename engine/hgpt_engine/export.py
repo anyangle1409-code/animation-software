@@ -50,8 +50,23 @@ def solid_parts(solid):
     return [{"name": "dumbbell", "colour": (.05, .05, .055), "roughness": .6, "metallic": 0.0, "P": Q, "N": N, "T": np.arange(len(Q)).reshape(-1, 3)}]
 
 
+def picture_of(m, file):
+    """(picture bytes, picture coordinates of every triangle corner). ``file``: a picture, or a sheet (json) with one box per material of the mesh."""
+    uv = m.uv[m.tri_loops]
+    if Path(file).suffix != ".json":
+        return Path(file).read_bytes(), uv
+    q = json.loads(Path(file).read_text())
+    box, mat = np.asarray(q["boxes"], float), m.poly_mat[m.tri_poly]
+    if mat.max() >= len(box):
+        raise ValueError(f"{m.name}: the sheet has {len(box)} pictures, the mesh uses material {mat.max()}")
+    if uv.min() < -1e-6 or uv.max() > 1 + 1e-6:
+        raise ValueError(f"{m.name}: picture coordinates outside the picture cannot be put on a sheet")
+    b = box[mat][:, None]
+    return (Path(file).parent / q["picture"]).read_bytes(), b[..., :2] + uv * b[..., 2:]
+
+
 def export_case(case, path, textures=None, equipment=None, fps=20.0, name=None):
-    """Write ``case`` (which must have its played form) to ``path``. ``textures``: {mesh name: picture file}; ``equipment``: real mesh (npz)."""
+    """Write ``case`` (which must have its played form) to ``path``. ``textures``: {mesh name: picture or sheet (json)}; ``equipment``: real mesh (npz)."""
     refuse(case.motion, "the export")
     st = case.stage
     if st.runtime is None:
@@ -65,9 +80,8 @@ def export_case(case, path, textures=None, equipment=None, fps=20.0, name=None):
         colour, rough = SKIN.get(r.role, SKIN["garment"])
         pic, uv = (textures or {}).get(r.name), None
         if pic and m.uv is not None:
-            data = Path(pic).read_bytes()
+            data, uv = picture_of(m, pic)
             mat = G.material(r.name, (1, 1, 1), rough, image=data, mime="image/png" if data[:4] == b"\x89PNG" else "image/jpeg")
-            uv = m.uv[m.tri_loops]
         else:
             mat = G.material(r.name, colour, rough)
         keep = st.visible_tris() if r.name == st.body.name else None

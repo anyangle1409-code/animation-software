@@ -2,7 +2,7 @@
 
     python3 tools/export_glb.py CASE.json OUT.glb [--equipment equipment.npz] [--textures MESH=picture.jpg,MESH=picture.jpg]
 
-Needs only Python and numpy. Private data: never committed.
+A mesh with several pictures takes a sheet: MESH=sheet.json (tools/picture_sheet.py). Needs only Python and numpy. Private data: never committed.
 """
 from __future__ import annotations
 

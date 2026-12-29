@@ -31,5 +31,6 @@ Status: **DRAFT.** A failure stays a failure and a warning stays a warning until
 - Her standing surface differs by up to 37.6 mm between the stored and the displayed form of the source. Which of the two is meant is the owner's decision.
 
 ## App
+- Only the man's shoulder press is prepared for the app, as a draft waiting for approval.
 - Tested in a browser that imitates a phone. **No real iPhone and no real Windows computer has been used.**
 - Each exercise file carries the whole body (roughly 10 to 20 MB). Sharing one body between exercises needs one common set of skin weights and is not done.

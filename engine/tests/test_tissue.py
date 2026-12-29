@@ -220,3 +220,32 @@ def test_a_point_in_the_flesh_of_the_wrong_wall_follows_its_neighbours():
     wrong[i] = L.locate(np.array([[.060, .025, .10]]))[0]
     cell, moved = L.agree(V, wrong, E)
     assert moved.tolist() == [i] and L.centre[cell[i], 0] < .052
+
+
+def test_the_upper_trapezius_glides_over_the_blade_and_nothing_else_changes():
+    from types import SimpleNamespace
+
+    import synthetic
+    from hgpt_engine.tissue import DEFAULTS, ShoulderTissue
+    sk = synthetic.calibrated()
+    rest, lat = sk.fk({}), -np.asarray(sk.anatomical_right, float)
+    L = {k: sk.landmark_world(rest, f"{k}_L") for k in ("GH", "EJC", "TS", "SA", "GC", "LB1", "LB2", "AI", "MB1", "MB2", "AA", "SC", "AC")}
+    g = np.arange(-0.16, 0.16, 0.008)
+    C = np.stack(np.meshgrid(g, g, g, indexing="ij"), -1).reshape(-1, 3) + (L["TS"] + L["AA"]) / 2
+
+    def stiffness(**options):
+        me = SimpleNamespace(sk=sk, s="L", L=L, lat=lat, opt={**DEFAULTS, **options}, thorax=SimpleNamespace(gap_rest=lambda X: (np.full(len(X), 0.5),)),
+                             lattice=type("Cells", (), {"centre": C, "h": 0.011, "__len__": lambda self: len(C)})())
+        me._above_the_blade = lambda X: ShoulderTissue._above_the_blade(me, X)
+        ShoulderTissue._tag(me)
+        return me
+    grown, free = stiffness(), stiffness(trapezius_glide=0.01)
+    layer = free.k < grown.k
+    assert layer.sum() > 20 and free.k[layer].max() == 0.01 and np.array_equal(free.k[~layer], grown.k[~layer])
+    height = ShoulderTissue._above_the_blade(free, C[layer])
+    a, b = DEFAULTS["trapezius_glide_mm"]
+    assert height.min() > a / 1000 and height.max() < b / 1000                 # a layer above the blade; the muscle above it and the flesh in the hollow keep their stiffness
+    x = (C[layer] - L["TS"]) @ lat
+    middle = (sk.landmark_world(rest, "C7") - L["TS"]) @ lat
+    assert x.min() > 0.7 * middle and x.max() < (L["AA"] - L["TS"]) @ lat + 0.01       # neither the neck nor the deltoid
+    assert not hasattr(grown, "over_the_blade")                                  # off by default

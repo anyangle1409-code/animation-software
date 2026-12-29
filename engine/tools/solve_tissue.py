@@ -1,7 +1,7 @@
 """Solve the soft tissue of one shoulder and arm for every distinct pose of a motion (offline authoring, needs scipy).
 
     python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz [--solver v04|v03] [--cell MM] [--half F,F] [--frames F,F] [--state DIR]
-                                  [--warm DIR] [--flesh-only 1] [--skin key=value,key=value] [--study 1]
+                                  [--warm DIR] [--flesh-only 1] [--skin key=value,key=value] [--flesh key=value,key=value] [--study 1]
 
 Reads the private model package, never writes to it. The result (private as well) holds, for one side, the owned
 vertices, their hand-over weights and the solved skin for each distinct pose, plus the solver's own record.
@@ -11,6 +11,7 @@ Garments (package role "garment") are carried by the same flesh and stored along
 Every pose is solved twice: at rest, then near its own path evened out over the exercise's timeline, because tissue is damped and cannot snap into a fold.
 ``--state DIR`` keeps the solved flesh of every pose (both times), so the skin can be worked on without solving the flesh again.
 ``--skin time_passes=0,bend_open_mm=25`` tries other settings of the skin step (hgpt_engine/skin_layer.py); they are written into the result's record.
+``--flesh trapezius_glide=0.04`` does the same for the flesh (hgpt_engine/tissue.py); use a state folder of its own for every such setting.
 ``--study 1`` allows a recorded reference as MOTION: the same bones with the engine's flesh and skin, to compare two surfaces. Refused otherwise.
 ``--begin OLD.npz`` keeps the solved skins of an earlier run with the same flesh and only parts tangled poses and evens them over time.
 ``--warm DIR`` starts every pose from the flesh of a nearly identical motion (same frame numbers); it is still solved to the same tolerance.
@@ -61,7 +62,7 @@ def settings(text, known):
     for q in filter(None, text.split(",")):
         k, v = q.split("=")
         if k not in known:
-            raise SystemExit(f"unknown setting of the skin step: {k}")
+            raise SystemExit(f"unknown setting: {k}")
         out[k] = tuple(float(x) for x in v.split(":")) if ":" in v else type(known[k])(float(v))
     return out
 
@@ -83,7 +84,7 @@ def main(a):
     new = solver == "v04"
     fold = load_fold(pkg_dir)[side] if new and (Path(pkg_dir) / "fold.npz").exists() else None
     M = MuscleLayer(sk, th, side, "v3" if new else "v2")
-    T = tissue.ShoulderTissue(sk, th, side, rest, me.tris, muscles=M, fold=fold, options={**({} if new else tissue.V03), "cell_mm": float(opt.get("cell", 11))})
+    T = tissue.ShoulderTissue(sk, th, side, rest, me.tris, muscles=M, fold=fold, options={**({} if new else tissue.V03), **settings(opt.get("flesh", ""), tissue.DEFAULTS), "cell_mm": float(opt.get("cell", 11))})
     M.bind(T.lattice, *((T.joint | T.axilla, "all") if new else (T.joint, "near")))
     K = skin_layer.SkinLayer(rest, me.tris, T.idx, T.w, {**(skin_layer.SHOULDER if new else {}), **settings(opt.get("skin", ""), skin_layer.DEFAULTS)}, fold=fold)
     worn = {}

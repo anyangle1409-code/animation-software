@@ -27,6 +27,9 @@ DEFAULTS = {
     "crease_reach_m": (0.010, 0.034),          # beside the edge of the hidden fold the old crease is released together with the fold: fully within the first, not at all beyond the second distance
     "crease_line_m": 0.0, "crease_gap_m": 0.012, "crease_line_reach_m": (0.008, 0.026),    # the furrow that runs on from the end of the fold: radius below which skin counts as creased (0 = not followed,
                                                # as in v0.3), widest gap in the line, and how far beside it the crease is released
+    "crease_line_bend_mm": 0.0,                # the same as ``bend_open_mm`` for the strip beside that furrow (0 = no value of its own): its folded lips carry nothing, so once it has opened
+                                               # they lie flat; without this they stay as a strand between two hollows. The hidden fold itself, from which the hollow opens, keeps its shape
+    "crease_line_lips_m": (0.008, 0.022),      # how far those lips reach: fully within the first, not at all beyond the second distance
     "relief_squeeze": (0.0, 0.0),              # skin pushed together to the first share of its width has lost its standing relief, at the second it still has all of it (0, 0 = always kept)
     "membrane_mm": 4.0, "slide_mm": 95.0,      # distance over which stretch evens out
     "fold_reach_m": 0.034, "fold_open_m": (0.010, 0.045),
@@ -57,7 +60,7 @@ SHOULDER = {"bend_mm": 14.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crea
 
 
 class SkinLayer:
-    crease = pairs = across = None
+    crease = pairs = across = furrow = None
 
     def __init__(self, P, tris, idx, w, options=None, fold=None):
         """``fold``: the hidden fold between arm and trunk of an adapted model (``hidden_fold.load_fold``), or None."""
@@ -120,11 +123,16 @@ class SkinLayer:
         t = np.clip((hi - d) / (hi - lo), 0, 1)
         walls = loc[np.unique(np.concatenate([fold["arm"], fold["trunk"]]))]
         t[walls[walls >= 0]] = 1
+        slit = t
         if self.o["crease_line_m"]:
             line = self._crease_line(t > 0.5)
             if line.any():
                 a, b = self.o["crease_line_reach_m"]
-                t = np.maximum(t, np.clip((b - surface_distance(self.P, self.edges, np.where(line)[0], 2 * b)) / (b - a), 0, 1))
+                far = surface_distance(self.P, self.edges, np.where(line)[0], 2 * b)
+                t = np.maximum(t, np.clip((b - far) / (b - a), 0, 1))
+                a, b = self.o["crease_line_lips_m"]
+                beside = np.clip((b - far) / (b - a), 0, 1) * (1 - slit)
+                self.furrow = beside * beside * (3 - 2 * beside)
         self.crease = t * t * (3 - 2 * t)
 
     def _crease_line(self, start):
@@ -609,6 +617,8 @@ class SkinLayer:
         from .lattice import polar
         o, n, a = self.o, len(X), self.area
         lb = (o["bend_mm"] + u * (o["bend_open_mm"] - o["bend_mm"])) / 1000
+        if o["crease_line_bend_mm"] and self.furrow is not None:
+            lb = lb + u * self.furrow * (o["crease_line_bend_mm"] - o["bend_open_mm"]) / 1000
 
         def still_here():                                        # relief of skin that has slid to another place: 1 = still where it belongs
             s = o["relief_slide_mm"] / 1000

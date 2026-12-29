@@ -30,6 +30,8 @@ DEFAULTS = {
     "volume_stiffness": 4.0,
     "glide_ribs": 0.06, "glide_scapula": 0.02, "bursa": 0.10, "axilla": 0.12, "joint": 0.03,
     "attach": 40.0, "attach_soft": 1.5,
+    "trapezius_glide": 1.0, "trapezius_glide_mm": (5.0, 20.0),   # share of the ordinary stiffness in the layer between the upper trapezius and the blade (1 = grown together), and
+                                           # how far above the blade's upper face that layer lies. The muscle runs from the neck to the collarbone and passes over the turning blade
     "deltoid_insertion": 0.42,             # share of the humerus above which flesh glides on the bone
     "ligament_mm": 20.0, "ligament": 3.0,  # how far the ligament from the coracoid lifts the armpit floor, and how firmly it holds
     "ligament_width_mm": 22.0,             # half its width from front to back
@@ -168,6 +170,16 @@ class ShoulderTissue:
         side = (C - L["TS"]) @ nrm
         under = (side > 0.2 * h) & (d < 0.045) & (self.rib > -h) & (self.rib < 0.05) & (d < 1.3 * np.abs(side) + 0.004)
         k = np.where(under, o["glide_scapula"], k)
+        # the upper trapezius glides over the blade: a layer above the hollow between the blade's upper edge and its spine; at the spine itself the middle part is grown on
+        if o["trapezius_glide"] < 1:
+            a, b = o["trapezius_glide_mm"]
+            ends = L["AA"] - L["TS"]
+            u = ((C - L["TS"]) @ ends) / (ends @ ends)
+            height = self._above_the_blade(C)
+            back = (C - L["TS"] - u[:, None] * ends) @ -unit(nrm)
+            over = (height > a / 1000) & (height < b / 1000) & (u > -0.15) & (u < 0.95) & (back < 0.006) & (back > -0.055)
+            k = np.where(over, np.minimum(k, o["trapezius_glide"]), k)
+            self.over_the_blade = over
         # deltoid over the humeral head and upper shaft
         up = (self.t < o["deltoid_insertion"]) & (self.t > -0.12)
         if o["bursa_side_deg"] < 180:
@@ -183,6 +195,14 @@ class ShoulderTissue:
         k = np.where(ax, np.minimum(k, o["axilla"]), k)
         self.k = k
         self.under = under
+
+    def _above_the_blade(self, C):
+        """Height of points over the hollow above the blade's spine (its floor runs from the spine to the upper edge), metres along the body's upright."""
+        L = self.L
+        P = np.array([L[q] for q in ("TS", "AA", "GC", "SA")])
+        X = np.column_stack([P[:, :2] - P[:, :2].mean(0), np.ones(4)])
+        q = np.linalg.lstsq(X, P[:, 2], rcond=None)[0]           # the floor as one tilted plane
+        return C[:, 2] - np.column_stack([C[:, :2] - P[:, :2].mean(0), np.ones(len(C))]) @ q
 
     # --------------------------------------------------------------------------- bones
     def _bones(self):

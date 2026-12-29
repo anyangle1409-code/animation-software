@@ -465,3 +465,28 @@ def test_a_tangled_pose_is_solved_again_from_a_clean_neighbour(monkeypatch):
     assert asked == [3, 2, 1, 0]
     assert all(np.abs(Y[i] - tidy[i]).max() < 1e-9 for i in range(1, n))
     assert (Y[0] == Ys[0]).all() and rec[0]["tangled_before"] == 5 and "tangled_before" not in rec[5]
+
+
+def furrowed_sheet(**options):
+    """A flat sheet with one straight furrow; its left third is a hidden fold (two walls named as pairs), the rest is the furrow that runs on from it."""
+    x, y = np.meshgrid(np.linspace(0, 0.15, 51), np.linspace(-0.05, 0.05, 41), indexing="ij")
+    P = np.column_stack([x.ravel(), y.ravel(), -0.010 * np.exp(-(y.ravel() / 0.006) ** 2)])
+    k = np.arange(len(P)).reshape(51, 41)
+    a, b, c, d = k[:-1, :-1].ravel(), k[1:, :-1].ravel(), k[1:, 1:].ravel(), k[:-1, 1:].ravel()
+    fold = {"arm": k[:17, 18], "trunk": k[:17, 22], "rim": np.array(17)}
+    return P, k, SkinLayer(P, np.vstack([np.column_stack([a, b, c]), np.column_stack([a, c, d])]), np.arange(len(P)), np.ones(len(P)),
+                           {"bend_mm": 4.0, "bend_open_mm": 4.0, "crease_line_m": 0.05, "fold_open_m": (0.001, 0.004), **options}, fold=fold)
+
+
+def test_the_lips_of_an_opened_furrow_lie_flat_and_the_hidden_fold_keeps_its_shape():
+    P, k, L = furrowed_sheet()
+    assert L.furrow[k[40, 20]] > 0.95 and L.furrow[k[40, 2]] == 0 and L.furrow[k[:15, 18:23]].max() == 0
+    X = P * np.array([1, 1, 0]) + np.array([0, 0, 0.003]) * np.exp(-(P[:, 1:2] / 0.005) ** 2)                # opened; the flesh still shows a strand along the old line
+    G = np.tile(np.eye(3), (len(P), 1, 1))
+    y0, y1 = L.relax(X, G)[0], furrowed_sheet(crease_line_bend_mm=16.0)[2].relax(X, G)[0]
+    bent = lambda y, i: np.abs(np.diff(y[k[i, 14:27], 2], 2)).max()
+    assert bent(y1, 36) < 0.6 * bent(y0, 36)
+    moved = np.abs(y1 - y0).max(1)
+    assert moved[k[:8, 14:27]].max() < 0.25 * moved[k[30:42, 14:27]].max()
+    same = furrowed_sheet(crease_line_bend_mm=4.0)[2].relax(X, G)[0]                                          # its own value, equal to the general one: nothing changes
+    assert np.abs(same - y0).max() == 0

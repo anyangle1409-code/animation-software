@@ -82,11 +82,40 @@ class ExerciseGenerator2:
         self.fields = fields_of(definition)
         self.followers = followers or {}
         self.back = UpperBack(sk) if definition.get("modules", {}).get("upper_back") == "with_arms" else None
-        self.paths = {}
+        self.paths, self._lines = {}, {}
 
     def _spec(self, name, s):
         k = self.d["keyposes"][name]
-        return np.array([float(k.get(s, k.get("both"))[f]) for f in self.fields])
+        q = np.array([float(k.get(s, k.get("both"))[f]) for f in self.fields])
+        return q if "upper_arm_forward_max" not in k else self._in_line(name, s, q, float(k["upper_arm_forward_max"]))
+
+    def _in_line(self, name, s, q, most, reach=45.0):
+        """The key pose with the elbow brought over the shoulder: the upper arm leans at most ``most`` degrees forward of upright, seen from the side.
+
+        Elbows differ: with a larger carrying angle or a hinge set at a slant the same bend and the same turn push one person's elbow centimetres in front of the
+        shoulder and leave another's above it. The arm is turned outwards about its length (``elbow_flare``) as far as this person needs; the forearm keeps its direction."""
+        if (name, s) not in self._lines:
+            flare = self.fields.index("elbow_flare")
+
+            def lean(turn):
+                p = q.copy()
+                p[flare] -= turn
+                u = self.chain.press_turn(s, *p[:4])[0] @ self.chain.side[s]["u"]
+                return float(np.degrees(np.arctan2(u[0], u[1])))
+            turn = 0.0
+            if lean(0.0) > most:
+                a, b = 0.0, next((t for t in np.arange(1.0, reach + 1) if lean(t) <= most), None)
+                if b is None:
+                    raise ExerciseError(f"{name}.{s}: the upper arm leans {lean(0.0):.1f} deg forward and no turn up to {reach:g} deg brings it to {most:g}")
+                a = b - 1
+                for _ in range(30):
+                    m = 0.5 * (a + b)
+                    a, b = (a, m) if lean(m) <= most else (m, b)
+                turn = b
+            self._lines[name, s] = turn
+        p = q.copy()
+        p[self.fields.index("elbow_flare")] -= self._lines[name, s]
+        return p
 
     def _pose(self, s, q, way=0.0, room=None):
         kw = dict(zip(("flexion", "lean_in", "lean_forward", "flare", "handle_yaw" if "handle_yaw" in self.fields else "palm_yaw", "wrist_extension"), q))

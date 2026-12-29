@@ -25,6 +25,8 @@ DEFAULTS = {
     "relief_slide_mm": 0.0, "relief_looks": 5,         # skin that has slid this far shows 1/e of the relief it had (0 = the relief travels with the skin however far it
                                                        # slides); looked up this many times, then kept, so that the search settles
     "crease_reach_m": (0.010, 0.034),          # beside the edge of the hidden fold the old crease is released together with the fold: fully within the first, not at all beyond the second distance
+    "crease_line_m": 0.0, "crease_gap_m": 0.012, "crease_line_reach_m": (0.008, 0.026),    # the furrow that runs on from the end of the fold: radius below which skin counts as creased (0 = not followed,
+                                               # as in v0.3), widest gap in the line, and how far beside it the crease is released
     "membrane_mm": 4.0, "slide_mm": 95.0,      # distance over which stretch evens out
     "fold_reach_m": 0.034, "fold_open_m": (0.010, 0.045),
     "fold_floor_m": 0.0,                       # the floor of a furrow opens with its walls where they are this near (0 = every point is judged by the wall opposite to it alone)
@@ -42,7 +44,7 @@ DEFAULTS = {
     "close": 0.27,             # points nearer to each other than this part of the usual spacing are one spot of skin and move as one
     "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
-SHOULDER = {"bend_mm": 10.0, "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "even_sigma": 1.2}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
+SHOULDER = {"bend_mm": 18.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crease_line_reach_m": (0.020, 0.050), "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "even_sigma": 1.2}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
 
 
 class SkinLayer:
@@ -109,7 +111,27 @@ class SkinLayer:
         t = np.clip((hi - d) / (hi - lo), 0, 1)
         walls = loc[np.unique(np.concatenate([fold["arm"], fold["trunk"]]))]
         t[walls[walls >= 0]] = 1
+        if self.o["crease_line_m"]:
+            line = self._crease_line(t > 0.5)
+            if line.any():
+                a, b = self.o["crease_line_reach_m"]
+                t = np.maximum(t, np.clip((b - surface_distance(self.P, self.edges, np.where(line)[0], 2 * b)) / (b - a), 0, 1))
         self.crease = t * t * (3 - 2 * t)
+
+    def _crease_line(self, start):
+        """The sharp furrow in which the edge of the fold runs out over the back and the front of the shoulder: skin bent inwards more tightly than ``crease_line_m``
+        (radius), followed from the fold (``start``) over gaps of at most ``crease_gap_m``. It is pressed in by the hanging arm like the fold itself; furrows that do not
+        begin at the fold belong to the muscles and keep their shape."""
+        from scipy.spatial import cKDTree
+        k = self.avg @ (np.sum(self.delta * self.N0, 1) / self.area / 2)                # mean curvature, + = bulging
+        sharp = np.where((k < -1 / self.o["crease_line_m"]) & ~self.pin)[0]
+        on = np.zeros(len(self.P), bool)
+        front = np.where(start)[0]
+        while len(front) and len(sharp):
+            d = cKDTree(self.P[front]).query(self.P[sharp], distance_upper_bound=self.o["crease_gap_m"])[0]
+            front, sharp = sharp[np.isfinite(d)], sharp[~np.isfinite(d)]
+            on[front] = True
+        return on
 
     def fold_opening(self, X):
         """0 = the hidden fold is closed as in the standing model, 1 = it is open."""

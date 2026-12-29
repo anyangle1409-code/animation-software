@@ -364,6 +364,21 @@
    "applies_to": "both"
   },
   {
+   "id": "press.arm_over_shoulder",
+   "group": "legs and trunk",
+   "rule": "At the top of a press the elbow stands over the shoulder seen from the side. Each arm is turned about its length as far as its own elbow needs for that; the forearm and the dumbbell keep their direction.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "press"
+   ],
+   "tests": [
+    "test_upper_back"
+   ],
+   "limits": "at most 3 degrees forward asked for, 6 and 9 checked; engineering values without a measured source",
+   "applies_to": "both"
+  },
+  {
    "id": "flesh.volume",
    "group": "flesh",
    "rule": "Flesh is an elastic solid between bones and skin: it bulges where it is pressed and keeps its volume.",
@@ -463,6 +478,21 @@
     "test_skin_layer"
    ],
    "limits": "",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.end_of_the_fold",
+   "group": "skin",
+   "rule": "The furrow in which the hidden fold between arm and trunk runs out over the back and front of the shoulder is pressed in by the hanging arm. It is released together with the fold; furrows that do not begin at the fold belong to the muscles and stay. New bends of the skin over the shoulder spread over about 18 mm.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "skin_layer"
+   ],
+   "tests": [
+    "test_skin_layer"
+   ],
+   "limits": "lengths chosen by comparing pictures and the turn of the surface on one male body; 32 mm made lumps in the outline of the chest",
    "applies_to": "both"
   },
   {

@@ -276,6 +276,21 @@ def test_the_floor_of_a_furrow_opens_with_its_walls():
     assert np.abs(SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"fold_floor_m": 0.024}).opened(P)).max() == 0      # nothing changes at rest
 
 
+def test_the_furrow_that_runs_on_from_the_fold_belongs_to_it():
+    """Two equal furrows in flat skin: only the one that begins at the fold is released with it; the other belongs to a muscle and stays."""
+    x, v = np.arange(-60, 61, 4) / 1000.0, np.arange(0, 121, 4) / 1000.0
+    X, V = np.meshgrid(x, v, indexing="ij")
+    Z = -0.008 * (np.exp(-((X + 0.032) / 0.005) ** 2) + np.exp(-((X - 0.032) / 0.005) ** 2))
+    P, n = np.column_stack([X.ravel(), V.ravel(), Z.ravel()]), len(v)
+    i = np.arange(len(P)).reshape(len(x), n)
+    a, b, c, d = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()
+    L = SkinLayer(P, np.vstack([np.column_stack([a, b, c]), np.column_stack([a, c, d])]), np.arange(len(P)), np.ones(len(P)), {"crease_line_m": 0.05})
+    left, right = np.abs(P[:, 0] + 0.032) < 0.003, np.abs(P[:, 0] - 0.032) < 0.003
+    line = L._crease_line(left & (P[:, 1] < 0.02))
+    assert line[left & ~L.pin].all() and not line[right].any() and not line[np.abs(P[:, 0]) < 0.012].any()
+    assert not L._crease_line(np.zeros(len(P), bool)).any()
+
+
 def test_a_finely_built_area_is_not_taken_for_one_spot():
     x = np.r_[np.arange(0, 11, 5), np.arange(11, 16), np.arange(20, 41, 5)] / 1000.0
     n = len(x)

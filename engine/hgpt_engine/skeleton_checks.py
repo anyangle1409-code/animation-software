@@ -82,7 +82,8 @@ def elbow_series(sk, poses, s):
         if own is not None:
             long, back = (M @ P[hand][:3, :3] @ v for v in own)
             more.update(wrist_back=math.degrees(math.atan2(-(f @ back), f @ long)), wrist_side=math.degrees(math.asin(float(np.clip(long @ r, -1, 1)))))
-        return {**more, "flexion": math.degrees(math.atan2(f @ H[:, 0], -(f @ H[:, 1]))),
+        u = unit(W("EJC") - W("GH"))
+        return {**more, "upper_forward": math.degrees(math.atan2(u[0], u[1])), "flexion": math.degrees(math.atan2(f @ H[:, 0], -(f @ H[:, 1]))),
                 "carrying": math.degrees(math.asin(float(np.clip(f @ H[:, 2], -1, 1)))),
                 "to_hinge": math.degrees(math.asin(float(np.clip(f @ h, -1, 1)))),
                 "forearm_vertical": math.degrees(math.acos(float(np.clip(f[1], -1, 1)))),
@@ -174,6 +175,11 @@ def check_skeleton(sk, motion, definition, thorax, mode=FULL, step=4, subframes=
             out.series("press.forearm_vertical", "Forearm stays close to vertical under the weight", [q["forearm_vertical"] for q in E[s]],
                        tol * 0.6, tol, c, frames=fr, side=s, region="elbows", unit="deg", problem="the forearm leans away from the weight",
                        layer="exercise path")
+            low = min(q["flexion"] for q in E[s])                                      # the top of the press: where the elbow is straightest
+            top = [i for i, q in enumerate(E[s]) if q["flexion"] <= low + 0.5]
+            out.series("press.arm_in_line", "At the top the elbow is over the shoulder", [abs(E[s][i]["upper_forward"]) for i in top], 6.0, 9.0,
+                       c, frames=[fr[i] for i in top], side=s, region="shoulders", unit="deg",
+                       problem="seen from the side the upper arm leans out of line with the shoulder", layer="exercise definition")
         if half:
             h, _ = elbow_series(sk, half, s)
             out.series("elbow.sideways_between_frames", "Elbow stays a hinge between frames", [abs(q["sideways"]) for q in h], 2.0, 5.0,

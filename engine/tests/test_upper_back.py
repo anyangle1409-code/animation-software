@@ -162,3 +162,28 @@ def test_mistakes_are_named(parts):
     assert any("upper_back" in x for x in moves.validate(e))
     with pytest.raises(ValueError):
         UpperBack(parts[0], {**UpperBack(parts[0]).rule, "onset_deg": [100, 90]})
+
+
+def test_at_the_top_the_elbow_stands_over_the_shoulder(parts):
+    """An elbow with a hinge set at a slant pushes the elbow forward; the arm is turned outwards just as far as that needs, and the forearm does not change."""
+    sk, ch = parts[:2]
+    d = load_definition(EX / "standing_dumbbell_shoulder_press_v5.json")
+    plain = copy.deepcopy(d)
+    plain["keyposes"]["lockout"].pop("upper_arm_forward_max")
+    G, G0 = ExerciseGenerator2(sk, d, ch), ExerciseGenerator2(sk, plain, ch)
+    s, flare = "R", G.fields.index("elbow_flare")
+    q0 = G0._spec("lockout", s)
+
+    def lean(q):
+        Q, f = ch.press_turn(s, *q[:4])
+        u = Q @ ch.side[s]["u"]
+        return np.degrees(np.arctan2(u[0], u[1])), f
+    before = lean(q0)[0]
+    asked = before - 2.0
+    q = G._in_line("test", s, q0, asked)
+    after, f = lean(q)
+    assert after == pytest.approx(asked, abs=1e-3) and q[flare] < q0[flare]
+    assert np.allclose(f, lean(q0)[1], atol=1e-9) and np.allclose(np.delete(q, flare), np.delete(q0, flare)), "only the turn about the arm changes"
+    assert np.allclose(G._in_line("fine", s, q0, before + 1), q0), "an arm that already stands well is left alone"
+    with pytest.raises(ExerciseError):
+        G._in_line("never", s, q0, before - 80)

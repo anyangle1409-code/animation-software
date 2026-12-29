@@ -55,6 +55,7 @@ Not in yet: rules of the female handover package.
 | In a squat the shin turns inwards as the knee bends. | published: `kono_2018_shin_turn` | people and set-ups differ widely | `legs` | `test_legs` |
 | The common centre of mass of body and weights stays over the feet. | definition: `deleva_1996_segments` | slow movement is assumed | `balance`, `moves` | `test_moves`, `test_body_checks` |
 | When both arms go overhead the upper back bends backwards by about 11 degrees, from shoulder height on and in step with the arms. Hips and lower back stay, the face stays level. | published: `edmondston_2012_arm_elevation`, `crosbie_2008_spine_and_arms`, `thoracic_low_elevation_2026`, `thoracic_regions_review` | measured on men without a load; used for women and for a loaded press as well. The rib cage of the rigs is one piece, so a part of the bend shows at the neck. One arm alone: half (assumption) | `upper_back`, `press`, `moves`, `body` | `test_upper_back` |
+| At the top of a press the elbow stands over the shoulder seen from the side. Each arm is turned about its length as far as its own elbow needs for that; the forearm and the dumbbell keep their direction. | assumption | at most 3 degrees forward asked for, 6 and 9 checked; engineering values without a measured source | `press` | `test_upper_back` |
 
 ## 7. Flesh
 
@@ -71,6 +72,7 @@ Not in yet: rules of the female handover package.
 | Skin slides over flesh, bends no sharper than it can, and never passes through itself. | definition | sliding ranges are assumptions | `skin_layer` | `test_skin_layer` |
 | Skin of the trunk follows the trunk, not the shoulder blade or the arm. | assumption | – | `carrier` | `test_forearm_turn`, `test_blender` |
 | Flesh and skin move evenly from frame to frame; the evening-out never moves a bone. | assumption | – | `timeline`, `skin_layer` | `test_timeline`, `test_skin_layer` |
+| The furrow in which the hidden fold between arm and trunk runs out over the back and front of the shoulder is pressed in by the hanging arm. It is released together with the fold; furrows that do not begin at the fold belong to the muscles and stay. New bends of the skin over the shoulder spread over about 18 mm. | assumption | lengths chosen by comparing pictures and the turn of the surface on one male body; 32 mm made lumps in the outline of the chest | `skin_layer` | `test_skin_layer` |
 | Working copies keep every point of the standing model where it was. New points may be added where two surfaces were joined. | definition | – | `hidden_fold`, `standing_checks` | `test_armpit_copy` |
 | Where rebuilt skin was joined to a model, triangles far smaller than their neighbours that crumple are carried as one fixed combination of the skin round them, the same for every moment; a patch is put back if it does not help or makes skin cross. | assumption | 0.35 of the usual area, 40 degrees, 0.6 of the usual edge and 4 mm are engineering choices; the standing model is not changed | `seams` | `test_supports` |
 

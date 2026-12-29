@@ -92,6 +92,14 @@
    "blind": "the mass of the arm is left out"
   },
   {
+   "ids": "press.arm_in_line",
+   "measures": "lean of the upper arm out of upright at the top, seen from the side, between the joint centres of shoulder and elbow",
+   "basis": "assumption",
+   "why": "an arm that carries a weight overhead stands over the shoulder; the owner saw the elbow in front of it at 10 degrees. No measured limit was found",
+   "sources": [],
+   "blind": "says nothing about the skin around the line, and nothing below the top"
+  },
+  {
    "ids": "symmetry.arm_height",
    "measures": "difference between the two arms' elevation",
    "basis": "assumption",

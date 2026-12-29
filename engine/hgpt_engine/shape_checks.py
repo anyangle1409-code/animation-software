@@ -18,6 +18,7 @@ The limits are reasoned, not taken from measurements of people; they are marked 
 from __future__ import annotations
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from . import meshops as mo
 from .checks import CheckList
@@ -264,6 +265,12 @@ class Contours:
             self.arm_tris[s] = me.tris[m[me.tris].any(1)]
         self.relief = Relief(P, me.tris, R)
         self.trunk_tris = me.tris[np.isin(R.label, [R.keys.index(k) for k in ("belly", "lower_back", "other", "legs", "lat", "side_ribs", "head", "neck_shoulder", "chest", "upper_back")])[me.tris].any(1)]
+        self.beyond = {}                                         # triangles that belong to the other side of the elbow, by their place on the standing body
+        for s in "RL":
+            GH, EJ, WJ = (np.asarray(self.sk.landmark_world(self.pose0, f"{q}_{s}")) for q in ("GH", "EJC", "WJC"))
+            T = self.arm_tris[s]
+            self.beyond[s, "upper"] = T[((P - EJ) @ (EJ - GH) > 0)[T].all(1)]
+            self.beyond[s, "fore"] = T[((P - EJ) @ (WJ - EJ) < 0)[T].all(1)]
         self.standing = self.sections(P, self.pose0)
         self.planes = self.level_areas(P, self.pose0)
         self.places = {}
@@ -273,6 +280,12 @@ class Contours:
             W = lambda q: np.asarray(self.sk.landmark_world(self.pose0, f"{q}_{s}"))
             self.front[s] = float(np.sign(np.cross(W("EL") - W("EM"), W("GH") - W("EJC")) @ np.asarray(self.sk.forward, float)))
         self.reach0 = {s: self.elbow_reach(P, self.pose0, s)[0] for s in "RL"}
+
+    @staticmethod
+    def crosses(X, tris, loop, point, normal):
+        """Whether an outline runs over any of these triangles. Its size does not tell: an upper arm joined to a bit of forearm can be hardly larger than the arm."""
+        cut = [q for q, _ in mo.section_loops(X, tris, point, normal)] if len(tris) else []
+        return bool(cut) and float(cKDTree(np.asarray(loop)).query(np.vstack(cut))[0].min()) < 1e-9
 
     def sections(self, X, pose, standing=None):
         """{(side, 'upper'|'fore', share): (dent m, edge deg, their places, size)} of the outlines round the arm bones."""
@@ -285,8 +298,8 @@ class Contours:
                 for f in shares:
                     c = A + f * (B - A)
                     L = mo.enclosing_loop(mo.section_loops(X, self.arm_tris[s], c, n), c, n)
-                    if L is None:
-                        continue
+                    if L is None or self.crosses(X, self.beyond[s, part], L, c, n):
+                        continue                                 # of a bent arm: the cut went on through the crease of the elbow into the other half
                     xy = resample(mo.loop_plane_coords(L, c, n, x), 0.002, closed=True)
                     size = float(np.linalg.norm(xy - xy.mean(0), axis=1).max())
                     if size > (0.14 * self.scale if standing is None else 1.35 * standing.get((s, part, f), (0, 0, 0, 0, 0))[4]):

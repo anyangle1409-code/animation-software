@@ -169,6 +169,27 @@ def arm_frame(sk, pose, X, part=("GH_R", "EJC_R")):
     return u, r, np.linalg.norm(r, axis=1), n
 
 
+def test_a_cut_that_goes_on_into_the_forearm_is_not_the_outline_of_the_upper_arm(body):
+    """In a bent arm the cut can pass through the crease of the elbow into a bit of forearm and come back hardly larger; that says nothing about the upper arm."""
+    a, h = np.meshgrid(np.arange(24) * np.pi / 12, np.linspace(0, 1, 41), indexing="ij")
+    i = np.arange(a.size).reshape(a.shape)
+    p, q = i[:, :-1].ravel(), np.roll(i, -1, 0)[:, :-1].ravel()
+    T = np.vstack([np.column_stack([p, q, q + 1]), np.column_stack([p, q + 1, p + 1])])
+    straight = np.column_stack([0.2 * np.cos(a.ravel()), 0.2 * np.sin(a.ravel()), h.ravel()])
+    far = T[(h.ravel() > 0.5)[T].all(1)]                         # the half beyond the joint
+    U = straight.copy()                                          # bent into a U: the front of the bend is drawn back to a height of 0.31
+    b = np.clip((h.ravel() - 0.3) / 0.4, 0, 1) * np.pi
+    U[:, 0] = 0.25 - (0.25 - straight[:, 0]) * np.cos(b)
+    U[:, 2] = np.minimum(h.ravel(), 0.3) + (0.25 - straight[:, 0]) * np.sin(b) - np.maximum(h.ravel() - 0.7, 0)
+    up = np.array([0, 0, 1.0])
+    for X, z, joined in ((straight, 0.38, False), (U, 0.38, True), (U, 0.21, False)):
+        c = np.array([0, 0, z])
+        L = sc.mo.enclosing_loop(sc.mo.section_loops(X, T, c, up), c, up)
+        assert L is not None and sc.Contours.crosses(X, far, L, c, up) == joined, z
+    C = sc.Contours(body[3]())
+    assert C.standing and set(C.sections(C.P, C.pose0, C.standing)) == set(C.standing), "arms that hang are measured as before"
+
+
 def test_a_thinner_arm_loses_volume_and_gets_a_step(body):
     sk, P, T, make, base, _ = body
     k = ("shape.volume.upper_arm", "right")

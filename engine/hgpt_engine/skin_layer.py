@@ -45,7 +45,7 @@ DEFAULTS = {
     "close": 0.27,             # points nearer to each other than this part of the usual spacing are one spot of skin and move as one
     "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
-SHOULDER = {"bend_mm": 18.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crease_line_reach_m": (0.020, 0.050), "relief_squeeze": (0.7, 1.0), "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "even_sigma": 1.2}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
+SHOULDER = {"bend_mm": 14.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crease_line_reach_m": (0.020, 0.050), "relief_squeeze": (0.55, 0.9), "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "even_sigma": 1.2}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
 
 
 class SkinLayer:

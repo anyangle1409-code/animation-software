@@ -1,40 +1,27 @@
 # Home Gym PT exercise engine
 
-**Version 0.3, DRAFT. Kept apart from the Home Gym PT app and from every approved model.** Nothing it makes is approved. Only the owner can approve, in `APPROVALS.md`.
+**Version 0.4, DRAFT. Kept apart from the Home Gym PT app and from every approved model.** Nothing it makes is approved. Only the owner can approve, in `APPROVALS.md`.
 
-The engine turns a written exercise and a rigged character into a finished exercise: movement, flesh, skin, hands, clothes, dumbbells, a file for the phone, and a full report on what is right and wrong with it.
+The engine turns a written exercise and a rigged character into a finished exercise: movement, flesh, skin, hands, clothes, equipment, a file for the phone, and a full report on what is right and wrong with it.
 It is our own code: Python with numpy, and a viewer in plain JavaScript in one HTML file. No React, no npm packages, no cloud.
 
 ## What it can do today
 
-One exercise, the standing dumbbell shoulder press, on two characters: Male 07c and the female test model r78.
+Eight exercises are written as small text files: standing shoulder press, biceps curl, lateral raise, bench press, bent-over row, goblet squat, Romanian deadlift and bodyweight squat.
+The same files serve three bodies: the man of the a43 series, Male 07c and the female test model r78. No exercise file mentions a body and no body file mentions an exercise.
 
-Checks in order / with a warning / that fail, always on all 160 frames and half-way between them:
-
-<!-- table: totals -->
-| | Man v0.2 | Man v0.3 | Woman v0.2 as delivered | Woman, v0.2 movement on the right body | Woman v0.3 |
-|---|---|---|---|---|---|
-| skeleton and movement | 37 / 14 / 35 | 79 / 7 / 0 | 50 / 8 / 26 | 50 / 8 / 26 | 80 / 4 / 0 |
-| muscle lines | – | 6 / 0 / 0 | – | – | 6 / 0 / 0 |
-| skin | 37 / 33 / 39 | 48 / 61 / 0 | 31 / 20 / 58 | 44 / 20 / 45 | 75 / 33 / 1 |
-| armpits | 24 / 12 / 6 | 28 / 12 / 2 | 21 / 3 / 18 | 29 / 3 / 12 | 39 / 3 / 2 |
-| clothes | – | – | 12 / 4 / 4 | 12 / 4 / 4 | 15 / 5 / 0 |
-| hands and dumbbells | 8 / 0 / 9 | 16 / 1 / 0 | 9 / 0 / 8 | 9 / 0 / 8 | 16 / 1 / 0 |
-| **all checks: in order / warning / fails** | **106 / 59 / 89** | **177 / 81 / 2** | **123 / 35 / 114** | **144 / 35 / 95** | **231 / 46 / 3** |
-| number of checks | 254 | 260 | 272 | 274 | 280 |
-| looked at | everything | everything | everything | everything | everything |
-<!-- end of table -->
-
-What still fails, what became worse and what is not modelled is written down in `docs/COMPARISON_V02_V03.md` and `docs/LIMITATIONS.md`. Read these first.
+What was measured, what still fails and what to do next: **`docs/HANDOVER_V04.md`. Read it first.**
 
 ## Where to look
 
 | Question | Document |
 |---|---|
 | How is it built, and how do I add an exercise, a character or a dumbbell? | `docs/ARCHITECTURE.md` |
-| What changed since v0.2? | `docs/COMPARISON_V02_V03.md` |
-| What does not work yet? What comes next? | `docs/LIMITATIONS.md` |
-| What was asked for v0.3, and what became of each point? | `docs/REQUEST_V03.md` |
+| Where does the work stand, what was wrong, what comes next? | `docs/HANDOVER_V04.md` |
+| What does not work yet? | `docs/LIMITATIONS.md` |
+| Which rules does the engine follow, and which test guards each? | `docs/RULES.md` |
+| What must a new character bring along? | `docs/MODEL_INTERFACE.md` |
+| How did v0.3 stand? | `docs/README_V03.md`, `docs/LIMITATIONS_V03.md`, `docs/COMPARISON_V02_V03.md`, `docs/REQUEST_V03.md` |
 | Where are joints and landmarks, and which bone belongs to whom? | `docs/LANDMARKS_AND_ADAPTERS.md` |
 | How does the shoulder blade glide on the ribs? | `docs/SCAPULAR_CONTACT.md` |
 | Elbow, forearm, wrist, hand and the path of the dumbbell | `docs/ELBOW_AND_PRESS.md` |
@@ -65,15 +52,20 @@ python3 tools/run_tests.py                                                      
 python3 tools/extract_model_blender.py -- MODEL.blend PACKAGE_DIR --name NAME     # needs Blender's Python module
 python3 tools/build_adapter.py PACKAGE_DIR ADAPTER_NAME OUT_DIR                   # landmarks, rib cage, joint offsets
 
-# an exercise
+# an exercise, all steps in one command; it goes on where it stopped and never mixes two versions
+python3 tools/make_exercise.py CHARACTER.json exercises/EXERCISE.json NEW_FOLDER
+
+# the same steps one by one
 python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR   # movement, dumbbell path, grip
 python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz        # flesh and skin; the slowest step
+python3 tools/even_seams.py CASE.json SOLVED.npz OUT.npz                         # evens the border between solved skin and rig skin
 python3 tools/build_runtime.py CASE.json OUT.npz --only BODY                     # the form a phone plays
 python3 tools/fit_garments.py CASE.json GARMENTS.npz                             # clothes, fitted to the skin that is played
 python3 tools/build_runtime.py CASE.json OUT.npz --only OTHERS                   # clothes, hair and shoes added
 python3 tools/verify.py CASE.json REPORT_DIR                                     # every check on every frame
 python3 tools/export_glb.py CASE.json OUT.glb                                    # the file
 python3 tools/check_export.py CASE.json OUT.glb REPORT_DIR --viewer --blender MODEL.blend   # file, viewer, Blender
+python3 tools/phone_copy.py IN.glb OUT.glb                                        # smaller copy for phones
 python3 tools/export_inspection.py CASE.json OUT.json --reports REPORT_DIR       # what the viewer needs to look inside
 
 # looking for causes and comparing versions

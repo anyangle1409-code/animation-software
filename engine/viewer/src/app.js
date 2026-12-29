@@ -15,6 +15,7 @@
   // ------------------------------------------------------------------ files
   const say = t => { $("info").textContent = t; };
   async function openModel(buf, name, second) {
+    S.pairTitle = "";                                               // a title for a packed pair ends when another file is opened
     const m = new H.Model(buf, name); m.points = H.outline(m); await R.add(m);
     const k = second ? "B" : "A"; if (S[k]) R.remove(S[k]); S[k] = m; if (k === "A") { S.inspA = null; S.frame = 0; S.pick = null; S.highlight = S.shift = null; }
     if (second && S.mode === "a") S.mode = "side";
@@ -36,7 +37,7 @@
   }
   const version = (m, i, other) => { const q = /v(\d+)[._](\d+)/i.exec(m.name || ""); return (i && i.version) || m.extras.version || (q ? `v${q[1]}.${q[2]}` : other); };
   function describe() {
-    const A = S.A, i = S.inspA; $("title").textContent = A ? ((i && i.title) || A.extras.title || A.name) : "No exercise open"; $("badge").textContent = (A && A.extras.status) || "DRAFT";
+    const A = S.A, i = S.inspA; $("title").textContent = A ? (S.pairTitle || (i && i.title) || A.extras.title || A.name) : "No exercise open"; $("badge").textContent = (A && A.extras.status) || "DRAFT";
     if (A) say(`${A.name}\n${A.frames} frames at ${A.fps} per second, ${(A.duration || 0).toFixed(2)} seconds\n${A.meshes.reduce((s, d) => s + d.count, 0).toLocaleString("en")} points in ${A.meshes.length} parts` + (S.B ? `\nSecond: ${S.B.extras.title || S.B.name}` : "") + (i ? `\nInspection file: ${i.title}` : "\nNo inspection file: joints, muscles and checks are not shown."));
     $("info").style.whiteSpace = "pre-line"; $("scrub").max = A ? A.last : 0; S.curves = null;
   }
@@ -218,7 +219,7 @@
   (async () => {
     const got = id => { const e = $(id); return e && e.textContent.trim(); }, un = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
     try {
-      const n = q => $(q).dataset.name || "exercise"; if (got("embed-a")) { await openModel(un(got("embed-a")), n("embed-a")); $("embed-a").textContent = ""; } if (got("embed-b")) { await openModel(un(got("embed-b")), n("embed-b"), true); $("embed-b").textContent = ""; S.mode = "a"; }
+      const n = q => $(q).dataset.name || "exercise"; if (got("embed-a")) { await openModel(un(got("embed-a")), n("embed-a")); $("embed-a").textContent = ""; } if (got("embed-b")) { await openModel(un(got("embed-b")), n("embed-b"), true); S.mode = $("embed-b").dataset.start || "a"; S.pairTitle = $("embed-b").dataset.title || ""; $("embed-b").textContent = ""; describe(); }
       if (got("embed-ia")) openInspection(JSON.parse(got("embed-ia"))); if (got("embed-ib")) openInspection(JSON.parse(got("embed-ib")), true); buttons();
     } catch (e) { say("Could not open the packed exercise: " + e.message); tab("files"); }
     window.__hgpt.ready = true;

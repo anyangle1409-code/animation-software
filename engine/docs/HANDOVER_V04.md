@@ -94,6 +94,22 @@ Movement and shape are those of version 5 (v05d) above; the table stays valid. N
 - Seen in the pictures and still open: small lumps on the biceps beside the bent elbow, a small bump in the outline behind the upper arm at the top, a crease behind the left shoulder at the bottom,
   slim fingertips, deeply carved lines under the shoulder blades and a wider waist than the original (both in the standing model), an uneven waistband.
 
+#### v07 trial (2026-12-29), not approved; v06b stays the app test candidate
+
+Same skeleton movement, bones, frames, camera and app format as v06b. All checks of the played form: 409 / 102 / **12** of 523 (v06b: 20 failures), three contour checks not fully examined (standing, the upper
+arm touches the trunk there, as in v06b). Exported file 19 / 0 / 0, viewer 17 / 0 / 0, complete. No threshold changed.
+
+- **Gone (13):** every chest, front-shoulder and armpit stretch failure, the front-fold stretch, biceps and elbow squeeze, right forearm squeeze, the right armpit web, the uneven opening of the left hollow.
+- **Left from v06b (7):** left forearm squeezed 4.06x (limit 4; was 6.1x), one point of the right hand 2.2075x (limit 2.2), right front fold 66.7 degrees and back folds 73.5 / 75.7 (limit 65; the measure already reads
+  55 on straight walls), step along the arm 10.8 / 9.6 mm (limit 8; it reads the bend at the tip of the elbow).
+- **New (5):** edge of the left front fold 110.6 degrees at frame 19 (limit 85): a thin strand between two hollows, visible; right upper arm outline turns 92 degrees more than standing at frame 13 (limit 45), at the
+  crease of the elbow; and three standing checks, because the waist was changed on purpose: 35.3 mm largest shift, 5.3 mm beside the old skin, 2.10 % volume. The standing change needs the owner's approval.
+- **How:** `tidy_model.py` made a new model copy: trunk outline between 1.06 and 1.27 m taken from the original model, waistband evened, 533 edges turned so that they run along veins and tendons (no point moved
+  by that). `skin_layer`: `squeeze_gain` holds squeezed skin harder, `settle_rounds` lets the last pass find its pulls anew; taken over from the earlier pass they had pushed the elbow skin together again.
+- **Tried and dropped:** `bend_open_mm` 19 instead of 14: 13 failures, chest skin squeezed 6.2x at the top.
+- **Still seen:** carved lines under the shoulder blades (in the source sculpt, unchanged), a fainter crease behind the left shoulder, a bump behind the upper arm at the top, small lumps on the biceps beside the bent
+  elbow, faint picture lines in the right armpit, a small pointed skin edge under the right arm from behind, slim fingertips.
+
 ### Shoulder press, woman (engine's copy of r78, a test source)
 
 | Check | ok / warning / failure |
@@ -128,10 +144,11 @@ What blocks a release is in `LIMITATIONS.md`. Next, in this order:
 
 **The owner has set one goal: the man's shoulder press working in the app. No other exercise and no female work until that is reached.**
 
-1. The owner looks at v06b (films, close-ups, demo page) and approves or names what must change.
-2. ChatGPT puts the package into the app following its `INTEGRATION_STEPS.md`; the entry stays `pending` until the owner has approved.
+1. ChatGPT puts the v06b package (test candidate, not approved) into the app following its `INTEGRATION_STEPS.md`; the entry stays `pending` until the owner has approved.
+2. The owner compares the v07 trial with v06b side by side and decides on two things: the slimmer waist (it changes the standing model) and whether v07 replaces v06b. `swap_v06b_to_v07.patch` in the v07 package does the exchange and, reversed, gives v06b back exactly.
 3. Test on a real iPhone.
-4. Only then: the open points of v06b above, then the paused exercises. Deadlift, curl and lateral raise are solved and exported; squat is solved but not played; row and bench are partly solved.
+4. The open points of v07 above: a finer mesh at the inside of the elbow; the strand in the left armpit; the lines under the shoulder blades need a decision, because they are part of the source sculpt.
+5. Only then: the paused exercises. Deadlift, curl and lateral raise are solved and exported; squat is solved but not played; row and bench are partly solved.
 
 Private sources are stored in the private models repository, branches `assets/male-a43-shoulder-press-v06b-20261229` (with a script that makes the same file again, bit for bit, tested from a
-fresh download) and `assets/paused-exercise-work-20261229`.
+fresh download; frozen), `assets/male-a43-shoulder-press-v07-trial-20261229` and `assets/paused-exercise-work-20261229`.

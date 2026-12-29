@@ -25,15 +25,16 @@ globalThis.HGPT = globalThis.HGPT || {};
   // Plain numbers of an accessor; {index, values} for one that is zero almost everywhere (corrective shapes).
   function read(j, bin, i, keepSparse) {
     const a = j.accessors[i], nc = COMP[a.type], n = a.count * nc, T = TYPE[a.componentType];
-    if (a.sparse && a.bufferView === undefined && keepSparse) return { index: Uint32Array.from(sparse(j, bin, a.sparse)[0]), values: sparse(j, bin, a.sparse, nc)[1] };
+    const plain = v => { if (!a.normalized || !FULL[a.componentType]) return v; const q = FULL[a.componentType], f = new Float32Array(v.length); for (let k = 0; k < v.length; k++) f[k] = Math.max(v[k] / q, -1); return f; };      // shorter numbers that stand for -1..1 or 0..1
+    if (a.sparse && a.bufferView === undefined && keepSparse) { const [ix, v] = sparse(j, bin, a.sparse, nc, a.componentType); return { index: Uint32Array.from(ix), values: plain(v) }; }
     let out = new T(n);
     if (a.bufferView !== undefined) {
       const st = j.bufferViews[a.bufferView].byteStride || 0, size = nc * T.BYTES_PER_ELEMENT;
       if (st && st !== size) for (let e = 0; e < a.count; e++) out.set(raw(j, bin, a.bufferView, (a.byteOffset || 0) + e * st, nc, a.componentType), e * nc);
       else out = raw(j, bin, a.bufferView, a.byteOffset || 0, n, a.componentType);
     }
-    if (a.normalized && FULL[a.componentType]) { const q = FULL[a.componentType], f = new Float32Array(n); for (let k = 0; k < n; k++) f[k] = Math.max(out[k] / q, -1); out = f; }
-    if (a.sparse) { const [ix, v] = sparse(j, bin, a.sparse, nc, a.componentType); for (let k = 0; k < ix.length; k++) for (let c = 0; c < nc; c++) out[ix[k] * nc + c] = v[k * nc + c]; }
+    out = plain(out);
+    if (a.sparse) { const [ix, w] = sparse(j, bin, a.sparse, nc, a.componentType), v = plain(w); for (let k = 0; k < ix.length; k++) for (let c = 0; c < nc; c++) out[ix[k] * nc + c] = v[k * nc + c]; }
     return out;
   }
   function sparse(j, bin, s, nc = 3, type = 5126) {

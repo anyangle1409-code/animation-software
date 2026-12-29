@@ -622,7 +622,8 @@ class SkinLayer:
                 dF = np.stack([(fs[k + 1] - fs[k]).ravel() for k in range(len(fs) - 1)], 1)
                 dG = np.stack([(gs[k + 1] - gs[k]).ravel() for k in range(len(gs) - 1)], 1)
                 H = dF.T @ dF
-                th = np.linalg.solve(H + 1e-8 * np.trace(H) * np.eye(len(H)), dF.T @ r.ravel())
+                moving = np.trace(H) > 1e-30                     # a small patch can come to rest exactly: nothing left to accelerate
+                th = np.linalg.solve(H + 1e-8 * np.trace(H) * np.eye(len(H)), dF.T @ r.ravel()) if moving else np.full(1, np.inf)
                 if np.abs(th).max() < 15:
                     q = z - (dG @ th).reshape(-1, 3)
                     m = np.abs(q - z).max()

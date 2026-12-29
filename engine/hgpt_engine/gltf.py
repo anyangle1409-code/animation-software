@@ -14,7 +14,7 @@ import numpy as np
 from .rotations import to_quat_wxyz
 
 C = np.array([[1.0, 0, 0], [0, 0, 1], [0, -1, 0]])
-CT = {np.dtype("uint8"): 5121, np.dtype("uint16"): 5123, np.dtype("uint32"): 5125, np.dtype("float32"): 5126}
+CT = {np.dtype(np.int16): 5122, np.dtype("uint8"): 5121, np.dtype("uint16"): 5123, np.dtype("uint32"): 5125, np.dtype("float32"): 5126}
 NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 
@@ -233,4 +233,6 @@ def read_accessor(j, b, i):
         s = a["sparse"]
         k = raw(s["indices"]["bufferView"], s["indices"].get("byteOffset", 0), s["count"], {5121: "u1", 5123: "<u2", 5125: "<u4"}[s["indices"]["componentType"]])
         out[k] = raw(s["values"]["bufferView"], s["values"].get("byteOffset", 0), s["count"] * nc, dt).reshape(-1, nc)
+    if a.get("normalized") and out.dtype.kind in "iu":           # shorter numbers that stand for -1..1 or 0..1
+        out = np.maximum(out / np.float64(np.iinfo(out.dtype).max), -1.0)
     return out[:, 0] if a["type"] == "SCALAR" else out

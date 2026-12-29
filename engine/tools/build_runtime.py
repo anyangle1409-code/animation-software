@@ -29,7 +29,8 @@ def main(a):
     refuse(case.motion, "build_runtime.py")
     st, body = case.stage, case.stage.body.name
     only, all_names = opt.get("only"), [body] + [m.name for m in case.others]
-    names = {None: all_names, "BODY": [body], "OTHERS": all_names[1:]}.get(only) or only.split(",")
+    known = {None: all_names, "BODY": [body], "OTHERS": all_names[1:]}
+    names = known[only] if only in known else only.split(",")
     o = {"max_shapes": int(opt.get("shapes", 20)), "sigma": float(opt.get("sigma", 1.1)), **(AS_IT_IS if "--as-it-is" in a else {})}
     old = Runtime.load(a[1]) if only not in (None, "BODY") else None
     if st.runtime is not None:

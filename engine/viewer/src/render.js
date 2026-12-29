@@ -41,6 +41,10 @@ precision highp float; in vec4 vCol; uniform float uFade; out vec4 o; void main(
     constructor(canvas) {
       this.canvas = canvas; const g = this.gl = canvas.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
       if (!g) throw new Error("this browser has no WebGL2");
+      this.setup();
+    }
+    setup() {                                                      // everything that lives in graphics memory; again after a phone took that memory away
+      const g = this.gl;
       this.mesh = this._program(MESH_VS, MESH_FS); this.line = this._program(LINE_VS, LINE_FS); this.point = this._program(POINT_VS, POINT_FS);
       this.lv = g.createVertexArray(); g.bindVertexArray(this.lv);
       const q = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, q); g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);

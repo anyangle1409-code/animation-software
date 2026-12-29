@@ -107,9 +107,17 @@ def test_a_raised_thigh_keeps_the_hips_distance_and_the_other_leg_stands(leg):
     new = Mesh(w_bone=L.w_bone, w=L.w)
     Y = L.positions(M, X, plain(M, new, X))
     right = X @ np.asarray(sk.anatomical_right, float) > 0
-    k = L.hip[right[L.hip]]
+    fold = L.groin["R"][0]
+    k = np.setdiff1d(L.hip[right[L.hip]], fold)                  # in the groin belly and thigh meet: checked below
     assert len(k) > 50 and np.abs(np.linalg.norm(Y[k] - c, axis=1) - np.linalg.norm(X[k] - c, axis=1)).max() < 1e-9
-    assert np.abs(Y[~right] - X[~right]).max() < 1e-12
+    other = ~right & ~np.isin(np.arange(len(X)), fold)
+    assert np.abs(Y[other] - X[other]).max() < 1e-12
+    k, along, part = L.groin["R"]
+    up, R = np.asarray(sk.up, float), M[i[sk.side_bone("thigh", "R")]][:, :3]
+    n, h = up + R @ up, up - R @ up
+    full = (part > 0.999) & ((Y[k] - c) @ h / np.linalg.norm(h) > 0.03)
+    over = lambda Q: (-np.sign(along) * ((Q[k] - c) @ n) / np.linalg.norm(n))[full].max()
+    assert full.sum() > 20 and over(Y) < 1e-6, "neither belly nor thigh crosses the plane between them"
 
 
 @pytest.mark.parametrize("s", ["R", "L"])

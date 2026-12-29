@@ -13,8 +13,7 @@ body (:data:`HIP_BAND`): low at the groin, where the crease runs, higher at the 
 a thigh loses goes to the bones of the trunk that hold the point already, or to the pelvis; a thigh never gains any. Everything else keeps the model's own shares.
 
 Hollow of the knee: from about 60 degrees on the back of the thigh and the calf would pass through each other. They meet instead: neither crosses the plane half-way
-between thigh and shin (:func:`meet`), so a crease with two faces lying against each other forms. Flesh does not bulge out sideways there and the groin is not
-treated (known limits)."""
+between thigh and shin (:func:`meet`), so a crease with two faces lying against each other forms. Flesh does not bulge out sideways there. Belly and thigh meet in the same way in the groin."""
 from __future__ import annotations
 
 import math
@@ -28,15 +27,24 @@ KNEE_ZONE = 0.055                                                # length along 
 HIP_BAND = {"front": (-0.060, 0.050), "outside": (-0.100, 0.100), "back": (-0.130, 0.095), "inside": (-0.110, 0.010)}
 
 
-def thigh_limit(P, hip, up, forward, outward, scale=1.0, band=HIP_BAND):
-    """The largest share a thigh may have at the points ``P``: 0 above the fold of the hip, 1 on the leg."""
+MEET_GAP = 0.0015                                                # metres each face keeps from the plane
+
+
+def hip_band(P, hip, up, forward, outward, scale=1.0, band=HIP_BAND):
+    """(height of the points over the hip joint, lower and upper end of the band at each point's side of the leg)"""
     d = np.asarray(P, float) - hip
     u = d - np.outer(d @ up, up)
     u /= np.maximum(np.linalg.norm(u, axis=1), 1e-9)[:, None]
     f, o = u @ forward, u @ outward
     part = {"front": np.clip(f, 0, None) ** 2, "back": np.clip(-f, 0, None) ** 2, "outside": np.clip(o, 0, None) ** 2, "inside": np.clip(-o, 0, None) ** 2}
     lo, hi = (sum(w * band[k][i] for k, w in part.items()) * scale for i in (0, 1))
-    t = np.clip((d @ up - lo) / np.maximum(hi - lo, 1e-6), 0, 1)
+    return d @ up, lo, hi
+
+
+def thigh_limit(P, hip, up, forward, outward, scale=1.0, band=HIP_BAND):
+    """The largest share a thigh may have at the points ``P``: 0 above the fold of the hip, 1 on the leg."""
+    z, lo, hi = hip_band(P, hip, up, forward, outward, scale, band)
+    t = np.clip((z - lo) / np.maximum(hi - lo, 1e-6), 0, 1)
     return 1 - t * t * (3 - 2 * t)
 
 
@@ -64,9 +72,9 @@ def part_turn(w, q, V):
 MEET_SOFT, MEET_FROM = 0.003, (math.radians(25), math.radians(70))    # metres over which the skin comes to rest on the plane; bend over which the contact sets in
 
 
-def meet(Y, c, axis, R, along, soft=MEET_SOFT):
+def meet(Y, c, axis, R, along, soft=MEET_SOFT, share=1.0):
     """Points ``Y`` of a bent leg, thigh at rest: in the hollow none crosses the plane half-way between thigh and shin. ``axis``: from the joint to the hip,
-    ``R``: turn of the shin, ``along``: height over the joint while standing, which says to which side a point belongs."""
+    ``R``: turn of the shin, ``along``: height over the joint while standing, which says to which side a point belongs. ``share``: how much of the rule each point obeys."""
     bend = math.acos(float(np.clip(axis @ (R @ axis), -1, 1)))
     k = np.clip((bend - MEET_FROM[0]) / (MEET_FROM[1] - MEET_FROM[0]), 0, 1)
     k = k * k * (3 - 2 * k)
@@ -76,9 +84,10 @@ def meet(Y, c, axis, R, along, soft=MEET_SOFT):
     n, h = n / np.linalg.norm(n), h / np.linalg.norm(h)
     d, side = (Y - c) @ n, np.where(along >= 0, 1.0, -1.0)
     e = soft * np.clip(np.abs(along) / 0.02, 0, 1)                # at the crease itself both faces join
-    own = side * d
+    g = np.minimum(np.abs(along) / 0.02, 1) * MEET_GAP + 0.02 * np.abs(along)      # a thin wedge, so that the faces never lie in each other
+    own = side * d - g
     free = np.where(own >= e, own, np.where(own <= -e, 0.0, (own + e) ** 2 / np.maximum(4 * e, 1e-12)))      # untouched from ``e`` on, on the plane from -``e`` on
-    deep = np.clip((Y - c) @ h / 0.02, 0, 1)
+    deep = share * np.clip((Y - c) @ h / 0.02, 0, 1)
     return Y + (k * deep * side * (free - own))[:, None] * n
 
 
@@ -111,12 +120,18 @@ class LegSkin:
             self.moved[k] |= np.abs(q - old) > 1e-6
             self._set(k, i[b["thigh"]], both[k] * (1 - q), i[b["shin"]], both[k] * q)
         self.pelvis = sk.bones[self.bone["R"]["thigh"]].parent
+        b = sk.side_bone("clavicle", "R")                        # the trunk: from the collarbone down to the pelvis
+        self.trunk = {self.pelvis}
+        while b is not None and sk.bones[b].parent not in (None, self.pelvis):
+            b = sk.bones[b].parent
+            self.trunk.add(b)
         self._clear_waist(still, up, np.asarray(sk.forward, float), h / 1.75)
         W = {n: np.where(self.w_bone == i[n], self.w, 0).sum(1) for n in [self.pelvis] + [b for s in "RL" for b in self.bone[s].values()]}
         thighs = W[self.bone["R"]["thigh"]] + W[self.bone["L"]["thigh"]]
         self.hip = np.where((thighs > 1e-6) & (W[self.pelvis] > 1e-6))[0]                # pelvis and thigh share these points
         self.knee = {s: np.where((W[self.bone[s]["thigh"]] > 1e-6) & (W[self.bone[s]["shin"]] > 1e-6))[0] for s in "RL"}
         self.W = W
+        self._groin(still, up, np.asarray(sk.forward, float), h / 1.75)
         self.back = {s: np.where((W[self.bone[s]["thigh"]] + W[self.bone[s]["shin"]] > 1e-6) & (np.abs(self.along) < 0.16 * h))[0] if s in self.axis else np.zeros(0, int) for s in "RL"}
 
     def _clear_waist(self, still, up, forward, scale):
@@ -148,6 +163,21 @@ class LegSkin:
             self._set(k, p, np.where(self.w_bone[k] == p, V[k], 0).sum(1) + lost[k], p, np.zeros(len(k)))
         self.waist = lost
         self.moved |= lost > 1e-6
+
+    def _groin(self, still, up, forward, scale):
+        """Which points lie at the fold between belly and thigh, and on which side of it. The belly gives way over its whole width, so no tongue stays behind
+        between the legs; the pubis lies under the fold and is not reached by the rule."""
+        self.up, self.groin = up, {}
+        trunk = [self.index[b] for b in self.trunk]
+        for s, o in (("R", "L"), ("L", "R")):
+            c = self.at[s]["hip"]
+            out = c - self.at[o]["hip"]
+            out = (out - (out @ up) * up) / np.linalg.norm(out - (out @ up) * up)
+            z, lo, hi = hip_band(still, c, up, forward, out, scale)
+            belongs = np.where(np.isin(self.w_bone, trunk + [self.index[b] for b in self.bone[s].values()]), self.w, 0).sum(1) if s in self.axis else np.zeros(len(still))
+            part = np.clip((0.16 * scale - np.abs(z)) / (0.04 * scale), 0, 1) * ((still - c) @ forward > 0)
+            k = np.where((belongs > 0.5) & (part > 0))[0]
+            self.groin[s] = (k, (z - (lo + hi) / 2)[k], part[k])
 
     def _set(self, k, a, wa, b, wb):
         """Give the points k the weights wa, wb for two bones; their other weights stay."""
@@ -195,4 +225,9 @@ class LegSkin:
                 new += (t[s] / total)[:, None] * Y
                 old += t[s][:, None] * go(T, V)
             X[k] += (p + total)[:, None] * new - old
+        for s in "RL":
+            k, along, part = self.groin[s]
+            if len(k):
+                Y, T = (X[k] - P[:, 3]) @ P[:, :3], S[i[self.bone[s]["thigh"]]]      # as if the pelvis stood still
+                X[k] += (meet(Y, self.at[s]["hip"], self.up, P[:, :3].T @ T[:, :3], along, share=part) - Y) @ P[:, :3].T
         return X

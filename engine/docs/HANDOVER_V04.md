@@ -35,7 +35,7 @@ Every correction is a rule of the engine and serves all bodies and movements. No
 | Arm not in line at the top of the press | elbow 5 cm in front of the shoulder joint | the elbow is brought to 1.5 cm in front of it; checked in every pose (`press.arm_in_line`) |
 | Sharp crease behind the raised shoulder | the steadying over time pressed a crease that is still closed a few poses earlier into the open pose | neighbouring poses steady only where the skin slides to, not how deep it lies; fine muscle lines fade only where skin is pushed together across them |
 | Waist and belly in every hinge and squat | the thigh bones held skin up to 25 cm above the hip joint; belly and lower back were dragged and creased although pelvis and spine turn as one | a thigh holds skin and cloth only up to the fold of the hip, the rest follows the trunk (`joints.py`) |
-| Deeply bent knee | thigh and calf ran through each other, a pocket of skin stuck out | they meet at the plane half-way between them |
+| Deeply bent knee and hip | thigh and calf, belly and thigh ran through each other; a pocket of skin stuck out at the knee, a notch at the shorts | they meet at the plane half-way between them (`joints.py`) |
 | Lying on a bench | body floated or sank | the back is laid on the pad by contact; the pad gives way 8 mm |
 | Clothes | straps slid off the cups by up to 21 mm; skin left out beside a strap made see-through holes | pieces that belong together are sewn; skin is only left out where cloth lies straight above it in every pose |
 | Source faults | woman: both thumbs inside out, left thumb wired to the wrist. a43: neighbouring fingers joined | repaired or declared on the engine's copies; reported to the model work |

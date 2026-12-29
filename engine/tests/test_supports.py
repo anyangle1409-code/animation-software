@@ -53,6 +53,7 @@ def hold():
     sk = h["R"].sk
     G = object.__new__(GobletHold)
     G.sk, G.chain, G.solid, G.spec = sk, ArmChain(sk, GirdleSolver(sk, thorax_of(sk)), twist_share=EVEN_TURN), DumbbellSolid(REAL), {}
+    G.arm = {}
     G.hand = {s: h[s].hand for s in "RL"}
     up, fw = np.asarray(sk.up, float), np.asarray(sk.forward, float)
     G.aside = np.cross(up, fw)
@@ -70,6 +71,25 @@ def test_both_palms_carry_the_weight_without_entering_it(hold):
         assert -10 < r["wrist_extension"] < 80 and 90 < r["elbow_flexion"] < 145, r
     a, b = hold.arms["R"], hold.arms["L"]
     assert all(abs(a[k] - b[k]) < 3 for k in a), "mirrored hands take a mirrored hold"
+
+
+def test_the_elbow_moves_aside_for_a_broad_trunk(hold):
+    """A flank that reaches 2 cm past where the elbow would be: the arm goes round it and both palms still carry the weight."""
+    G = object.__new__(GobletHold)
+    G.__dict__.update(hold.__dict__)
+    reach = lambda s, q: G.chain.reach(s, q["elbow_flexion"], q["elevation"], q["plane"], q["crease"], palm=q["palm"], wrist_extension=q["wrist_extension"])[2]
+    G.arm = {}
+    for s in "RL":
+        e = np.asarray(reach(s, hold.arms[s])["ejc"])
+        side = np.sign((e - G.c) @ G.aside)
+        wall = side * (e @ G.aside) + 0.02
+        G.arm[s] = [(G.sk.side_bone("forearm", s), np.zeros((1, 3)), lambda X, wall=wall, side=side: wall - side * (X @ G.aside))]
+    before = {s: G._sunk(s, hold.arms[s]) for s in "RL"}
+    G.solve()
+    for s in "RL":
+        r = G.record[s]
+        assert before[s] > 14 and r["arm_in_trunk_mm"] < 2, (before[s], r)
+        assert r["deepest_mm"] <= 1000 * GIVE + 1.5 and r["points_touching"] >= 5, r
 
 
 def test_the_weight_goes_with_the_chest(hold):

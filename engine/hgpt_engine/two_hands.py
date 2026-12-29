@@ -2,7 +2,7 @@
 
 The dumbbell stands upright before the breastbone, its upper head cupped from below by both palms. Where it stands follows from the person's own chest
 (clear of skin and clothes by ``clear`` metres, upper head at the height the exercise names); the arms are then found so that each palm lies against the lower
-rim of the head, and the fingers close until their skin meets it. Nothing is resized and no hand is moved into the metal.
+rim of the head and no arm sinks into the trunk, and the fingers close until their skin meets it. Nothing is resized and no hand is moved into the metal.
 
 The palm presses inward and upward; how the weight is shared between friction and support is not computed."""
 from __future__ import annotations
@@ -11,6 +11,7 @@ import math
 
 import numpy as np
 
+from .clearance import ARM_PRESS, Clearance
 from .grip import FINGERS, GripSolver, HandModel
 from .rotations import to_quat_wxyz
 
@@ -66,6 +67,26 @@ class GobletHold:
             lo, hi = (lo, m) if solid.sdf((near - c - m * fw) @ self.R).min() > float(spec.get("clear", 0.015)) else (m, hi)
         self.c = c + hi * fw
         self.aside = aside
+        self.arm = {}                                            # skin of the arms that must not sink into the trunk, as carried by its bone
+        near = Clearance(pkg, sk, evaluator, {})
+        room, lead = near.depth({}) or {}, me.dominant_bone()
+        for s, (V, at) in room.items():
+            thin = np.arange(0, len(V), max(len(V) // 400, 1))
+            name = np.array([pkg.order[i] for i in lead[near.arm[s][thin]]])
+            V, self.arm[s] = V[thin], []
+            for b in ("upperarm", "forearm", "forearm_tw0", "forearm_tw1"):      # the lower half of the forearm rolls with the palm
+                n = sk.side_bone(b, s)
+                m = name == n if b != "upperarm" else np.char.startswith(name, "upperarm")
+                if m.any():
+                    R = chain.rest[n]
+                    self.arm[s].append((n, (V[m] - R[:3, 3]) @ R[:3, :3], at))
+
+    def _sunk(self, s, q):
+        """Millimetres the deepest point of the arm's skin lies in the trunk, beyond what soft flesh gives way."""
+        if not self.arm.get(s):
+            return 0.0
+        world, heads, _ = self.chain.reach(s, q["elbow_flexion"], q["elevation"], q["plane"], q["crease"], palm=q["palm"], wrist_extension=q["wrist_extension"])
+        return max(0.0, max(1000 * (float(at(np.asarray(heads[n], float) + V @ np.asarray(world[n])[:3, :3].T).max()) - ARM_PRESS) for n, V, at in self.arm[s]))
 
     def _place(self, s, q, P):
         """Points of the hand (hand frame) and its palm direction in the axes of the dumbbell."""
@@ -107,7 +128,7 @@ class GobletHold:
                     at = X[-1] - rim
                     r = [*(1000 * (at - (at @ n) * n) / 6), 1000 * float(np.clip(at @ n, -1, 1) + 0.0) / 4, *(3.0 * (-A[:, 2] - n)), 1.2 * math.sqrt(float((deep ** 2).mean())) * 4]
                     r += [0.5 * float(np.sign(x[i] - EASE[j][0]) * max(abs(x[i] - EASE[j][0]) - EASE[j][1], 0)) / 5 + 0.08 * (x[i] - EASE[j][0]) / EASE[j][1] for i, j in enumerate(k)]
-                    return np.array(r)
+                    return np.array(r + [0.4 * self._sunk(s, v)])
                 lam, r = 1.0, res(q)
                 for _ in range(40):
                     J = np.column_stack([(res(q + 0.2 * np.eye(len(k))[i]) - r) / 0.2 for i in range(len(k))])
@@ -142,7 +163,7 @@ class GobletHold:
             X = self._place(s, out[s], h.positions(h.motions(ang)))[0]
             D = self.solid.sdf(X)
             self.grip[s] = {"finger_basis": {b: np.asarray(B).tolist() for b, B in h.basis(ang).items()}}
-            self.record[s] = {**{j: round(x, 2) for j, x in out[s].items()}, "closed": close, "deepest_mm": round(float(-D.min() * 1000), 2), "points_touching": int((np.abs(D) < 0.003).sum()), "rest": round(float(r @ r), 3)}
+            self.record[s] = {**{j: round(x, 2) for j, x in out[s].items()}, "closed": close, "deepest_mm": round(float(-D.min() * 1000), 2), "points_touching": int((np.abs(D) < 0.003).sum()), "arm_in_trunk_mm": round(self._sunk(s, out[s]), 1), "rest": round(float(r @ r), 3)}
         return out
 
     def track(self, poses):

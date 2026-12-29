@@ -622,7 +622,7 @@
   {
    "id": "arm.clear_of_trunk",
    "group": "equipment",
-   "rule": "An arm that would hang through the side of a broad trunk is carried past it with the same smallest swing: from 60 percent of the upper arm down to the wrist its skin may touch trunk and thighs and press at most 5 mm into them.",
+   "rule": "An arm that would hang through the side of a broad trunk is carried past it with the same smallest swing: from 60 percent of the upper arm down to the wrist its skin may touch trunk and thighs and press at most 5 mm into them. With one weight held in both hands the elbows go round the trunk while the palms stay on the weight.",
    "basis": "assumption",
    "sources": [],
    "where": [

@@ -40,13 +40,15 @@ DEFAULTS = {
     "time_sideways": 0.0,      # 1 = the neighbouring poses steady only where the skin has slid to; how deep it lies there follows from the flesh of its own pose (0 = both, as in v0.3)
     "settle_sigma": 0.0,       # the rounds below switch a correction on in one pose and not in the next: a last pass applies all of them, coming and going over about this many
                                # frames, and decides nothing anew (0 = no such pass, as in v0.3)
+    "untangle": 0,             # 1: poses that still cross themselves are solved again from a clean neighbour (:meth:`SkinLayer.untangle`)
+    "untangle_steps": (1,),       # more numbers: tried again with the fold closing in so many small steps
     "even_sigma": 0.0,         # and at the very end the slide of the skin over the flesh is evened out over about this many frames (0 = not)
     "crease_mm": 10.0, "crease_gain": 1.35, "crease_keep": 0.75, "crease_max_mm": 16.0,     # a crossing within one small crease is smoothed instead
     "fold_deg": 50.0, "fold_rest_deg": 40.0, "fold_rounds": 12,       # an edge bent further than this (and not so at rest) is a pinched triangle, not a fold: rounded off
     "close": 0.27,             # points nearer to each other than this part of the usual spacing are one spot of skin and move as one
     "defect_rings": 4,         # skin this near to a crossing of the RESTING surface is not pushed apart (a source defect no pose can cure); it is reported
 }
-SHOULDER = {"bend_mm": 14.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crease_line_reach_m": (0.020, 0.050), "relief_squeeze": (0.55, 0.9), "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "time_sideways": 1.0, "time_weight": 0.5, "even_sigma": 1.2}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
+SHOULDER = {"bend_mm": 14.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crease_line_reach_m": (0.020, 0.050), "relief_squeeze": (0.55, 0.9), "relief_slide_mm": 25.0, "fold_floor_m": 0.024, "settle_sigma": 2.0, "time_sideways": 1.0, "time_weight": 0.5, "even_sigma": 1.2, "untangle": 1}      # skin over the shoulder and armpit, which slides by centimetres over thick soft flesh (v0.3 used the defaults there)
 
 
 class SkinLayer:
@@ -218,25 +220,23 @@ class SkinLayer:
             u = np.maximum(u, self.crease * self.fold_opening(X))
         return u
 
-    def relax_sequence(self, Xs, Fs, reliefs=None, index=None, loop=True, turns=None):
+    def relax_sequence(self, Xs, Fs, reliefs=None, index=None, loop=True, turns=None, begin=None):
         """Skin for a run of neighbouring poses: solved one after the other, then once more close to its own
         path smoothed over time, so that the skin never picks a different slide from one pose to the next.
         ``index``: the pose every frame of the exercise shows (:mod:`timeline`); without it the poses follow each other as given and the ends are held.
         ``turns``: how the limb has turned at every point, per pose ((n, 3, 3) each); the slide is compared between poses as seen from there. Best taken from the
-        bones that carry the skin: without it the turn is read off the flesh, and where flesh is squeezed flat that turn can flip over from one pose to the next."""
+        bones that carry the skin: without it the turn is read off the flesh, and where flesh is squeezed flat that turn can flip over from one pose to the next.
+        ``begin``: the skins of an earlier run; only what follows the solving is done again: tangled poses, evening over time."""
         from .timeline import held, weights
-        o, state, Y, rec, E = self.o, None, [], [], []
+        o = self.o
         reliefs = [None] * len(Xs) if reliefs is None else reliefs
         again = len(Xs) >= 3 and o["time_passes"] > 0
-        if again:                                                # rounding off sharp edges is left to the later passes, which start afresh anyway
-            self.o = {**o, "fold_rounds": 0}
-        for X, F, q in zip(Xs, Fs, reliefs):
-            y, r = self.relax(X, F, state, **({} if q is None else {"relief": q}))
-            state = r.pop("state")
-            Y.append(y)
-            rec.append(r)
-            E.append(np.ones(len(X)) if state is None else state[2])
-        self.o = o
+        if begin is None:
+            Y, rec = self._in_order(Xs, Fs, reliefs, again)
+            E = [r.pop("_ease") for r in rec]
+        else:
+            Y, rec = [np.array(y, float) for y in begin], []
+            rec = [{"crossings": len(self.split_known(self.crossings(y))[0]), "begun_from": "earlier run"} for y in Y]
         if not again:
             return self._carried(Y, rec)
         R = [self.turn(F) for F in Fs] if turns is None else [np.asarray(q, float) for q in turns]
@@ -246,30 +246,47 @@ class SkinLayer:
             np.add.at(Wt, (np.repeat(np.arange(len(Xs)), 13), i.ravel()), np.tile(k / k.sum(), len(Xs)))
         else:
             Wt = weights(index, len(Xs), o["time_sigma"], loop)
-        Q, S = [np.ones(len(self.edges))] * len(Xs), [np.zeros(len(self.P), bool)] * len(Xs)
-        last = o["time_passes"] if o["settle_sigma"] else -1
-        for turn in range(o["time_passes"] + (last > 0)):
-            slide = np.stack([np.einsum("cji,cj->ci", Rk, y - X) for Rk, y, X in zip(R, Y, Xs)])
-            slide = np.tensordot(Wt, slide, axes=(1, 0))
-            if turn == last:                                     # nothing is decided any more: what the poses needed comes and goes over time
-                We = weights(np.arange(len(Xs)) if index is None else index, len(Xs), o["settle_sigma"], loop and index is not None)
-                ease, pull = 1 + held(np.stack(E) - 1, We), np.exp(held(np.log(np.stack(Q)), We))
-            else:
-                ease, pull = Wt @ np.stack(E), None              # spots that had to be smoothed stay so in the neighbouring poses
-            Y, new, E, Q, S, touch = [], [], [], [], [], S
-            for f, (X, F) in enumerate(zip(Xs, Fs)):
-                y, r = self.relax(X, F, (None, touch[f] if turn == last else np.zeros(len(X), bool), ease[f]), X + np.einsum("cij,cj->ci", R[f], slide[f]),
-                                  fixed=None if pull is None else pull[f], **({} if reliefs[f] is None else {"relief": reliefs[f]}))
-                state = r.pop("state")
-                E.append(np.ones(len(X)) if state is None else state[2])
-                Q.append(np.ones(len(self.edges)) if state is None else state[3])
-                S.append(np.zeros(len(X), bool) if state is None else state[1])
-                Y.append(y)
-                new.append({**r, "crossings_first_pass": rec[f].get("crossings_first_pass", rec[f]["crossings"])})
-            rec = new
+        if begin is None:
+            Q, S = [np.ones(len(self.edges))] * len(Xs), [np.zeros(len(self.P), bool)] * len(Xs)
+            last = o["time_passes"] if o["settle_sigma"] else -1
+            for turn in range(o["time_passes"] + (last > 0)):
+                slide = np.stack([np.einsum("cji,cj->ci", Rk, y - X) for Rk, y, X in zip(R, Y, Xs)])
+                slide = np.tensordot(Wt, slide, axes=(1, 0))
+                if turn == last:                                     # nothing is decided any more: what the poses needed comes and goes over time
+                    We = weights(np.arange(len(Xs)) if index is None else index, len(Xs), o["settle_sigma"], loop and index is not None)
+                    ease, pull = 1 + held(np.stack(E) - 1, We), np.exp(held(np.log(np.stack(Q)), We))
+                else:
+                    ease, pull = Wt @ np.stack(E), None              # spots that had to be smoothed stay so in the neighbouring poses
+                Y, new, E, Q, S, touch = [], [], [], [], [], S
+                for f, (X, F) in enumerate(zip(Xs, Fs)):
+                    y, r = self.relax(X, F, (None, touch[f] if turn == last else np.zeros(len(X), bool), ease[f]), X + np.einsum("cij,cj->ci", R[f], slide[f]),
+                                      fixed=None if pull is None else pull[f], **({} if reliefs[f] is None else {"relief": reliefs[f]}))
+                    state = r.pop("state")
+                    E.append(np.ones(len(X)) if state is None else state[2])
+                    Q.append(np.ones(len(self.edges)) if state is None else state[3])
+                    S.append(np.zeros(len(X), bool) if state is None else state[1])
+                    Y.append(y)
+                    new.append({**r, "crossings_first_pass": rec[f].get("crossings_first_pass", rec[f]["crossings"])})
+                rec = new
+        if o["untangle"]:
+            Y, rec = self.untangle(Xs, Fs, R, Y, rec, reliefs)
         if o["even_sigma"]:
             Y, rec = self.even_out(Xs, R, Y, rec, weights(np.arange(len(Xs)) if index is None else index, len(Xs), o["even_sigma"], loop and index is not None))
         return self._carried(Y, rec)
+
+    def _in_order(self, Xs, Fs, reliefs, again):
+        """Every pose solved once, each starting from the one before."""
+        o, state, Y, rec = self.o, None, [], []
+        if again:                                                # rounding off sharp edges is left to the later passes, which start afresh anyway
+            self.o = {**o, "fold_rounds": 0}
+        for X, F, q in zip(Xs, Fs, reliefs):
+            y, r = self.relax(X, F, state, **({} if q is None else {"relief": q}))
+            state = r.pop("state")
+            Y.append(y)
+            rec.append(r)
+            r["_ease"] = np.ones(len(X)) if state is None else state[2]
+        self.o = o
+        return Y, rec
 
     def turn(self, F):
         """The rotation in a field of 3x3 matrices (one per point), smoothed along the skin."""
@@ -290,6 +307,38 @@ class SkinLayer:
         new = y + np.where(m[:, None], (Z - J) / np.maximum(w, 0.2)[:, None], 0.0)
         n1 = len(self.split_known(self.crossings(mix(new)))[0])
         return (new, n0, n1) if n1 < n0 else (y, n0, n0)
+
+    def untangle(self, Xs, Fs, R, Ys, rec, reliefs):
+        """Poses whose skin still crosses itself, solved again from the slide of a neighbouring pose that is clean, one after the other outwards from there.
+
+        A closed fold that begins tangled can stay so although a tidy way of lying exists: contact only pushes the walls apart, it does not find out which of
+        two folded layers belongs on top. Coming from the open pose, the fold closes as it does in the body. A pose only changes when crossings get fewer."""
+        Y, new = list(Ys), [dict(r) for r in rec]
+        left = [len(self.split_known(self.crossings(y))[0]) for y in Y]
+        todo = [i for i in range(len(Y)) if left[i]]
+        clean = [not n for n in left]
+        while True:
+            step = [(i, j) for i in todo for j in (i + 1, i - 1) if 0 <= j < len(Y) and clean[j]]
+            if not step:
+                break
+            i, j = step[0]
+            todo.remove(i)
+            new[i]["tangled_before"], n = left[i], len(self.P)
+            see = lambda Rk, y, X: np.einsum("cji,cj->ci", Rk, y - X)
+            for steps in self.o["untangle_steps"]:               # in one go; if that tangles again the fold closes bit by bit, each bit from the one before
+                y, X0, R0 = Y[j], Xs[j], R[j]
+                for u in np.arange(1, steps + 1) / steps:
+                    X, F, Ru = ((1 - u) * q[j] + u * q[i] if u < 1 else q[i] for q in (Xs, Fs, R))
+                    aim = X + np.einsum("cij,cj->ci", Ru, see(R0, y, X0))
+                    y, r = self.relax(X, F, (None, np.zeros(n, bool), np.ones(n)), aim, **({} if reliefs[i] is None else {"relief": reliefs[i]}))
+                    X0, R0 = X, Ru
+                r.pop("state")
+                if r["crossings"] < left[i]:
+                    Y[i], left[i], clean[i] = y, r["crossings"], not r["crossings"]
+                    new[i].update(r, in_steps=steps)
+                if clean[i]:
+                    break
+        return Y, new
 
     def even_out(self, Xs, R, Ys, rec, W):
         """The slide of the skin over the flesh evened out over time (``W``: weights between the poses, :func:`timeline.weights`), as seen from the turning limb ``R``.

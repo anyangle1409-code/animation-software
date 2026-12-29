@@ -12,6 +12,7 @@ Every pose is solved twice: at rest, then near its own path evened out over the 
 ``--state DIR`` keeps the solved flesh of every pose (both times), so the skin can be worked on without solving the flesh again.
 ``--skin time_passes=0,bend_open_mm=25`` tries other settings of the skin step (hgpt_engine/skin_layer.py); they are written into the result's record.
 ``--study 1`` allows a recorded reference as MOTION: the same bones with the engine's flesh and skin, to compare two surfaces. Refused otherwise.
+``--begin OLD.npz`` keeps the solved skins of an earlier run with the same flesh and only parts tangled poses and evens them over time.
 ``--warm DIR`` starts every pose from the flesh of a nearly identical motion (same frame numbers); it is still solved to the same tolerance.
 """
 from __future__ import annotations
@@ -164,6 +165,12 @@ def main(a):
     more = {}
     if new:                                                      # the slide of the skin is compared over time as seen from the bones that carry it
         more = {"index": shown, "loop": loop, "turns": [K.turn(blend_matrices(me, skin_matrices(pkg, P))[T.idx][:, :, :3]) for P in Ps]}
+    if "begin" in opt:                                          # the flesh is the same: only untangle and even out the skins of an earlier run
+        old = np.load(opt["begin"])
+        at = {float(f): i for i, f in enumerate(old["frames"])}
+        if not np.array_equal(old["idx"], T.idx):
+            raise SystemExit("the earlier run is of another skin")
+        more["begin"] = [old["P"][at[float(f)]] for f, _ in poses]
     Y, sk_rec = K.relax_sequence(*zip(*flesh), **more)
     if new:                                                      # beside a deeply bent elbow the solved skin hands over to skin that lies centimetres away from it
         share = np.zeros(me.n)

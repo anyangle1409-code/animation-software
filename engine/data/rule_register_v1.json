@@ -556,6 +556,21 @@
    "applies_to": "both"
   },
   {
+   "id": "skin.untangle_from_neighbour",
+   "group": "skin",
+   "rule": "A pose whose folded skin still crosses itself is solved again, starting from the way the skin lies in a neighbouring clean pose, one pose after the other.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "skin_layer"
+   ],
+   "tests": [
+    "test_skin_layer"
+   ],
+   "limits": "only taken over when the crossings get fewer; does not cure every pose: with the arm hanging some of the closed armpit stays tangled",
+   "applies_to": "both"
+  },
+  {
    "id": "copy.standing",
    "group": "skin",
    "rule": "Working copies keep every point of the standing model where it was. New points may be added where two surfaces were joined.",

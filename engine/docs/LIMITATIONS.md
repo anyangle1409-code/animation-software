@@ -16,6 +16,7 @@ Status: **DRAFT.** A failure stays a failure and a warning stays a warning until
 - The folds of the armpit bend by 67 to 74 degrees between neighbouring cuts; the limit is 65. Plain walls without any flesh already give 54 to 56 there.
 - Behind the shoulder a soft crease remains with the arms at the top.
 - At the inside of the bent elbow real skin tucks into a fold. The mesh has no fold there, so its skin only bunches up (up to 7.8 times over one centimetre; the limit is 4). It looks clean, but the check fails and stays failed.
+- With the arm hanging, skin deep in the closed armpit can lie tangled. It is hidden between arm and trunk, but the check counts it and it can flicker at the edge of the fold.
 - Half-way up a step of 10 to 11 mm runs along the upper arm; the limit is 8.
 - Hips and knees use the skin of the rig, turned about the joints, without solved flesh: thigh and calf, belly and thigh meet in the fold, but nothing bulges out sideways. In the deadlift skin still crosses itself deep between thighs and pubis, under the shorts.
 - Muscle shapes are estimates of length and thickness. They are **not** measured activity.

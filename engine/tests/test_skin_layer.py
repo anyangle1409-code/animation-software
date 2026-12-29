@@ -409,3 +409,29 @@ def test_skin_does_not_cross_itself_where_it_hands_over():
     assert before > 0 and after == 0 and not len(L.crossings(mix(new)))
     assert np.linalg.norm(mix(new) - mix(y), axis=1).max() < 0.004
     assert L.joined(P, P, w)[1:] == (0, 0)
+
+
+def test_a_tangled_pose_is_solved_again_from_a_clean_neighbour(monkeypatch):
+    """Poses 0 to 3 lie tangled, 4 to 8 clean. The tidy way of lying is handed on from pose to pose; a pose that would not get better keeps its skin."""
+    P, _, L, turns, Xs, _, _ = run_of_turning_limbs()
+    n = len(Xs)
+    R = [np.broadcast_to(r, (len(P), 3, 3)) for r in turns]
+    Fs = R
+    slide = np.zeros_like(P)
+    slide[~L.pin, 2] = 0.002                                     # how the clean skins lie on the flesh, as seen from the turning limb
+    tidy = [X + np.einsum("cij,cj->ci", Rk, slide) for X, Rk in zip(Xs, R)]
+    Ys = [y if i > 3 else y + 0.01 for i, y in enumerate(tidy)]
+    is_tidy = lambda y: min(np.abs(y - t).max() for t in tidy) < 1e-9
+    monkeypatch.setattr(L, "crossings", lambda y: np.zeros((0 if is_tidy(y) else 5, 2), int))
+    asked = []
+
+    def relax(X, F, state=None, target=None, **more):
+        i = [k for k, q in enumerate(Xs) if q is X][0]
+        asked.append(i)
+        good = i != 0                                            # pose 0 cannot be parted
+        return (target if good else target + 0.02), {"crossings": 0 if good else 5, "state": None}
+    monkeypatch.setattr(L, "relax", relax)
+    Y, rec = L.untangle(Xs, Fs, R, Ys, [{"crossings": 0}] * n, [None] * n)
+    assert asked == [3, 2, 1, 0]
+    assert all(np.abs(Y[i] - tidy[i]).max() < 1e-9 for i in range(1, n))
+    assert (Y[0] == Ys[0]).all() and rec[0]["tangled_before"] == 5 and "tangled_before" not in rec[5]

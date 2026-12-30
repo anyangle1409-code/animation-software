@@ -1,9 +1,10 @@
 """Exercise definition + model -> motion with a solved grip (offline authoring; the grip needs scipy).
 
     python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve] [--hands DIR] [--solver v04|v03] [--prior GUIDE.json]
-        [--load 0..1] [--clearance yes|no]
+        [--load 0..1] [--clearance yes|no] [--joints-of PACKAGE]
 
 ``--hands``: take the closed hands from the folder of another exercise of the same model with the same dumbbell instead of solving them again.
+``--joints-of``: the model this one was reshaped from (tools/soften_model.py): the finger joints are found from its skin, so that fuller fingertips do not move them.
 An exercise that moves the legs (``"legs": "planted"``) needs a profile with leg landmarks (tools/add_leg_landmarks.py).
 
 ``--solver``: v04 (default) finds the finger joints from the hand's own skin, closes the fingers until the flesh on the handle stops them, takes digits
@@ -62,14 +63,20 @@ HANDS = {"v04": ("skin", POWER_GRIP, CLOSED_HAND, "elastic"), "v03": ("rig", Non
 
 
 def solve_hand(args):
-    pkg_dir, profile, adapter, exercise, out, side, keep, prior, version = args
+    pkg_dir, profile, adapter, exercise, out, side, keep, prior, version, *more = args
     joints, how_to_grip, skin, flesh = HANDS[version]
     sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, prior, version)
     d = load_definition(exercise)
     e = next(q for q in d["equipment"] if q["hand"] == side)
     me, solid = pkg.body, DumbbellSolid(e)
     rest = me.with_keys(ev.key_values(me, ev.pose({})))
-    h = HandModel(pkg, sk, side, ch.side[side], rest, me.tris, joints=joints)
+    old = None
+    if more and more[0]:                                         # the finger joints of the model this one was reshaped from
+        pkg0, ev0 = setup(more[0], profile, adapter, prior, version)[1:4:2]
+        old = pkg0.body.with_keys(ev0.key_values(pkg0.body, ev0.pose({})))
+        if len(old) != len(rest):
+            raise SystemExit(f"{more[0]} is not the same skin")
+    h = HandModel(pkg, sk, side, ch.side[side], rest, me.tris, joints=joints, joints_from=old)
     f, t = Path(out) / f"grip_{side}.json", time.time()
     if keep and f.exists():
         rep = json.loads(f.read_text())
@@ -132,7 +139,7 @@ def main(a):
         take_hands(Path(opt["hands"]), Path(out), d.get("equipment", []))
     elif held:
         with ProcessPoolExecutor(2) as ex:
-            for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior"), version) for s in held]):
+            for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior"), version, opt.get("joints-of")) for s in held]):
                 print(side, json.dumps(rec), flush=True)
     load = float(opt.get("load", d.get("girdle_load", 0)))
     sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, opt.get("prior"), version, load)

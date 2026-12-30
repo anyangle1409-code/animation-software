@@ -35,7 +35,7 @@ def _seg(p, a, b):
 class HandModel:
     """One hand of one model: skin vertices, digit joints and axes in the hand frame."""
 
-    def __init__(self, pkg, sk, side, chain_side, rest_co, tris, joints="rig"):
+    def __init__(self, pkg, sk, side, chain_side, rest_co, tris, joints="rig", joints_from=None):
         """``joints``: "rig" = the finger bones turn about their own heads (v0.3); "skin" = about joint centres measured in the hand's skin (``finger_chain``)."""
         self.side, self.sk, self.joints = side, sk, joints
         self.M, self.H, self.wjc = isb_basis(sk, side), chain_side["hand"], chain_side["wjc"]
@@ -73,7 +73,9 @@ class HandModel:
         if joints == "skin":
             from . import finger_chain as fc
             rig = {n: self.to_hand(sk.bones[b].rest[:3, 3][None])[0] for n, b in self.bone.items()}
-            self.centres, lines, self.chain_record = fc.find(self.P, turned, self.dom, self.names, rig)
+            # ``joints_from``: the same skin before its fingertips were reshaped; a joint does not move because the skin over it was made fuller
+            old = self.P if joints_from is None else self.to_hand(joints_from[self.index])
+            self.centres, lines, self.chain_record = fc.find(old, turned, self.dom, self.names, rig)
             self.W = fc.weights(self.P, self.W, self.centres, lines, self.names)
             self.dom = self.W.argmax(1)
             self.trust = np.clip((self.W.max(1) - 0.55) / 0.35, 0.15, 1.0)

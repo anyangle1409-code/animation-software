@@ -29,6 +29,9 @@ DEFAULTS = {
                                                # as in v0.3), widest gap in the line, and how far beside it the crease is released
     "crease_line_bend_mm": 0.0,                # the same as ``bend_open_mm`` for the strip beside that furrow (0 = no value of its own): its folded lips carry nothing, so once it has opened
                                                # they lie flat; without this they stay as a strand between two hollows. The hidden fold itself, from which the hollow opens, keeps its shape
+    "bend_wide_mm": 0.0,                       # takes the place of ``bend_open_mm`` once the hidden fold stands wide open (0 = the same value throughout): just opened, its skin is slack and
+    "fold_wide_m": (0.09, 0.14),               # lies round over what is under it; pulled wide by the raised arm it is taut and sinks into the hollow between the two armpit folds.
+                                               # Distance of the two walls at which this begins and at which it is complete
     "crease_line_lips_m": (0.008, 0.022),      # how far those lips reach: fully within the first, not at all beyond the second distance
     "relief_squeeze": (0.0, 0.0),              # skin pushed together to the first share of its width has lost its standing relief, at the second it still has all of it (0, 0 = always kept)
     "membrane_mm": 4.0, "slide_mm": 95.0,      # distance over which stretch evens out
@@ -40,6 +43,10 @@ DEFAULTS = {
     "limit_short": 25.0,       # and up to this many times more if it is shorter than usual: a shift nobody sees stretches a very short edge many times
     "squeeze_gain": 0.0,       # the same as ``limit_gain`` for edges that are too short (0 = one value for both): skin that is squeezed together, as in the crook of the elbow,
                                # spreads it along the arm; pulling as hard on stretched skin only moves the stretch to its neighbours
+    "area_limit": (0.0, 0.0),  # stretch range of whole triangles, in every direction of the surface (0, 0 = only edges are looked at, as before). Three edges can all be of a good
+                               # length while the triangle between them has fallen flat: skin squeezed to nothing that no edge shows. Works best with ``settle_rounds``: the last
+                               # pass finds these pulls anew
+    "area_gain": 100.0,        # as ``limit_gain``, for triangles outside that range
     "contact_rounds": 12, "contact_steps": 10, "contact_weight": 25.0, "contact_gap_mm": 0.25, "contact_reach_mm": 16.0,
     "time_passes": 2, "time_sigma": 1.5, "time_weight": 1.5,            # steadiness over a run of poses (sigma in poses)
     "time_sideways": 0.0,      # 1 = the neighbouring poses steady only where the skin has slid to; how deep it lies there follows from the flesh of its own pose (0 = both, as in v0.3)
@@ -104,6 +111,7 @@ class SkinLayer:
         self.edge_rest = np.linalg.norm(P[u[:, 0]] - P[u[:, 1]], axis=1)
         m = len(u)
         self.Le = sp.csr_matrix((np.r_[np.ones(m), -np.ones(m)], (np.r_[np.arange(m), np.arange(m)], u.T.ravel())), shape=(m, n))
+        self.sheet = self._sheet() if o["area_limit"][1] else None
         self._folds()
         self.faces = mo.EdgeFaces(T)
         self.flat = np.abs(self.faces.signed_dihedral(P, T)) < o["fold_rest_deg"]
@@ -112,6 +120,18 @@ class SkinLayer:
         self.spots = self._spots()
         if fold is not None:
             self._hidden_fold(fold, loc)
+
+    def _sheet(self):
+        """(operator, area per triangle): the operator gives the 3x2 deformation of every triangle, one row for each of the two directions of its resting plane."""
+        _, sp, _, _ = _scipy()
+        D, A, _ = mo._plane_frames(self.P, self.T)
+        ok = A > mo.DEGENERATE_AREA_M2
+        D = np.where(ok[:, None, None], D, np.eye(2))
+        I = np.linalg.inv(D) * ok[:, None, None]                 # F = [b - a, c - a] I
+        m = len(self.T)
+        C = np.stack([-(I[:, 0] + I[:, 1]), I[:, 0], I[:, 1]], 1)                       # (m, corner, direction)
+        row = np.concatenate([np.repeat(np.arange(m), 3), np.repeat(np.arange(m), 3) + m])
+        return sp.csr_matrix((np.concatenate([C[:, :, 0].ravel(), C[:, :, 1].ravel()]), (row, np.tile(self.T.ravel(), 2))), shape=(2 * m, len(self.P))), np.where(ok, A, 0.0)
 
     def _hidden_fold(self, fold, loc):
         """Skin that belongs to the hidden fold and to the crease along its edge: their resting bends vanish when the fold opens."""
@@ -158,6 +178,19 @@ class SkinLayer:
         lo, hi = self.o["fold_open_m"]
         t = float(np.clip((np.percentile(d, 75) - lo) / (hi - lo), 0, 1))
         return t * t * (3 - 2 * t)
+
+    def fold_width(self, X):
+        """Distance between the two walls of the hidden fold (m), 0 without a fold."""
+        return float(np.percentile(np.linalg.norm(X[self.pairs[0]] - X[self.pairs[1]], axis=1), 75)) if self.pairs is not None and len(self.pairs[0]) else 0.0
+
+    def open_bend(self, X):
+        """``bend_open_mm`` of this pose."""
+        o = self.o
+        if not o["bend_wide_mm"]:
+            return o["bend_open_mm"]
+        lo, hi = o["fold_wide_m"]
+        t = float(np.clip((self.fold_width(X) - lo) / (hi - lo), 0, 1))
+        return o["bend_open_mm"] + t * t * (3 - 2 * t) * (o["bend_wide_mm"] - o["bend_open_mm"])
 
     def _folds(self):
         """Pairs of skin walls that face each other closely at rest."""
@@ -606,19 +639,22 @@ class SkinLayer:
         u, f = np.unique(V[o], return_index=True)
         return u, N[o[f]], O[o[f]]
 
-    def _factor(self, kb, km, ks, hold):
-        """Scalar system shared by x, y and z. ``ks``: one value per edge."""
+    def _factor(self, kb, km, ks, hold, kq=None):
+        """Scalar system shared by x, y and z. ``ks``: one value per edge, ``kq``: one per triangle (None = no limit on triangles)."""
         _, sp, _, sl = _scipy()
         A = (self.L.T @ sp.diags(kb) @ self.L + km * self.L + self.Le.T @ sp.diags(ks) @ self.Le + sp.diags(hold)).tocsr()
+        if kq is not None:
+            A = (A + self.sheet[0].T @ sp.diags(np.tile(kq * self.sheet[1], 2)) @ self.sheet[0]).tocsr()
         f, h = np.where(~self.pin)[0], np.where(self.pin)[0]
         return sl.splu(A[f][:, f].tocsc(), permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}, diag_pivot_thresh=0.0), A[f][:, h], f, h
 
     def _solve(self, X, G, u, start, touch, ease, target=None, obstacle=None, fixed=None):
         from .lattice import polar
         o, n, a = self.o, len(X), self.area
-        lb = (o["bend_mm"] + u * (o["bend_open_mm"] - o["bend_mm"])) / 1000
+        wide = self.open_bend(X)
+        lb = (o["bend_mm"] + u * (wide - o["bend_mm"])) / 1000
         if o["crease_line_bend_mm"] and self.furrow is not None:
-            lb = lb + u * self.furrow * (o["crease_line_bend_mm"] - o["bend_open_mm"]) / 1000
+            lb = lb + u * self.furrow * (o["crease_line_bend_mm"] - wide) / 1000
 
         def still_here():                                        # relief of skin that has slid to another place: 1 = still where it belongs
             s = o["relief_slide_mm"] / 1000
@@ -637,6 +673,7 @@ class SkinLayer:
         km = (o["membrane_mm"] / 1000) ** 2
         ks0 = (o["limit_mm"] / 1000) ** 2
         ks = np.full(len(self.edges), ks0) * (1.0 if fixed is None or o["settle_rounds"] else fixed)
+        kq = np.full(len(self.T), ks0) if self.sheet is not None else None
         tau = (o["membrane_mm"] / o["slide_mm"]) ** 2
         R = polar(G)[0]
         td = np.einsum("cij,cj->ci", G, self.delta) * (1 - u)[:, None]
@@ -678,7 +715,7 @@ class SkinLayer:
                 hold[near_solid] = a[near_solid] * (1 + o["contact_weight"])
             return hold
         hold = weights()
-        lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
+        lu, Afh, f, h = self._factor(kb, km, ks, hold + kt, kq)
         first, cross, known, rounds, it, total, firm, unfold = None, np.zeros((0, 2), int), (), 0, 0, 0, 0, 0
         if fixed is not None:
             firm, unfold = o["limit_rounds"] - o["settle_rounds"], o["fold_rounds"]
@@ -690,9 +727,17 @@ class SkinLayer:
                 m = 0.5 * m + 0.5 * (self.avg @ m)
             return np.minimum(ease * (1 + (o["crease_gain"] - 1) * m), 5.0)
 
+        def sheet(y):                                            # how every triangle is deformed: (m, 3, 2)
+            return (self.sheet[0] @ y).reshape(2, -1, 3).transpose(1, 2, 0)
+
         def harder():                                            # edges far outside the range get more say
             if o["limit_gain"] <= 0:
                 return
+            if kq is not None:
+                v = np.linalg.svd(sheet(y), compute_uv=False)
+                v = np.log(np.maximum(np.maximum(v[:, 0] / o["area_limit"][1], o["area_limit"][0] / np.maximum(v[:, 1], 1e-6)), 1)) / np.log(o["limit_far"])
+                v = np.clip(v, 0, 1)
+                kq[:] = np.maximum(kq, ks0 * (1 + o["area_gain"] * v * v * (3 - 2 * v)))
             q = np.linalg.norm(y[E0] - y[E1], axis=1) / rest
             v = np.log(np.maximum(np.maximum(q / o["limit"][1], o["limit"][0] / np.maximum(q, 1e-6)), 1)) / np.log(o["limit_far"])
             v = np.clip(v, 0, 1)
@@ -718,7 +763,7 @@ class SkinLayer:
                 p = p + out * np.where(deep, -give - d, 0)[:, None]
                 if (deep & ~near_solid).any() and it % 4 == 0:
                     hold = weights()
-                    lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
+                    lu, Afh, f, h = self._factor(kb, km, ks, hold + kt, kq)
             e = y[E0] - y[E1]
             ln = np.maximum(np.linalg.norm(e, axis=1), 1e-9)
             c = e * (np.clip(ln / rest, *o["limit"]) * rest / ln - 1)[:, None]
@@ -726,6 +771,14 @@ class SkinLayer:
             nm /= np.maximum(np.linalg.norm(nm, axis=1), 1e-9)[:, None]
             c -= np.sum(c * nm, 1)[:, None] * nm                 # only sideways: skin slides, it is not pulled off the flesh
             rhs = base + hold[:, None] * p + self.Le.T @ (ks[:, None] * (e + c))
+            if kq is not None:                                   # triangles likewise: into their range, only along the surface
+                Q = sheet(y)
+                U, v, Vt = np.linalg.svd(Q, full_matrices=False)
+                c = (U * (np.clip(v, *o["area_limit"]) - v)[:, None, :]) @ Vt
+                nm = nor[self.T].sum(1)
+                nm /= np.maximum(np.linalg.norm(nm, axis=1), 1e-9)[:, None]
+                Q = Q + c - nm[:, :, None] * np.einsum("ci,cij->cj", nm, c)[:, None, :]
+                rhs = rhs + self.sheet[0].T @ (np.tile(kq * self.sheet[1], 2)[:, None] * Q.transpose(2, 0, 1).reshape(-1, 3))
             if target is not None:
                 t = target
                 if o["time_sideways"]:                           # otherwise a crease that is still closed a few poses earlier is carried into this one
@@ -763,7 +816,7 @@ class SkinLayer:
                 if firm < o["limit_rounds"] and o["limit_gain"] > 0:
                     firm, it, gs, fs = firm + 1, 0, [], []
                     harder()
-                    lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
+                    lu, Afh, f, h = self._factor(kb, km, ks, hold + kt, kq)
                     continue
                 bent = self.pinched(y) if unfold < o["fold_rounds"] else ()
                 if len(bent):                                    # clean, but triangles are bent back on each other: round that spot off
@@ -771,7 +824,7 @@ class SkinLayer:
                     ease = eased(self._around(bent, 2))
                     kb, base = bending(ease)
                     harder()
-                    lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
+                    lu, Afh, f, h = self._factor(kb, km, ks, hold + kt, kq)
                     continue
                 break
             if rounds == o["contact_rounds"]:
@@ -791,7 +844,7 @@ class SkinLayer:
                 old = ~np.isin(plane[0], i)                      # planes that work stay as they are
                 plane = tuple(np.concatenate([k[old], v]) for k, v in zip(plane, (i, nq, off)))
             hold = weights()
-            lu, Afh, f, h = self._factor(kb, km, ks, hold + kt)
+            lu, Afh, f, h = self._factor(kb, km, ks, hold + kt, kq)
         foot, nor, at = self._foot(y, X, VN, nor)
         still = np.zeros(n, bool)
         still[plane[0]] = True

@@ -39,6 +39,8 @@ DEFAULTS = {
     "fade": (0.28, 0.46),                  # share of the forearm over which the result hands over to the rig's skinning (v0.3: 0.20-0.36, still within reach of the bent elbow's crease)
     "forearm_cut": 0.50,                   # the lattice ends here and follows the forearm
     "below_px_m": 0.20, "above_gh_m": 0.15, "trunk_fade_m": 0.06,
+    "spine_lower_m": 0.0,                  # over the spine the solved flesh hands over to the neck this much lower than beside it: there the skin is tied to the bones of the
+    "spine_width_m": (0.020, 0.050),       # neck and does not ride on the gliding trapezius. Fully up to the first, not at all beyond the second distance from the middle
     "bursa_side_deg": 70.0,                # the gliding layer on the upper humerus lies under the deltoid only: up to this angle from lateral
     "taut": 0.5,                           # share of a muscle's lengthening its flesh follows freely; the rest is tension that keeps a stretched muscle flat
     "cut_fade_m": (0.015, 0.105),          # muscles fade out over this distance from the planes where the solved flesh ends: held flesh cannot change its length
@@ -327,12 +329,13 @@ class ShoulderTissue:
         zlo, zhi = self.z_range
         h = lat.h
         w = (x >= 0).astype(float)
-        w = w * smoothstep(P[:, 2], zlo + 2 * h, zlo + 2 * h + o["trunk_fade_m"]) * (1 - smoothstep(P[:, 2], zhi - 5 * h, zhi - 2 * h))
+        n = mo.vertex_normals(P, tris)
+        lower = o["spine_lower_m"] * (1 - smoothstep(x, *o["spine_width_m"])) * smoothstep(n[:, 1], 0.0, 0.4) if o["spine_lower_m"] else 0.0
+        w = w * smoothstep(P[:, 2], zlo + 2 * h, zlo + 2 * h + o["trunk_fade_m"]) * (1 - smoothstep(P[:, 2] + lower, zhi - 5 * h, zhi - 2 * h))
         # arm vertices are owned fully down to the upper forearm, where the rig's skinning is rigid anyway
         tf, df = segment(P, L["EJC"], L["WJC"])
         onarm = (x > ((L["GH"] - [self.thorax.x0, 0, 0]) @ self.lat) * 0.75) & (np.minimum(d, df) < 0.12)
         w = np.where(onarm, (1 - smoothstep(tf, *o["fade"])) * np.maximum(w, smoothstep(t, 0.15, 0.4)), w)
-        n = mo.vertex_normals(P, tris)
         idx = np.where(w > 0)[0]
         cell = lat.locate(P[idx], -n[idx])
         near = np.linalg.norm(P[idx] - lat.centre[cell], axis=1) < 2.5 * h

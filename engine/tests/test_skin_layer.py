@@ -490,3 +490,38 @@ def test_the_lips_of_an_opened_furrow_lie_flat_and_the_hidden_fold_keeps_its_sha
     assert moved[k[:8, 14:27]].max() < 0.25 * moved[k[30:42, 14:27]].max()
     same = furrowed_sheet(crease_line_bend_mm=4.0)[2].relax(X, G)[0]                                          # its own value, equal to the general one: nothing changes
     assert np.abs(same - y0).max() == 0
+
+
+def test_a_triangle_that_falls_flat_is_opened_although_its_edges_are_not_limited():
+    P, T, _ = tube_layer()
+    X, z = P.copy(), P[:, 2]
+    F = np.broadcast_to(I3, (len(P), 3, 3)).copy()
+    X[:, 2] = z - 0.75 * np.clip(z - 0.13, 0, 0.10)                            # a strip pushed to a quarter of its width
+    F[(z > 0.13) & (z < 0.23), 2, 2] = 0.25
+    layer = lambda **o: SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"slide_mm": 8.0, "limit_gain": 0.001, **o})
+    held = layer(area_limit=(0.6, 1.6), area_gain=300.0)
+    flat = lambda y: np.linalg.svd((held.sheet[0] @ y).reshape(2, -1, 3).transpose(1, 2, 0), compute_uv=False)[:, 1].min()
+    assert flat(layer().relax(X, F)[0]) < 0.4 and flat(held.relax(X, F)[0]) > 0.5
+
+
+def test_the_triangle_limit_changes_nothing_at_rest_and_the_operator_is_exact():
+    P, T, L = tube_layer({"area_limit": (0.6, 1.6)})
+    A = np.array([[1.3, 0.2, 0], [0, 0.8, 0], [0.1, 0, 1.1]])
+    F = (L.sheet[0] @ (P @ A.T)).reshape(2, -1, 3).transpose(1, 2, 0)
+    e = P[T[:, 1]] - P[T[:, 0]]
+    x = e / np.linalg.norm(e, axis=1)[:, None]
+    assert np.allclose(F[:, :, 0], x @ A.T, atol=1e-9)
+    R = axis_angle([1, 2, 3], 75)
+    assert np.abs(L.relax(P @ R.T, np.broadcast_to(R, (len(P), 3, 3)))[0] - P @ R.T).max() < 5e-5
+
+
+def test_opened_skin_is_stiffer_while_slack_than_when_pulled_wide():
+    P, T, _ = tube_layer()
+    L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"bend_open_mm": 17.0, "bend_wide_mm": 14.0, "fold_wide_m": (0.09, 0.14)})
+    got = []
+    for d in (0.05, 0.115, 0.2):
+        L.fold_width = lambda X, d=d: d
+        got.append(L.open_bend(P))
+    assert got[0] == 17.0 and got[2] == 14.0 and got[1] == pytest.approx(15.5)
+    L.o["bend_wide_mm"] = 0.0
+    assert L.open_bend(P) == 17.0, "without a value of its own nothing changes"

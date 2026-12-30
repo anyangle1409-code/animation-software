@@ -249,3 +249,26 @@ def test_the_upper_trapezius_glides_over_the_blade_and_nothing_else_changes():
     middle = (sk.landmark_world(rest, "C7") - L["TS"]) @ lat
     assert x.min() > 0.7 * middle and x.max() < (L["AA"] - L["TS"]) @ lat + 0.01       # neither the neck nor the deltoid
     assert not hasattr(grown, "over_the_blade")                                  # off by default
+
+
+def test_over_the_spine_the_flesh_hands_over_to_the_neck_lower_down_than_beside_it():
+    from types import SimpleNamespace
+    from hgpt_engine.tissue import DEFAULTS, ShoulderTissue
+    z = np.linspace(1.0, 1.8, 161)
+    line = lambda x, y: np.column_stack([np.full(161, x), np.full(161, y), z])
+    P = np.vstack([line(0.005, .05), line(0.09, .05), line(0.005, -.05), line(0.09, -.05)])
+    T = np.array([[i, i + 1, i + 161] for i in range(160)] + [[i + 1, i + 162, i + 161] for i in range(160)] + [[i + 322, i + 483, i + 323] for i in range(160)] + [[i + 323, i + 483, i + 484] for i in range(160)])
+
+    def weight(**o):
+        lat = SimpleNamespace(h=0.011, locate=lambda Q, n: np.arange(len(Q)), centre=None, embed=lambda Q, c: None, blend=None)
+        me = SimpleNamespace(opt={**DEFAULTS, "neighbours_vote": False, **o}, lattice=lat, thorax=SimpleNamespace(x0=0.0), lat=np.array([1.0, 0, 0]), z_range=(1.05, 1.70),
+                             L={"GH": np.array([.18, 0, 1.45]), "EJC": np.array([.25, 0, 1.2]), "WJC": np.array([.3, 0, .95])})
+        out = np.zeros(len(P))
+        lat.locate = lambda Q, n: (setattr(lat, "centre", Q), np.arange(len(Q)))[1]
+        q = ShoulderTissue.own(me, P, T)
+        out[q.idx] = q.w
+        return out.reshape(4, 161)
+    plain, low = weight(), weight(spine_lower_m=0.04)
+    top = lambda w: z[w > 0.5].max()
+    assert abs(top(plain[0]) - top(low[0]) - 0.04) < 0.006, "over the spine"
+    assert np.allclose(plain[1], low[1]) and np.allclose(plain[2], low[2]), "neither beside it nor in front"

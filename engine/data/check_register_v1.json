@@ -972,6 +972,14 @@
    "why": "firm foam gives way by some millimetres under a lying person; more than about a finger's breadth is seen as hovering or sinking in",
    "sources": [],
    "blind": "the back is not flattened by its own weight and the pad is not dented in the picture"
+  },
+  {
+   "ids": "face.*",
+   "measures": "way of the skin of face, jaw and the floor under the chin against the skull",
+   "basis": "assumption",
+   "why": "the jaw stays closed in every exercise here, so nothing may move against the skull; 3 mm are about the least that changes the chin's outline visibly",
+   "sources": [],
+   "blind": "finds the chin on the profile of the standing body; with a beard, a mask or an open jaw the place would be wrong. The tenth largest value counts"
   }
  ]
 }

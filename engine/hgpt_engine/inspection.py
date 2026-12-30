@@ -209,7 +209,7 @@ def source_sample(stage, frames, solved=None, count=1000, seed=5):
     return out
 
 
-SHOW = (("armpit", "armpit"), ("front armpit", "armpit"), ("hand", "hand"), ("dumbbell", "hand"), ("elbow", "elbow"), ("forearm", "elbow"), ("upper arm", "elbow"), ("shoulder blade", "back"), ("shoulder-blade", "back"), ("back-shoulder", "back"),
+SHOW = (("face", "head"), ("armpit", "armpit"), ("front armpit", "armpit"), ("hand", "hand"), ("dumbbell", "hand"), ("elbow", "elbow"), ("forearm", "elbow"), ("upper arm", "elbow"), ("shoulder blade", "back"), ("shoulder-blade", "back"), ("back-shoulder", "back"),
         ("back muscle", "back"), ("upper back", "back"), ("teres", "back"), ("lower back", "body"), ("back of the shoulder", "back"), ("shoulder", "shoulders"), ("chest", "shoulders"), ("neck", "shoulders"), ("rib", "armpit"))
 
 
@@ -285,7 +285,7 @@ def marked_places(r, P, near=0.025, most=40):
     return P[k[d[k] <= near]] if d.min() <= near else q
 
 
-PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "contours", "transfer", "smooth", "standing", "hands",
+PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "contours", "transfer", "smooth", "standing", "hands", "face",
          "export", "viewer", "blender", "viewer_blender")      # every report a finding can come from
 COMPARED = {"export": "exported file", "viewer": "viewer page", "blender": "copy in Blender", "viewer_blender": "viewer page against Blender"}
 WORDS = (("bra", "sports bra"), ("short", "shorts"), ("shoe", "shoe"), ("trainer", "shoe"), ("ponytail", "ponytail"), ("hair", "hair"))

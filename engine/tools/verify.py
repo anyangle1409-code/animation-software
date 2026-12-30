@@ -38,12 +38,13 @@ from hgpt_engine.muscle_checks import check_muscles                         # no
 from hgpt_engine.ownership import audit                                     # noqa: E402
 from hgpt_engine.shape_checks import check_shape                            # noqa: E402
 from hgpt_engine.skeleton_checks import check_skeleton                      # noqa: E402
+from hgpt_engine.face_checks import check_face                              # noqa: E402
 from hgpt_engine.smooth_checks import check_smooth                          # noqa: E402
 from hgpt_engine.standing_checks import check_standing                      # noqa: E402
 from hgpt_engine.transfer_checks import check_transfer                      # noqa: E402
 
 HERE = Path(__file__).resolve().parent.parent
-PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "contours", "transfer", "smooth", "standing", "hands")
+PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "contours", "transfer", "smooth", "standing", "hands", "face")
 
 
 def named(motion):
@@ -116,6 +117,10 @@ def main(argv=None):
             cl, series = check_standing(st, o.source or c.source, model=model, version=version)
         elif part == "hands":
             cl, series = check_hands(st, c.motion, mode=mode, model=model, version=version, workers=o.workers, layer_hint=o.layer)
+        elif part == "face":
+            cl, series = check_face(st, mode, model=model, version=version, layer_hint=o.layer)
+            if not cl.rows:
+                continue
         else:
             sys.exit(f"unknown part {part!r}")
         if not o.no_review:

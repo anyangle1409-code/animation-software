@@ -41,6 +41,9 @@ DEFAULTS = {
     "below_px_m": 0.20, "above_gh_m": 0.15, "trunk_fade_m": 0.06,
     "spine_lower_m": 0.0,                  # over the spine the solved flesh hands over to the neck this much lower than beside it: there the skin is tied to the bones of the
     "spine_width_m": (0.020, 0.050),       # neck and does not ride on the gliding trapezius. Fully up to the first, not at all beyond the second distance from the middle
+    "throat_lower_m": 0.0,                 # at the front of the neck the solved flesh hands over this much lower than at its sides: throat, chin and jaw hang on the skull. Flesh that
+    "throat_deg": (60.0, 110.0),           # reaches the chin pushes it up into the face when the shoulders rise. Fully up to the first, not at all beyond the second angle round the
+    "throat_width_m": (0.070, 0.110),      # neck, counted from straight ahead, and only so far from the middle: the collarbones and the top of the shoulder stay solved
     "bursa_side_deg": 70.0,                # the gliding layer on the upper humerus lies under the deltoid only: up to this angle from lateral
     "taut": 0.5,                           # share of a muscle's lengthening its flesh follows freely; the rest is tension that keeps a stretched muscle flat
     "cut_fade_m": (0.015, 0.105),          # muscles fade out over this distance from the planes where the solved flesh ends: held flesh cannot change its length
@@ -331,6 +334,10 @@ class ShoulderTissue:
         w = (x >= 0).astype(float)
         n = mo.vertex_normals(P, tris)
         lower = o["spine_lower_m"] * (1 - smoothstep(x, *o["spine_width_m"])) * smoothstep(n[:, 1], 0.0, 0.4) if o["spine_lower_m"] else 0.0
+        if o["throat_lower_m"]:
+            ahead = (L["C7"][1] + L["IJ"][1]) / 2 - P[:, 1]
+            front = 1 - smoothstep(np.degrees(np.arctan2(np.abs(x), ahead)), *o["throat_deg"])
+            lower = lower + o["throat_lower_m"] * front * (1 - smoothstep(x, *o["throat_width_m"]))
         w = w * smoothstep(P[:, 2], zlo + 2 * h, zlo + 2 * h + o["trunk_fade_m"]) * (1 - smoothstep(P[:, 2] + lower, zhi - 5 * h, zhi - 2 * h))
         # arm vertices are owned fully down to the upper forearm, where the rig's skinning is rigid anyway
         tf, df = segment(P, L["EJC"], L["WJC"])

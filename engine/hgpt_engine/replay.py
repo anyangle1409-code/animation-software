@@ -104,6 +104,9 @@ def measure(kind, s, surface=None):
     elif kind == "smooth":
         from .smooth_checks import check_smooth
         cl = check_smooth(s, FULL)
+    elif kind == "face":
+        from .face_checks import check_face
+        cl = check_face(s, FULL)
     elif kind == "hands":
         from .hand_checks import check_hands
         cl = check_hands(s, s.motion, workers=1, **kw)

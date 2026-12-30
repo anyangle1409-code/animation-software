@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id), D = Math.PI / 180, FOV = 26 * D;
   const ANGLES = { front34R: ["Front \u00be right", -40, 6], front34L: ["Front \u00be left", 40, 6], front: ["Front", 0, 4], sideR: ["Right side", -90, 4], sideL: ["Left side", 90, 4], back34R: ["Back \u00be right", -140, 6], back34L: ["Back \u00be left", 140, 6], back: ["Back", 180, 4] };
   const BEST = { back: "back34R", armpitR: "front34R", armpitL: "front34L", elbowR: "front34R", elbowL: "front34L", handR: "front", handL: "front" };     // the angle a close-up opens with
-  const AREAS = { body: "Full body", shoulders: "Shoulders", armpitR: "Right armpit", armpitL: "Left armpit", back: "Upper back", elbowR: "Right elbow", elbowL: "Left elbow", handR: "Right hand", handL: "Left hand" };
+  const AREAS = { body: "Full body", head: "Face and neck", shoulders: "Shoulders", armpitR: "Right armpit", armpitL: "Left armpit", back: "Upper back", elbowR: "Right elbow", elbowL: "Left elbow", handR: "Right hand", handL: "Left hand" };
   const TOGGLES = { skeleton: ["Skeleton", "Collarbones, shoulder blades, arm bones"], landmarks: ["Landmarks", "Tap one to read its name"], axes: ["Joint axes", "Red forward, green up or along, blue sideways, yellow hinge"], ribs: ["Rib cage", "Calculated surface used for the shoulder blades"],
     muscles: ["Muscle paths", "Orange shorter, blue longer than standing"], contacts: ["Contact points", "Green touching, yellow pressed in, red too deep or crossing"], normals: ["Surface directions", "Fine lines standing on the skin"], rig: ["Model bones", "All bones in the file"] };
   const HEATS = { none: ["Natural colour", ""], stretch: ["Stretch", "Against the standing shape"], squeeze: ["Squeezing", "Against the standing shape"], shapes: ["Corrective shapes", "How far they move the skin now"], regions: ["Body regions", "Tap to read the name"], muscles: ["Muscles under the skin", "Tap to read the name"], apart: ["Difference to the second", "Needs a second exercise of the same model"] };
@@ -48,6 +48,7 @@
   const mean = P => [0, 1, 2].map(k => P.reduce((s, p) => s + p[k], 0) / P.length);
   function area(k, M = S.A, I = S.inspA) {                          // middle and size of a region of one figure; null for the whole body, or if the figure has neither the landmarks nor the bones for it
     const m = (id, stem) => H.mark(M, I, id) || joint(stem, id.slice(-1), M), s = k.slice(-1);
+    if (k === "head") { const n = M.id.head; return n === undefined ? null : { c: M.at(n, [0, 0, 0]).map((x, i) => x + (i === 1 ? 0.045 : 0)), r: 0.20 }; }
     if (k === "shoulders") { const a = m("GH_R", "upperarm"), b = m("GH_L", "upperarm"); return a && b && { c: mean([a, b]), r: Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2 + 0.13 }; }
     if (k.startsWith("armpit")) { const g = m("GH_" + s, "upperarm"), q = g && (H.mark(M, I, "LB2_" + s) || [g[0], g[1] - 0.1, g[2]]); return g && { c: mean([g, g, q]), r: 0.17 }; }
     if (k === "back") { const q = ["TS_R", "TS_L", "AI_R", "AI_L"].map(x => m(x, "scapula")); return q.every(Boolean) ? { c: mean(q), r: 0.25 } : null; }

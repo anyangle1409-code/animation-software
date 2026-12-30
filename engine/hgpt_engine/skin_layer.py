@@ -40,6 +40,8 @@ DEFAULTS = {
                                                # would stay as a small sharp point. How firm (0 = nothing of its own), how far it reaches, which share of the fold counts as its front end
     "fine_back_mm": 0.0, "fine_reach_m": (0.10, 0.16),        # kinks of the standing skin behind the shoulder, narrower than about six times this, stay behind when the fold opens; broader
                                                # shapes, the muscles, keep theirs (0 = every kink is carried along). How far from the back end of the fold: fully within the first distance
+    "spots_keep": 0.0,                         # small groups of close points where the fold has opened: 0 = spread evenly and flat inside the skin around them, 1 = left as solved:
+                                               # skin that bends evenly there needs nothing more, and a flat patch in round skin shows as a jagged mark
     "bend_flat_mm": 0.0,                       # the same as ``bend_mm`` for skin that has lost its standing relief for another reason than the opened fold: over a stretched muscle, in the crook of a
                                                # bent joint. 0 = it takes ``bend_open_mm``, so that a value meant for the armpit also changes the elbow (as up to v10)
     "back_reach_m": (0.0, 0.0),                # the skin round the back end of the opened fold turns the corner with it: ``bend_back_mm`` holds fully within the first and fades out to the second
@@ -475,6 +477,7 @@ class SkinLayer:
         y = np.array(y, float)
         new = y.copy()
         free = self.opened(y) if self.crease is not None else None
+        keep = self.o["spots_keep"]
         for k, near in self.spots:
             a, b = self.P[near] - self.P[near].mean(0), y[near] - y[near].mean(0)
             U, _, V = np.linalg.svd(a.T @ b)
@@ -482,7 +485,7 @@ class SkinLayer:
             new[k] = y[k].mean(0) + (self.P[k] - self.P[k].mean(0)) @ R.T
             c = float(free[k].mean()) if free is not None else 0.0
             if c > 1e-3:
-                new[k] += c * (self._spread(k, y) - new[k])
+                new[k] += c * ((1 - keep) * self._spread(k, y) + keep * y[k] - new[k])
         return new
 
     def _spread(self, k, y):

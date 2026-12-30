@@ -645,3 +645,21 @@ def test_narrow_kinks_behind_the_shoulder_stay_behind_and_broad_shapes_do_not():
     assert np.linalg.norm(near.fine[m]) < 0.35 * np.linalg.norm(near.delta[m]), "a broad swelling keeps its shape"
     shut = SkinLayer(kinked, T, np.arange(len(P)), w, {**o, "fold_open_m": (0.9, 1.0)}, fold=fold)
     assert shut.fold_opening(kinked) == 0, "nothing changes while the fold is closed, as in the standing model"
+
+
+def test_solved_skin_can_be_kept_at_close_points_once_the_fold_is_open():
+    """Spreading them flat leaves a facet in round skin. While the fold is closed the group still turns with its surroundings as one piece."""
+    P, T, _ = tube_layer()
+    i, j = 30 * 28 + 7, 31 * 28 + 7
+    P[j] = P[i] + [0, 0, 0.0006]
+    y = P.copy()
+    y[j, 2] += 0.002                                                           # solved: the two have parted
+    moved = {}
+    for keep in (0.0, 1.0):
+        L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"time_passes": 0, "spots_keep": keep})
+        L.crease = np.ones(len(P))
+        for share in (0.0, 1.0):
+            L.fold_opening = lambda X, share=share: share
+            moved[keep, share] = np.abs(L.carry(y) - y).max()
+    assert moved[1.0, 1.0] < 1e-12 < 1e-5 < moved[0.0, 1.0]
+    assert moved[1.0, 0.0] == moved[0.0, 0.0] > 5e-4

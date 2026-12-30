@@ -139,6 +139,19 @@ def test_a_crumpled_sliver_is_found_and_evened_and_nothing_else_moves():
     assert abs(frames[2][j, 2] - old[2][j, 2]) > 0.0008
 
 
+def test_evening_never_leaves_a_spike_in_place_of_a_crumple(monkeypatch):
+    P, T, j, frames = crumpled()
+    for X in frames:
+        X[:, 2] += 1.0
+    P[:, 2] += 1.0
+    flat = seams.fairing
+    monkeypatch.setattr(seams, "fairing", lambda *q: (lambda o, M: (o, 1.003 * M))(*flat(*q)))           # a combination that lifts the patch 3 mm out of the skin
+    old, loose = [X.copy() for X in frames], [X.copy() for X in frames]
+    rec = seams.settle(P, T, frames, np.ones(len(P), bool))
+    assert rec["undone_pointed"] > 0 and rec["patches"] == 0 and all(np.array_equal(a, b) for a, b in zip(frames, old))
+    assert seams.settle(P, T, loose, np.ones(len(P), bool), pointed_mm=None)["patches"] > 0              # without the rule the spike would have been taken
+
+
 def test_points_that_are_not_allowed_stay():
     P, T, j, frames = crumpled()
     old = [X.copy() for X in frames]

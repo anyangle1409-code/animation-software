@@ -13,6 +13,7 @@ from . import meshops as mo
 SMALL = 0.35            # a sliver has less than this share of the usual triangle area round it, at rest
 TURNED_DEG = 40.0       # and is turned against the skin round it by more than this at some moment
 SHORT = 0.6             # edges shorter than this share of the usual edge belong to the same crumple
+POINTED_MM = 0.10       # evening may make no point stand further out of its surroundings than the crumpled patch did in that moment, but for this much (bent skin that is evened bends a little)
 FAR_MM = 4.0            # a patch that would have to move further is not a seam fault: left alone and reported
 
 
@@ -89,13 +90,27 @@ def fairing(rest, tris, idx):
     return use[o], -np.linalg.solve(B[np.ix_(i, i)] + 1e-12 * np.eye(len(i)), B[np.ix_(i, o)])
 
 
+def standing_out(P, tris, idx, E, rings=2):
+    """How far (metres) the points ``idx`` stand out of, or lie below, the skin round them; one value per point."""
+    n = len(P)
+    f = np.cross(P[tris[:, 1]] - P[tris[:, 0]], P[tris[:, 2]] - P[tris[:, 0]])
+    v = np.zeros((n, 3))
+    for c in range(3):
+        np.add.at(v, tris[:, c], f)
+    v = _ring_mean(v, E, n)
+    v /= np.maximum(np.linalg.norm(v, axis=1), 1e-18)[:, None]
+    q = _ring_mean(P, E, n, rings) / _ring_mean(np.ones(n), E, n, rings)[:, None]
+    return np.abs(np.sum((P - q) * v, 1))[idx]
+
+
 SIZES = ((3, 1), (1, 1), (2, 0), (0, 0))        # patch sizes tried, largest first
 
 
-def settle(rest, tris, frames, allowed):
-    """Even out the slivers in ``frames`` (positions of the whole mesh, changed in place). Returns a record."""
+def settle(rest, tris, frames, allowed, pointed_mm=POINTED_MM):
+    """Even out the slivers in ``frames`` (positions of the whole mesh, changed in place). Returns a record. ``pointed_mm=None``: do not look for new points (as before v0.4 press 6)."""
+    E = mo.edges_of(tris)
     first = slivers(rest, tris, frames)
-    rec = {"slivers": len(first), "patches": 0, "points": 0, "moved_mm_max": 0.0, "remaining": len(first)}
+    rec = {"slivers": len(first), "patches": 0, "points": 0, "moved_mm_max": 0.0, "remaining": len(first), "undone_pointed": 0}
     for size in SIZES:
         bad = slivers(rest, tris, frames)
         for idx in patches(rest, tris, bad, allowed, *size):
@@ -103,6 +118,9 @@ def settle(rest, tris, frames, allowed):
             near = tris[np.isin(tris, tris[mo.grow(np.isin(np.arange(len(rest)), idx), mo.edges_of(tris), 4)[tris].any(1)]).all(1)]
             cross = lambda: sum(len(mo.intersecting_triangles(P, near)[0]) for P in frames)
             had = cross()
+            area = np.where(mo.grow(np.isin(np.arange(len(rest)), idx), E, 1))[0]
+            out = lambda: np.array([standing_out(P, tris, area, E).max() for P in frames]) * 1000
+            was = out() if pointed_mm is not None else None
             old, new = [P[idx].copy() for P in frames], [M @ P[o] for P in frames]
             far = max(float(np.linalg.norm(q - p, axis=1).max()) for q, p in zip(new, old)) * 1000
             if far > FAR_MM:
@@ -113,6 +131,11 @@ def settle(rest, tris, frames, allowed):
             if len(now) >= rec["remaining"] or cross() > had:     # no better, or skin through skin: put it back
                 for q, P in zip(old, frames):
                     P[idx] = q
+                continue
+            if was is not None and (out() - was).max() > pointed_mm:     # a spike in place of a crumple is no gain
+                for q, P in zip(old, frames):
+                    P[idx] = q
+                rec["undone_pointed"] += 1
                 continue
             rec.update(patches=rec["patches"] + 1, points=rec["points"] + len(idx), moved_mm_max=round(max(rec["moved_mm_max"], far), 3), remaining=len(now))
     return rec

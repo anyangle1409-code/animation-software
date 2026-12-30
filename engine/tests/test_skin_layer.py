@@ -121,6 +121,25 @@ def test_harder_pull_is_undone_when_it_brings_crossings(monkeypatch):
     assert len(calls) > 2, "it did try to part them first"
 
 
+def test_only_the_spot_that_cannot_be_parted_loses_the_limit(monkeypatch):
+    """One place where the harder pull brings back a crossing must not take the limit off all other skin."""
+    P, T, L = tube_layer()
+    X, F = strip_stretch(P, 4.0)
+    plain = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"limit_gain": 0.0}).relax(X, F)[0]
+    full = L.relax(X, F)[0]
+    calls, bad = [], 2 + L.o["contact_rounds"]
+
+    def crossings(y):                                            # clean at first, tangled for as long as the first harder pull is tried, then clean
+        calls.append(1)
+        return np.array([[40, 41]]) if 1 < len(calls) <= bad else np.zeros((0, 2), int)
+    monkeypatch.setattr(L, "crossings", crossings)
+    y, rec = L.relax(X, F)
+    assert not rec["limit_pull_undone"] and 0 < rec["limit_pull_spared"] < 0.5 * len(P)
+    E = np.unique(np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0)
+    longest = lambda y: (np.linalg.norm(y[E[:, 0]] - y[E[:, 1]], axis=1) / np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1)).max()
+    assert longest(y) < 0.5 * (longest(plain) + longest(full)), "the rest is still held within its range"
+
+
 def bend(L, y):
     """Largest angle (degrees) between neighbouring triangles."""
     return np.abs(L.faces.signed_dihedral(y, L.T))

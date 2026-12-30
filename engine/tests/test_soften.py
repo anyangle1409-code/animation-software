@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("scipy")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-from soften_model import even, fuller_tip, give_way, groove, shallower, upper_line          # noqa: E402
+from soften_model import broader_tip, even, fuller_tip, give_way, groove, shallower, upper_line          # noqa: E402
 from soften_picture import tones                                                              # noqa: E402
 from test_tidy_model import tube                                                              # noqa: E402
 
@@ -84,3 +84,13 @@ def test_a_finger_gives_way_only_towards_its_neighbour():
     P[:len(a), :2] *= 1.2
     Q, before, left = give_way(P0, P, T, np.tile([1.0, 0, 0], (len(P), 1)))
     assert before > 0 and left == 0 and np.allclose(Q[:, 1], P[:, 1]), "back and palm side stay full"
+
+
+def test_one_finger_gets_the_asked_breadth_and_keeps_its_depth_and_length():
+    P, T = tube(lambda z: 0.0065 + 0 * z, z=np.linspace(0, 0.05, 51))
+    last = P[:, 2] > 0.025
+    i, Q, rec = broader_tip(P, last, ~last, np.array([1.0, 0, 0]), [(2, 13), (8, 16), (16, 16)])
+    N = P.copy()
+    N[i] = Q
+    q = np.abs((0.05 - P[:, 2]) * 1000 - 9) < 0.6
+    assert abs(np.ptp(N[q, 0]) * 1000 - 16) < 0.3 and np.allclose(N[:, 1:], P[:, 1:]) and np.allclose(N[P[:, 2] < 0.02], P[P[:, 2] < 0.02])

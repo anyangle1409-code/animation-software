@@ -1,7 +1,7 @@
 """An experimental copy of a model with a too deep spine groove, small lumps on the front of the upper arm or too slim fingertips put right.
 
     python3 tools/soften_model.py PACKAGE NEW_PACKAGE [--groove Z,Z,Z,Z] [--groove-depth 0.022] [--groove-half 0.085]
-        [--arm-relief 0.009] [--arm-share 0.85] [--tips yes] [--tips-most 1.3] [--report OUT.json]
+        [--arm-relief 0.009] [--arm-share 0.85] [--tips yes] [--tips-most 1.3] [--tip FINGER_SIDE:MM=BREADTH,...] [--report OUT.json]
 
 ``--groove``: between these heights (no change, full, full, no change; metres) the furrow between the long muscles of the back is made shallower. Its depth is measured
 against a line stretched across the back from ridge to ridge; a shallow furrow keeps its depth, a deep one comes near to ``--groove-depth`` but not beyond. Ridges, blades
@@ -10,6 +10,7 @@ and outline stay where they are, so no muscle becomes smaller.
 given back, so the arm keeps its volume (reported).
 ``--tips``: the last joint of every finger is compared with the finger's own thickness further back; where it falls below the share a natural finger has, it is widened
 round its own middle line, at most ``--tips-most`` times. Its length stays.
+``--tip``: one finger alone (side as in the bone's name) is made at least this broad across the hand at these distances from its tip (mm); its depth and length stay.
 
 The skeleton, the weights and the picture's coordinates are not touched; no triangle is added or changed. The source is only read. Private data: never committed. The report
 has no coordinates.
@@ -120,6 +121,30 @@ def fuller_tip(P, last, prev, most):
                                                  "after": round(float(np.interp(9, at, r * s) / (r * s)[at > 25].mean()), 3)}
 
 
+def broader_tip(P, last, prev, row, want):
+    """(points, new positions, record): one finger at least as broad across the hand as ``want`` = [(mm from the tip, mm)], nowhere narrower than it is. Depth and length stay."""
+    ax = P[last].mean(0) - P[prev].mean(0)
+    ax /= np.linalg.norm(ax)
+    u = row - ax * (row @ ax)
+    u /= np.linalg.norm(u)
+    i = np.where(last | prev)[0]
+    d, x = ((P[i] @ ax).max() - P[i] @ ax) * 1000, P[i] @ u * 1000
+    want = np.array(want, float)
+    at = np.arange(1.0, want[-1, 0] + 6, 1.0)
+    band = [x[np.abs(d - a) < 1.8] for a in at]
+    lo, hi = np.array([(q.min(), q.max()) if len(q) > 3 else (np.nan, np.nan) for q in band]).T
+    ok = np.isfinite(lo)
+    lo, hi = np.interp(at, at[ok], lo[ok]), np.interp(at, at[ok], hi[ok])
+    s = np.maximum(np.interp(at, *want.T) / (hi - lo), 1)
+    s = 1 + (s - 1) * (1 - smoothstep(at, want[-1, 0] - 3, want[-1, 0] + 4))
+    e = np.array([0.25, 0.5, 0.25])
+    c = 0.5 * (lo + hi)
+    for _ in range(3):
+        s, c = (np.convolve(np.pad(q, 1, "edge"), e, "valid") for q in (s, c))
+    k = np.where(d <= at[-1], np.interp(d, at, s), 1.0)
+    return i, P[i] + np.outer((k - 1) * (x - np.interp(d, at, c)) / 1000, u), {"broader_at_most": round(float(s.max()), 3)}
+
+
 def give_way(P0, P, T, side=None, rounds=24):
     """Where the change would push skin through skin that lies close by (finger beside finger) it is taken back, step by step and with a soft edge.
     ``side``: a direction per point (or 0) towards the neighbour; in the first half of the rounds only that part of the change is taken back."""
@@ -211,6 +236,13 @@ def main(a):
                     last = (lead == f"{f}_02_{s}") | (lead == f"{f}_03_{s}")
                 i, Q, rec["tips"][f"{f}_{s}"] = fuller_tip(P, last, prev, float(opt.get("tips-most", 1.3)))
                 P[i] = Q
+    if opt.get("tip"):                                           # one finger by name: middle_r:2=13,5=17,8=18.5
+        name, want = opt["tip"].split(":")
+        f, s = name.split("_")
+        i, Q, rec["tip"] = broader_tip(P, lead == f"{f}_03_{s}", lead == f"{f}_02_{s}", P[lead == f"index_01_{s}"].mean(0) - P[lead == f"pinky_01_{s}"].mean(0),
+                                       [[float(x) for x in q.split("=")] for q in want.split(",")])
+        rec["tip"]["finger"] = name
+        P[i] = Q
     p = f"m{me.rec['index']}_"
     moved = np.linalg.norm(P - P0, axis=1) > 1e-6
     rec["points_moved"], rec["volume_change_percent"] = int(moved.sum()), round(100 * (mo.signed_volume(P, T) / mo.signed_volume(P0, T) - 1), 3)

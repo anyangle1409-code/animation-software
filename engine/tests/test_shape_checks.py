@@ -264,3 +264,23 @@ def test_relief_that_is_ironed_out_is_found():
     now, mm, same = r.kept(bent(bump))["lat", "R"]
     assert 0.85 < now < 1.2 and same > 0.85 and 0.5 < mm < 2
     assert r.kept(bent(0.3 * bump))["lat", "R"][0] < 0.45
+
+
+def test_a_hole_in_the_arms_own_patch_does_not_leave_the_arm_unmeasured(body):
+    """Skin in the armpit that is labelled as trunk is missing from the arm's patch; there the outline of the whole body is the outline of the arm."""
+    C = sc.Contours(body[3]())
+    k = ("R", "upper", 0.55)
+    GH, EJ = (np.asarray(C.sk.landmark_world(C.pose0, q)) for q in ("GH_R", "EJC_R"))
+    T = C.arm_tris["R"]
+    n = (EJ - GH) / np.linalg.norm(EJ - GH)
+    c = GH + 0.55 * (EJ - GH)
+    d = C.P[T].mean(1) - c
+    side = C.sk.anatomical_right - (C.sk.anatomical_right @ n) * n
+    hole = (np.abs(d @ n) < 0.06) & (d @ side < -0.5 * np.linalg.norm(d, axis=1))
+    assert hole.any() and not hole.all()
+    C.arm_tris["R"] = T[~hole]
+    assert sc.mo.enclosing_loop(sc.mo.section_loops(C.P, C.arm_tris["R"], c, n), c, n) is None, "the patch alone has no closed outline"
+    again = C.sections(C.P, C.pose0, C.standing)
+    assert again[k][5] == pytest.approx(C.standing[k][5], rel=1e-9) and again[k][0] == pytest.approx(C.standing[k][0], abs=1e-9)
+    C.tris = C.arm_tris["R"]
+    assert k not in C.sections(C.P, C.pose0, C.standing), "without any closed outline it is still said to be unmeasured"

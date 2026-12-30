@@ -184,10 +184,24 @@ v06b stays the app testing candidate. The woman's chin (see above) waits until t
 - **Price:** eight more warnings. The hollows are shallower (right 9.6 to 7.8 mm, below the 8 mm warning line; left 11.0 to 8.8 mm); right forearm dip 3.6 mm (v09 0.1, v08b 1.9).
 - **Delivered 2026-12-30** for the owner's decision: film, picture sheet, offline comparison with v09, viewer, app package (exported file 19 / 19, viewer 17 / 17; in private app copies the swap from v06b and back gives the same tree, 58 of 60 app jobs pass, the other two also fail without the package). Private backup on its own branch; from a fresh download 81 of 81 checksums hold and the rebuilt file is identical.
 - **Seen in the pictures:** on the right the lower outer edge of the chest is less defined than in v09, because the slot beside it is gone.
-- **Found on the way:** firmness in the armpit pulls the skin of the whole upper arm along like a sleeve, about 5 mm towards the shoulder, so the skin at the bent elbow differs between versions although no setting acts there. Right elbow with the arm low, mean change of shape against v08b: v09 1.6 mm, v10 0.7 mm.
+- **Found on the way:** firmness in the armpit pulls the skin of the whole upper arm along like a sleeve, about 5 mm towards the shoulder, so the skin at the bent elbow differs between versions. (Corrected while working on v11: a setting DOES act there. Skin that has lost its standing relief, as in the crook of the elbow, takes the firmness meant for the opened armpit, `bend_open_mm` / `bend_back_mm`.) Right elbow with the arm low, mean change of shape against v08b: v09 1.6 mm, v10 0.7 mm.
 
-**Next action:** further corrections of the man's press start from v08b, as a new trial with a new name; first the points the owner names, then the remaining armpit failures (back folds, arch of the front folds, uneven opening of the right hollow)
-and the step along the upper arm.
+**Owner's decision (2026-12-30):** v10 is the new working development version, **not** approved for production. v08b and v09 stay as rollback checkpoints, v06b stays the app testing candidate.
+
+**Quality standard set by the owner (2026-12-30), valid for all further work:** imperfections are not dismissed because they are hard to see at phone size; users can turn and zoom, so every model and animation has to withstand close inspection from every angle. Anatomical accuracy, natural movement, realistic muscle definition, clean skin and professional presentation come before speed. In practice: besides the automatic checks every candidate is looked at in close-up from all round at several points of the movement, and what is found is listed.
+
+#### v11 trial, begun 2026-12-30, on v10
+
+Order given by the owner: step along both upper arms; right forearm dip; both back armpit folds; armpit depth without the double lump; lower outer chest edge; opening of the right armpit. Also: why 95 warnings, and the three incomplete measurements. No limit may be weakened; movement, skeleton, neck, trapezius, waist, grip and timing stay.
+- **Step:** it lies in the crook of the elbow, about 85 % down the upper arm, and is already in the flesh (skin within about 3 mm of it); without muscle action it stays (8.8 of 9.4 mm). The elbow folds in a sharp corner where a real one is bridged by tendon and fascia.
+- **Incomplete measurements:** the cut at 55 % of the right upper arm is not "joined to the trunk": the measuring patch has a 10 mm gap in the armpit hollow there, so the cut never closes.
+- **Forearm dip:** firmness meant for the armpit also acted in the crook of the elbow (see the correction above).
+- **Cause of the step (found later the same day):** the raised arm drags the flesh of its inner side up to 56 mm towards the shoulder, because it was tied to the bone by a thin core only; the arm gets thinner and the forearm stands out as a shelf. New in `tissue.py`, off by default: `septa` (the two sheets between the muscles, with the origins of brachialis and inner triceps head, `origins_mm`) and `tendon` (the biceps tendon, slack while standing, pulls only). With `crook_deg=0:10` (the standing crease fades as soon as the elbow bends further) the step falls from 9.8 / 9.7 to 4.6 / 4.9 mm at frame 60. Stiffer skin across the crook did not help and was removed again.
+- **Forearm dip:** `bend_flat_mm` (skin layer) gives skin that lost its relief outside the armpit a firmness of its own.
+- **Back folds:** `back_reach_m` lets the firm skin at the back end of the fold fade out softly: 64-66 degrees at frame 15 (limit 65). A narrow firm strip alone made a kink under the arm.
+- **Incomplete measurements, solved:** where the arm's own patch does not close, `Contours.sections` takes the outline of the whole body; size and forearm safeguards and all limits as before. v10 measured this way shows nothing hidden there (dent -1.3 mm, edge 7 degrees).
+- **87 to 95 warnings, v09 to v10:** 12 new, 4 gone. One of the 12 is a former failure (outline of the left upper arm), 8 crossed their limit narrowly, three are real: forearm dip, shallow right hollow, surface direction of the right arm (2.8 to 5.3).
+- **State:** the figures above are single poses, not the whole movement. Round a (settings in the private work folder) is being solved; full checks, close-ups and further rounds follow. Known and open: a small sharp point at the front end of the right armpit.
 
 ### Shoulder press, woman (engine's copy of r78, a test source)
 

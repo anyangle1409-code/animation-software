@@ -576,3 +576,39 @@ def test_the_back_end_of_the_fold_can_be_firmer_than_its_front():
     high = np.abs(y1 - y0)[:, 2]                                               # the shape; along the flat sheet skin slides freely
     assert high[k[2:10]].max() < 0.1 * high[k[24:36]].max(), "the front keeps its shape"
     assert layer().back is None
+
+
+def test_a_crease_that_fades_elsewhere_has_a_firmness_of_its_own():
+    """Skin that lost its relief in a crook takes ``bend_flat_mm``, not the value meant for the opened fold."""
+    P, T, fold = furrowed_sheet_parts()
+    layer = lambda **o: SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"bend_mm": 4.0, "fold_open_m": (0.014, 0.020), **o}, fold=fold)
+    X = P + np.array([0, 0, 0.004]) * np.cos(P[:, :1] / 0.004)
+    X[P[:, 0] == 0] += 1e-6
+    G, gone = np.tile(np.eye(3), (len(P), 1, 1)), np.zeros(len(P))
+    solve = lambda **o: layer(**o).relax(X, G, relief=gone)[0]
+    assert np.abs(solve(bend_open_mm=14.0) - solve(bend_open_mm=6.0)).max() > 2e-4, "so far the armpit's value changed this skin too"
+    a, b = solve(bend_open_mm=14.0, bend_flat_mm=8.0), solve(bend_open_mm=6.0, bend_flat_mm=8.0)
+    assert np.abs(a - b).max() < 1e-9 and np.abs(a - solve(bend_open_mm=8.0)).max() < 1e-9
+
+
+def furrowed_sheet_parts():
+    v, w = np.linspace(-0.06, 0.06, 41), np.linspace(-0.05, 0.05, 41)
+    y, x = np.meshgrid(v, w, indexing="ij")
+    P = np.column_stack([x.ravel(), y.ravel(), -0.010 * np.exp(-(x.ravel() / 0.006) ** 2)])
+    k = np.arange(len(P)).reshape(41, 41)
+    a, b, c, d = k[:-1, :-1].ravel(), k[1:, :-1].ravel(), k[1:, 1:].ravel(), k[:-1, 1:].ravel()
+    return P, np.vstack([np.column_stack([a, c, b]), np.column_stack([a, d, c])]), {"arm": k[:, 18], "trunk": k[:, 22], "rim": np.array(41)}
+
+
+def test_the_firm_skin_behind_the_fold_fades_out_and_stands_as_before():
+    P, T, fold = furrowed_sheet_parts()
+    layer = lambda **o: SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"bend_mm": 4.0, "bend_open_mm": 4.0, "bend_back_mm": 14.0, "fold_open_m": (0.014, 0.020), **o}, fold=fold)
+    assert layer().round is None
+    L = layer(back_reach_m=(0.005, 0.040))
+    q = L.round.reshape(41, 41)
+    assert q[36, 18] == 1 and q[4, 20] < 0.05, "at the back end of the fold only"
+    assert (np.diff(q[36, 22:]) <= 1e-12).all() and 0 < q[36, 30] < 1 and np.abs(np.diff(q[36, 22:])).max() < 0.25, "no edge where it ends"
+    X = P * [2.0, 1, 1]
+    G = np.tile(np.diag([2.0, 1, 1]), (len(P), 1, 1))
+    assert np.abs(L.relax(X, G)[0] - layer().relax(X, G)[0]).max() > 1e-4, "opened, it matters"
+    assert np.abs(L.relax(P + [0, 0, 1e-7], np.tile(np.eye(3), (len(P), 1, 1)))[0] - P).max() < 1e-5, "with the fold closed nothing changes"

@@ -272,3 +272,44 @@ def test_over_the_spine_the_flesh_hands_over_to_the_neck_lower_down_than_beside_
     top = lambda w: z[w > 0.5].max()
     assert abs(top(plain[0]) - top(low[0]) - 0.04) < 0.006, "over the spine"
     assert np.allclose(plain[1], low[1]) and np.allclose(plain[2], low[2]), "neither beside it nor in front"
+
+
+def arm_flesh(**options):
+    """The attachments of a synthetic right arm: a round arm of flesh along the bones."""
+    from types import SimpleNamespace
+
+    import synthetic
+    from hgpt_engine.tissue import DEFAULTS, ShoulderTissue
+    from hgpt_engine.rotations import unit
+    sk = synthetic.calibrated()
+    rest = sk.fk({})
+    L = {k: np.asarray(sk.landmark_world(rest, f"{k}_R")) for k in ("GH", "EJC", "WJC")}
+    P, T = synthetic.tube(60, 32, 0.045, float(np.linalg.norm(L["EJC"] - L["GH"])) + 0.08)
+    z = unit(L["EJC"] - L["GH"])
+    x = unit(np.cross(z, [0.0, 1.0, 0.0]))
+    P = L["GH"] - 0.02 * z + P @ np.array([x, np.cross(z, x), z])
+    lat = lt.Lattice(P, T, P.min(0) - 0.02, P.max(0) + 0.02, h=0.011)
+    me = SimpleNamespace(sk=sk, s="R", L=L, opt={**DEFAULTS, **options}, hum=float(np.linalg.norm(L["EJC"] - L["GH"])), skin_rest=P, lattice=lat, att=[],
+                         bone={b: sk.side_bone(b, "R") for b in ("upperarm", "forearm")}, t=(lat.centre - L["GH"]) @ z / np.linalg.norm(L["EJC"] - L["GH"]))
+    return me, ShoulderTissue, sk, rest, z
+
+
+def test_the_tendon_of_the_biceps_holds_its_belly_and_never_pushes():
+    me, Tissue, sk, rest, down = arm_flesh(tendon=8.0)
+    me._tendon_cord = lambda *q: Tissue._tendon_cord(me, *q)
+    hinge = np.cross(down, np.asarray(sk.forward, float))
+    Tissue._tendon(me, me.lattice, (me.L["WJC"] - me.L["EJC"]) / np.linalg.norm(me.L["WJC"] - me.L["EJC"]), hinge / np.linalg.norm(hinge))
+    (a,), P = me.att, me.att[0]["P"]
+    assert len(P) > 5 and a["bone"] == sk.side_bone("forearm", "R")
+    share = (P - me.L["GH"]) @ down / me.hum
+    assert share.min() >= 0.68 and share.max() <= 0.90 and ((P - me.L["GH"]) @ np.asarray(sk.forward, float) > 0).all(), "the lower end of the muscle in front of the bone"
+    f = Tissue._tendon_cord(me, a, rest, np.eye(4))
+    assert np.abs(f(P) - P).max() < 1e-12, "slack in the standing model"
+    towards = (a["anchor"] - P) / np.linalg.norm(a["anchor"] - P, axis=1)[:, None]
+    assert np.abs(f(P + 0.005 * towards) - (P + 0.005 * towards)).max() < 1e-12, "it does not push"
+    assert np.abs(f(P - 0.010 * towards) - P).max() < 1e-9, "flesh drawn towards the shoulder is brought back"
+
+
+def test_the_sheets_of_the_upper_arm_are_off_by_default():
+    from hgpt_engine.tissue import DEFAULTS
+    assert DEFAULTS["septa"] == 0 and DEFAULTS["tendon"] == 0, "models solved before stay as they are"

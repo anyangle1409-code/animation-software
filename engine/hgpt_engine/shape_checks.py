@@ -298,6 +298,8 @@ class Contours:
                 for f in shares:
                     c = A + f * (B - A)
                     L = mo.enclosing_loop(mo.section_loops(X, self.arm_tris[s], c, n), c, n)
+                    if L is None:                                # skin in the armpit that counts as trunk is missing from the arm's own patch: the outline of the whole body closes there
+                        L = mo.enclosing_loop(mo.section_loops(X, self.tris, c, n), c, n)
                     if L is None or self.crosses(X, self.beyond[s, part], L, c, n):
                         continue                                 # of a bent arm: the cut went on through the crease of the elbow into the other half
                     xy = resample(mo.loop_plane_coords(L, c, n, x), 0.002, closed=True)

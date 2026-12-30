@@ -33,6 +33,14 @@ DEFAULTS = {
     "trapezius_glide": 1.0, "trapezius_glide_mm": (5.0, 20.0),   # share of the ordinary stiffness in the layer between the upper trapezius and the blade (1 = grown together), and
                                            # how far above the blade's upper face that layer lies. The muscle runs from the neck to the collarbone and passes over the turning blade
     "deltoid_insertion": 0.42,             # share of the humerus above which flesh glides on the bone
+    "septa": 0.0,                          # how firmly the two sheets between the muscles of the arm (septum intermusculare mediale and laterale) tie the flesh to the shaft (0 = none, as up to v10:
+    "septa_share": (0.50, 0.95),           # then the raised arm drags the flesh of its inner side along the bone and thins it). Where they run, as shares of the humerus: from below the insertion
+    "septa_mm": (12.0, 32.0),              # of the deltoid to the condyles; and how far from the axis of the bone, for a humerus of 295 mm
+    "origins_mm": (10.0, 24.0),            # the same for the two muscles that grow from the front and the back of the lower shaft (brachialis, inner head of the triceps)
+    "tendon": 0.0,                         # how firmly the tendon of the biceps holds the lower end of its belly (0 = not, as up to v10). A tendon does not stretch: at a given bend of the elbow
+    "tendon_share": (0.68, 0.90),          # the belly ends at a given place, wherever the arm is raised to. Part of the humerus whose flesh in front of the bone counts as that end,
+    "tendon_mm": (24.0, 6.0, 30.0),        # half its width, the depth below the skin at which it begins and its thickness, for a humerus of 295 mm
+    "tuberosity_mm": 28.0,                 # where it is fixed: so far from the axis of the elbow on the radius
     "ligament_mm": 20.0, "ligament": 3.0,  # how far the ligament from the coracoid lifts the armpit floor, and how firmly it holds
     "ligament_width_mm": 22.0,             # half its width from front to back
     "ligament_deg": (50.0, 95.0),          # it tightens while the arm rises from the first to the second angle from the trunk
@@ -148,6 +156,7 @@ class ShoulderTissue:
             arm = (np.minimum(df, dh) < 0.085) & (tf < o["forearm_cut"] + 0.06) & (th > 0.3)
             return arm | (C[:, 2] > lo_z)
         cuts = [(fold["sheet"], fold["sheet_tris"])] if fold is not None else []
+        self.skin_rest = P
         self.lattice = Lattice(P, tris, lo, hi, h, o["subdivision"], keep, cuts)
         self._tag()
         self._bones()
@@ -247,6 +256,16 @@ class ShoulderTissue:
         sc = self.scale = self.hum / 0.295
         attach(b["upperarm"], rod(shaft0, L["GH"] + 0.88 * (L["EJC"] - L["GH"]), 0.010, st), o["attach"], "humerus shaft")
         attach(b["upperarm"], rod(L["EL"] - 0.012 * sc * hinge, L["EM"] + 0.012 * sc * hinge, 0.007 * sc, st), o["attach"], "elbow condyles")
+        if o["septa"]:
+            a = L["EJC"] - L["GH"]
+            side = unit(hinge - (hinge @ unit(a)) * unit(a))
+            u = np.arange(o["septa_share"][0], o["septa_share"][1], st / np.linalg.norm(a))
+            ahead = np.cross(unit(a), side)
+            ahead *= 1 if ahead @ front > 0 else -1
+            for way, reach, name in ((side, "septa_mm", "outer septum of the arm"), (-side, "septa_mm", "inner septum of the arm"), (ahead, "origins_mm", "origin of the brachialis"),
+                                     (-ahead, "origins_mm", "origin of the inner triceps head")):
+                v = np.arange(o[reach][0], o[reach][1] + 0.1, st * 1000) * sc / 1000
+                attach(b["upperarm"], (L["GH"] + u[:, None, None] * a + v[None, :, None] * way).reshape(-1, 3), o["septa"], name)
         end = L["EJC"] + 0.5 * (L["WJC"] - L["EJC"])
         attach(b["forearm"], rod(L["EJC"] - 0.013 * sc * fd - 0.021 * sc * front, L["EJC"] + 0.030 * sc * fd - 0.016 * sc * front, 0.005 * sc, st), o["attach"], "elbow tip")
         attach(b["forearm"], rod(L["EJC"] + 0.030 * sc * fd - 0.014 * sc * front, end - 0.008 * sc * hinge, 0.006 * sc, st), o["attach"], "ulna")
@@ -260,6 +279,8 @@ class ShoulderTissue:
         attach(b["scapula"], np.vstack([rod(L["AA"], L["ACL"], 0.004, st), rod(L["ACL"], L["AC"], 0.004, st)]), o["attach"], "acromion")
         attach(b["scapula"], rod(L["GC"], L["CP"], 0.005, st), o["attach"], "coracoid")
         self._ligament(lat)
+        if o["tendon"]:
+            self._tendon(lat, fd, hinge)
         # tissue squeezed between two bones that move against each other is joint space, not flesh
         node_bone = np.zeros((len(q), 4), bool)
         for a in self.att:
@@ -303,6 +324,39 @@ class ShoulderTissue:
             v = Y - top
             n = np.maximum(np.linalg.norm(v, axis=1), 1e-9)
             return top + v * np.minimum(1.0, reach / n)[:, None]
+        return cord
+
+    def _tendon(self, lat, fd, hinge):
+        """The lower end of the biceps, tied to the radius by a cord of the length it has while standing."""
+        L, o, sc = self.L, self.opt, self.hum / 0.295
+        half, deep, thick = np.array(o["tendon_mm"]) * sc / 1000
+        down = unit(L["EJC"] - L["GH"])
+        side = unit(hinge - (hinge @ down) * down)
+        ahead = np.cross(side, down)
+        ahead *= 1 if ahead @ self.sk.forward > 0 else -1
+        q, S = lat.centre, self.skin_rest
+
+        def frame(X):
+            v = X - L["GH"]
+            return v @ down / self.hum, v @ side, v @ ahead
+        u, v, f = frame(S)
+        skin = (u > 0.5) & (u < 1.0) & (f > 0) & (np.abs(v) < 0.06 * sc) & (f < 0.09 * sc)
+        cu, cv, cf = frame(q)
+        a, b = o["tendon_share"]
+        P = [i for i in np.where((cu > a) & (cu < b) & (np.abs(cv) < half) & (cf > 0.012 * sc) & (self.t > 0.5))[0]
+             if (near := skin & (np.abs(u - cu[i]) < 0.03) & (np.abs(v - cv[i]) < 0.008 * sc)).any() and deep <= f[near].max() - cf[i] < deep + thick]
+        if P:
+            root = L["EJC"] + o["tuberosity_mm"] / 1000 * sc * fd
+            self.att.append({"bone": self.bone["forearm"], "P": q[P], "W": lat.embed_point(q[P], np.array(P)), "w": np.full(len(P), o["tendon"]), "name": "biceps tendon",
+                             "cord": self._tendon_cord, "anchor": root, "rest": np.linalg.norm(q[P] - root, axis=1)})
+
+    def _tendon_cord(self, a, pose, D):
+        root = (a["anchor"][None] @ D[:3, :3].T + D[:3, 3])[0]
+
+        def cord(Y):                                             # pulls when it would have to be longer, never pushes
+            v = Y - root
+            n = np.maximum(np.linalg.norm(v, axis=1), 1e-9)
+            return root + v * np.minimum(1.0, a["rest"] / n)[:, None]
         return cord
 
     def raised_deg(self, pose):

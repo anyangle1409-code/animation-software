@@ -38,6 +38,8 @@ DEFAULTS = {
     "fold_back_at": (0.45, 0.85),              # chest, at the back it turns round a broad corner under the shoulder blade. Where along the fold, 0 = its front and 1 = its back end, this begins and is complete
     "bend_front_mm": 0.0, "front_reach_m": (0.006, 0.035), "fold_front_at": 0.12,         # the same round the front end, where chest and arm meet: pressed shut while standing, that end
                                                # would stay as a small sharp point. How firm (0 = nothing of its own), how far it reaches, which share of the fold counts as its front end
+    "fine_back_mm": 0.0, "fine_reach_m": (0.10, 0.16),        # kinks of the standing skin behind the shoulder, narrower than about six times this, stay behind when the fold opens; broader
+                                               # shapes, the muscles, keep theirs (0 = every kink is carried along). How far from the back end of the fold: fully within the first distance
     "bend_flat_mm": 0.0,                       # the same as ``bend_mm`` for skin that has lost its standing relief for another reason than the opened fold: over a stretched muscle, in the crook of a
                                                # bent joint. 0 = it takes ``bend_open_mm``, so that a value meant for the armpit also changes the elbow (as up to v10)
     "back_reach_m": (0.0, 0.0),                # the skin round the back end of the opened fold turns the corner with it: ``bend_back_mm`` holds fully within the first and fades out to the second
@@ -76,7 +78,7 @@ SHOULDER = {"bend_mm": 14.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crea
 
 
 class SkinLayer:
-    crease = pairs = across = furrow = back = round = tip = None
+    crease = pairs = across = furrow = back = round = tip = fine = None
 
     def __init__(self, P, tris, idx, w, options=None, fold=None):
         """``fold``: the hidden fold between arm and trunk of an adapted model (``hidden_fold.load_fold``), or None."""
@@ -165,6 +167,14 @@ class SkinLayer:
             self.back = s * s * (3 - 2 * s)
             if self.o["back_reach_m"][1]:
                 self.round = zone(rim[self.back[rim] > 0.5], self.o["back_reach_m"])
+        if self.o["fine_back_mm"]:
+            from scipy.sparse.linalg import spsolve
+            _, sp, _, _ = _scipy()
+            s = (self.o["fine_back_mm"] / 1000) ** 4
+            soft = spsolve((sp.diags(self.area) + s * self.L.T @ sp.diags(1 / self.area) @ self.L).tocsc(), self.area[:, None] * self.P)
+            a, b = self.o["fold_back_at"]
+            ends = rim[self.P[rim, 1] > lo + 0.5 * (a + b) * (hi - lo)]
+            self.fine = zone(ends, self.o["fine_reach_m"])[:, None] * (self.L @ soft - self.delta)
         walls = loc[np.unique(np.concatenate([fold["arm"], fold["trunk"]]))]
         t[walls[walls >= 0]] = 1
         slit = t
@@ -716,7 +726,8 @@ class SkinLayer:
         kq = np.full(len(self.T), ks0) if self.sheet is not None else None
         tau = (o["membrane_mm"] / o["slide_mm"]) ** 2
         R = polar(G)[0]
-        td = np.einsum("cij,cj->ci", G, self.delta) * (1 - u)[:, None]
+        relief0 = self.delta if self.fine is None else self.delta + self.fold_opening(X) * self.fine
+        td = np.einsum("cij,cj->ci", G, relief0) * (1 - u)[:, None]
         # membrane wants unstretched edges, turned with the flesh
         K = self.K.tocoo()
         e0 = self.P[K.row] - self.P[K.col]

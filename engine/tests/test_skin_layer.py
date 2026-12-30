@@ -625,3 +625,23 @@ def test_the_front_end_of_the_fold_can_be_rounded_without_touching_its_back():
     G = np.tile(np.diag([1.3, 1, 1]), (len(P), 1, 1))
     high = np.abs(L.relax(X, G)[0] - layer().relax(X, G)[0])[:, 2].reshape(41, 41)
     assert high[2:8].max() > 2e-4 and high[28:].max() < 0.1 * high[2:8].max()
+
+
+def test_narrow_kinks_behind_the_shoulder_stay_behind_and_broad_shapes_do_not():
+    P, T, fold = furrowed_sheet_parts()
+    side = np.exp(-((P[:, 0] - 0.5 * P[:, 0].max()) / 0.25 / P[:, 0].max()) ** 2)
+    broad = P + np.outer(0.004 * side, [0, 0, 1.0])
+    mid = np.argmin(np.linalg.norm(P - [0.5 * P[:, 0].max(), 0.6 * P[:, 1].max(), 0], axis=1))
+    kinked = broad.copy()
+    kinked[mid, 2] -= 0.002
+    o = {"bend_mm": 4.0, "bend_open_mm": 4.0, "fold_open_m": (0.001, 0.004), "fine_back_mm": 5.0, "fine_reach_m": (0.2, 0.3)}
+    w = np.ones(len(P))
+    assert SkinLayer(kinked, T, np.arange(len(P)), w, {**o, "fine_back_mm": 0.0}, fold=fold).fine is None
+    L = SkinLayer(kinked, T, np.arange(len(P)), w, o, fold=fold)
+    keeps = lambda m: np.linalg.norm((L.delta + L.fine)[m]) / np.linalg.norm(L.delta[m])
+    assert keeps(mid) < 0.3, "a kink one point wide goes"
+    near = SkinLayer(broad, T, np.arange(len(P)), w, o, fold=fold)
+    m = np.argmin(np.linalg.norm(P - [0.5 * P[:, 0].max(), -0.3 * P[:, 1].max(), 0], axis=1))
+    assert np.linalg.norm(near.fine[m]) < 0.35 * np.linalg.norm(near.delta[m]), "a broad swelling keeps its shape"
+    shut = SkinLayer(kinked, T, np.arange(len(P)), w, {**o, "fold_open_m": (0.9, 1.0)}, fold=fold)
+    assert shut.fold_opening(kinked) == 0, "nothing changes while the fold is closed, as in the standing model"

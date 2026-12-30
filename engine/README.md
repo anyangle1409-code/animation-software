@@ -59,6 +59,7 @@ python3 tools/make_exercise.py CHARACTER.json exercises/EXERCISE.json NEW_FOLDER
 python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR   # movement, dumbbell path, grip
 python3 tools/solve_tissue.py PACKAGE PROFILE ADAPTER MOTION SIDE OUT.npz        # flesh and skin; the slowest step
 python3 tools/even_seams.py CASE.json SOLVED.npz OUT.npz                         # evens the border between solved skin and rig skin
+python3 tools/close_loop.py CASE.json SOLVED.npz OUT.npz                         # shares out the small step where a repetition starts again (before even_seams)
 python3 tools/build_runtime.py CASE.json OUT.npz --only BODY                     # the form a phone plays
 python3 tools/fit_garments.py CASE.json GARMENTS.npz                             # clothes, fitted to the skin that is played
 python3 tools/build_runtime.py CASE.json OUT.npz --only OTHERS                   # clothes, hair and shoes added

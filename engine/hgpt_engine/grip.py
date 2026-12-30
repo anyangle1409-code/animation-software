@@ -523,6 +523,7 @@ class GripSolver:
 HAND_SKIN = {"bend_mm": 1.6, "bend_open_mm": 3.0, "membrane_mm": 1.5, "slide_mm": 14.0, "fold_reach_m": 0.010, "fold_open_m": (0.003, 0.012),
              "smooth_field": 3, "limit_mm": 2.5, "limit": (0.60, 1.60), "contact_reach_mm": 9.0, "contact_gap_mm": 0.15,
              "contact_rounds": 16, "crease_mm": 4.0, "crease_max_mm": 5.0, "iterations": 40}
+COLLAPSED = 0.6                         # a finger section with less than this share of its standing skin has collapsed: that answer is not used when there is a better one
 CLOSED_HAND = {"fold_reach_m": 0.0}     # v0.4: neighbouring fingers that part keep their own relief (the rule for opened folds is made for the armpit)
 SURFACE_GIVE = 0.0017                   # m, how far soft skin may lie in the metal between its points
 FLESH = ("weights", "elastic")          # how the hand's flesh follows its bones: the rig's skin weights, or solid cells around the bones
@@ -597,7 +598,7 @@ class HandSkin:
         out = None
         for m in (FLESH if how == "auto" else (how,)):
             y, w, rec = self._solve(grip, m)
-            faults = lambda r: (r["crossings"], r["too_deep"], max(r["deepest_between_points_mm"] - 1000 * CONTACT["touch"], 0))
+            faults = lambda r: (max(COLLAPSED - r["least_area_share"], 0), r["crossings"], r["too_deep"], max(r["deepest_between_points_mm"] - 1000 * CONTACT["touch"], 0))
             if out is None or faults(rec) < faults(out[2]):
                 out = y, w, rec
             if not any(faults(rec)):
@@ -648,7 +649,21 @@ class HandSkin:
         k = classify(d)
         rec.update({"crossings_flesh": len(self.layer.crossings(X)), "touching": int((k == 1).sum()), "pressed_in_2_to_4_mm": int((k == 2).sum()),
                     "too_deep": int((k == 3).sum()), "deepest_mm": round(float(-min(d.min(), 0) * 1000), 2), "moved_mm": round(float(np.linalg.norm(y - X, axis=1).max() * 1000), 2)})
+        rec["least_area_share"], rec["least_area_at"] = self.area_share(y)
         return y, self.w, rec
+
+    def area_share(self, y):
+        """(smallest skin area of a finger section, closed over standing, its name). Crossings and depth do not notice a finger that shrivelled to a blade."""
+        back = np.zeros(len(self.rest), int)
+        back[self.hand.index] = self.hand.dom
+        lead, T = back[self.idx][self.layer.T], self.layer.T
+        size = lambda P, t: np.linalg.norm(np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]), axis=1).sum()
+        out = []
+        for k, n in enumerate(self.hand.names):
+            t = T[(lead == k + 1).all(1)]
+            if len(t):
+                out.append((round(float(size(y, t) / size(self.rest[self.idx], t)), 3), n))
+        return min(out, default=(1.0, ""))
 
 
 def contact_report(hand, dh, dp):

@@ -188,6 +188,19 @@ def test_skin_of_the_closed_hand_lies_on_the_handle_and_not_in_itself(skins):
     assert np.abs(y - h.V[K.idx])[x < -0.005].max(initial=0) < 1e-4
 
 
+def test_a_finger_that_shrivels_to_a_blade_is_noticed(skins):
+    h, K = skins
+    Y = h.V[K.idx].copy()
+    assert K.area_share(Y)[0] == 1.0
+    back = np.zeros(len(h.V), int)
+    back[h.hand.index] = h.hand.dom
+    m = back[K.idx] == h.hand.names.index("ring_3") + 1
+    c = Y[m].mean(0)
+    Y[m] = c + 0.5 * (Y[m] - c)
+    share, where = K.area_share(Y)
+    assert abs(share - 0.25) < 0.01 and where == "ring_3"
+
+
 def test_elastic_hand_flesh_rests_exactly_and_follows_one_finger(skins):
     h, K = skins
     m, F = h.hand, K.flesh()

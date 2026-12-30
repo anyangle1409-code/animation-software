@@ -178,7 +178,11 @@ v06b stays the app testing candidate. The woman's chin (see above) waits until t
 
 - **Cause:** the strip beside the old crease was given softer skin (12 to 13 mm) than the rest of the opened fold (20 to 24 mm). The skin sinks into the slot behind the chest and leaves a ledge standing beside it: two lumps.
 - **Tried on single poses and dropped:** a looser hold of the skin on the flesh, laying the lips of the flesh flat (no effect), drawing the flesh taut between the lips (a web between arm and trunk), firm lips with a soft middle (a hard line at the back).
-- **In calculation:** firm strip, softer middle (right `bend_open_mm=14,crease_line_bend_mm=22`; left 20 / 16). In single poses the slot and the ledge become one hollow. Price: the corner behind the right armpit is a little sharper than in v09.
+- **Remedy:** firm strip, softer middle (right `bend_open_mm=14,crease_line_bend_mm=22`; left 20 / 16): slot and ledge become one hollow. Round a did this but left a sharp corner behind the right armpit (outline of the right upper arm 86.2 degrees, limit 45).
+- **Round b (= v10):** the same, and on the right the back end of the fold has a firmness of its own (`bend_back_mm=24`, new, off by default): that outline is 40.5 degrees again. The left side is that of round a.
+- **Checks:** 423 ok / 95 warnings / 8 failures of 526 (v09: 429 / 87 / 10), coverage incomplete as before. No longer failing: right front arch (87.0 to 59.9 degrees), outline of the left upper arm (47.8 to 44.3). Still failing: back folds (72.8 right, 72.0 left; limit 65), opening of the right hollow (0.532; limit 0.5), step along both upper arms (10.2 and 9.7 mm; limit 8), three standing checks.
+- **Price:** eight more warnings. The hollows are shallower (right 9.6 to 7.8 mm, below the 8 mm warning line; left 11.0 to 8.8 mm); right forearm dip 3.6 mm (v09 0.1, v08b 1.9).
+- **Found on the way:** firmness in the armpit pulls the skin of the whole upper arm along like a sleeve, about 5 mm towards the shoulder, so the skin at the bent elbow differs between versions although no setting acts there. Right elbow with the arm low, mean change of shape against v08b: v09 1.6 mm, v10 0.7 mm.
 
 **Next action:** further corrections of the man's press start from v08b, as a new trial with a new name; first the points the owner names, then the remaining armpit failures (back folds, arch of the front folds, uneven opening of the right hollow)
 and the step along the upper arm.

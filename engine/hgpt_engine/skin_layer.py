@@ -34,6 +34,8 @@ DEFAULTS = {
     "fold_wide_m": (0.09, 0.14),               # lies round over what is under it; pulled wide by the raised arm it is taut and sinks into the hollow between the two armpit folds.
                                                # Distance of the two walls at which this begins and at which it is complete
     "crease_line_lips_m": (0.008, 0.022),      # how far those lips reach: fully within the first, not at all beyond the second distance
+    "bend_back_mm": 0.0,                       # the same as ``bend_open_mm`` for the back end of the opened fold (0 = one value from front to back). In front the skin sinks in behind the
+    "fold_back_at": (0.45, 0.85),              # chest, at the back it turns round a broad corner under the shoulder blade. Where along the fold, 0 = its front and 1 = its back end, this begins and is complete
     "relief_squeeze": (0.0, 0.0),              # skin pushed together to the first share of its width has lost its standing relief, at the second it still has all of it (0, 0 = always kept)
     "membrane_mm": 4.0, "slide_mm": 95.0,      # distance over which stretch evens out
     "fold_reach_m": 0.034, "fold_open_m": (0.010, 0.045),
@@ -68,7 +70,7 @@ SHOULDER = {"bend_mm": 14.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crea
 
 
 class SkinLayer:
-    crease = pairs = across = furrow = None
+    crease = pairs = across = furrow = back = None
 
     def __init__(self, P, tris, idx, w, options=None, fold=None):
         """``fold``: the hidden fold between arm and trunk of an adapted model (``hidden_fold.load_fold``), or None."""
@@ -142,6 +144,11 @@ class SkinLayer:
         lo, hi = self.o["crease_reach_m"]
         d = surface_distance(self.P, self.edges, np.unique(np.concatenate(self.pairs)), 2 * hi)
         t = np.clip((hi - d) / (hi - lo), 0, 1)
+        if self.o["bend_back_mm"]:                               # models face -y
+            lo, hi = np.percentile(self.P[np.concatenate(self.pairs), 1], (2, 98))
+            a, b = self.o["fold_back_at"]
+            s = np.clip(((self.P[:, 1] - lo) / max(hi - lo, 1e-6) - a) / (b - a), 0, 1)
+            self.back = s * s * (3 - 2 * s)
         walls = loc[np.unique(np.concatenate([fold["arm"], fold["trunk"]]))]
         t[walls[walls >= 0]] = 1
         slit = t
@@ -663,6 +670,8 @@ class SkinLayer:
         lb = (o["bend_mm"] + u * (wide - o["bend_mm"])) / 1000
         if o["crease_line_bend_mm"] and self.furrow is not None:
             lb = lb + u * self.furrow * (self.line_bend(X) - wide) / 1000
+        if self.back is not None:
+            lb = lb + u * self.back * (self._by_width(X, o["bend_back_mm"], o["bend_wide_mm"]) / 1000 - lb)
 
         def still_here():                                        # relief of skin that has slid to another place: 1 = still where it belongs
             s = o["relief_slide_mm"] / 1000

@@ -556,3 +556,23 @@ def test_the_furrow_strip_can_follow_the_width_of_the_fold_too():
     assert got[0] == 15.0 and got[2] == 12.0 and got[1] == pytest.approx(13.5)
     L.o["crease_line_wide_mm"] = 0.0
     assert L.line_bend(P) == 15.0, "without a value of its own nothing changes"
+
+
+def test_the_back_end_of_the_fold_can_be_firmer_than_its_front():
+    """A furrow along y that is a hidden fold over its whole length (models face -y): the front keeps its skin, the back gets firmer skin."""
+    v, w = np.linspace(-0.06, 0.06, 41), np.linspace(-0.05, 0.05, 41)
+    y, x = np.meshgrid(v, w, indexing="ij")
+    P = np.column_stack([x.ravel(), y.ravel(), -0.010 * np.exp(-(x.ravel() / 0.006) ** 2)])
+    k = np.arange(len(P)).reshape(41, 41)
+    a, b, c, d = k[:-1, :-1].ravel(), k[1:, :-1].ravel(), k[1:, 1:].ravel(), k[:-1, 1:].ravel()
+    T, fold = np.vstack([np.column_stack([a, c, b]), np.column_stack([a, d, c])]), {"arm": k[:, 18], "trunk": k[:, 22], "rim": np.array(41)}
+    layer = lambda **o: SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"bend_mm": 4.0, "bend_open_mm": 4.0, "fold_open_m": (0.001, 0.004), **o}, fold=fold)
+    X = P * np.array([1.3, 1, 0]) + np.array([0, 0, 0.003]) * np.exp(-(P[:, :1] / 0.005) ** 2)               # opened; a strand still shows along the old line
+    G = np.tile(np.diag([1.3, 1, 1]), (len(P), 1, 1))
+    y0, same, y1 = (layer(**o).relax(X, G)[0] for o in ({}, {"bend_back_mm": 4.0}, {"bend_back_mm": 14.0}))
+    assert np.abs(same - y0).max() < 1e-12, "a value of its own, equal to the general one: nothing changes"
+    bent = lambda q, i: np.abs(np.diff(q[k[i, 14:27], 2], 2)).max()
+    assert bent(y1, 30) < 0.3 * bent(y0, 30), "smoother at the back (away from the clamped border of the sheet)"
+    high = np.abs(y1 - y0)[:, 2]                                               # the shape; along the flat sheet skin slides freely
+    assert high[k[2:10]].max() < 0.1 * high[k[24:36]].max(), "the front keeps its shape"
+    assert layer().back is None

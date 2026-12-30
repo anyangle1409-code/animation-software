@@ -3,6 +3,7 @@
 //   node viewer/movie.cjs PAGE.html PLAN.json OUT_DIR --stills   one PNG per shot and frame
 // PLAN.json: {"files": ["a.glb", "b.glb"], "names": ["v0.2", "v0.3"], "title": "...", "note": "DRAFT", "width": 1080, "height": 1100, "fps": 40, "from": 0, "to": 159,
 //             "shots": [{"angle": "front34R", "area": "body", "text": "Front, three-quarter", "frames": [0, 20, 45]}], "scale": 1}
+// "look": [turn, height] in degrees gives a shot an angle of its own under the name in "angle" (turn 0 = front, negative height = from below).
 // "names" stand under each figure; "zoom" above 1 comes closer; "frames" is only used for stills. Between two frames the viewer interpolates as it does when it plays.
 // Development only (Node, Playwright, ffmpeg); the viewer itself needs none of them.
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path"), { spawn } = require("child_process");
@@ -26,6 +27,7 @@ const { chromium } = require("playwright"), fs = require("fs"), path = require("
       h.draw(s.zoom ? 1 / s.zoom : 1); window.drawn++; const c = document.createElement("canvas"); c.width = gl.width; c.height = gl.height; c.getContext("2d").drawImage(gl, 0, 0); seen.set(k, c); return c;
     };
     window.shot = (s, f, type) => {
+      if (s.look) h.ANGLES[s.angle] = [s.angle, ...s.look];
       S.angle = s.angle; S.area = s.area || "body"; S.free = false; h.setFrame(f); S.free = false; const g = figure(s);
       t.setTransform(1, 0, 0, 1, 0, 0); t.fillStyle = "#15171b"; t.fillRect(0, 0, out.width, out.height); t.drawImage(g, 0, HEAD * K, W * K, (H - HEAD - FOOT) * K); t.scale(K, K);
       const text = (x, y, s, size, colour, align, weight) => { t.font = `${weight || 400} ${size}px "DejaVu Sans", sans-serif`; t.fillStyle = colour; t.textAlign = align; t.fillText(s, x, y); };

@@ -612,3 +612,16 @@ def test_the_firm_skin_behind_the_fold_fades_out_and_stands_as_before():
     G = np.tile(np.diag([2.0, 1, 1]), (len(P), 1, 1))
     assert np.abs(L.relax(X, G)[0] - layer().relax(X, G)[0]).max() > 1e-4, "opened, it matters"
     assert np.abs(L.relax(P + [0, 0, 1e-7], np.tile(np.eye(3), (len(P), 1, 1)))[0] - P).max() < 1e-5, "with the fold closed nothing changes"
+
+
+def test_the_front_end_of_the_fold_can_be_rounded_without_touching_its_back():
+    P, T, fold = furrowed_sheet_parts()
+    layer = lambda **o: SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"bend_mm": 4.0, "bend_open_mm": 4.0, "fold_open_m": (0.001, 0.004), **o}, fold=fold)
+    assert layer().tip is None
+    L = layer(bend_front_mm=16.0, front_reach_m=(0.005, 0.030))
+    q = L.tip.reshape(41, 41)
+    assert q[3, 18] == 1 and q[20:, 18:23].max() == 0, "models face -y: the front end only"
+    X = P * np.array([1.3, 1, 0]) + np.array([0, 0, 0.003]) * np.exp(-(P[:, :1] / 0.005) ** 2)               # opened; a strand still shows along the old line
+    G = np.tile(np.diag([1.3, 1, 1]), (len(P), 1, 1))
+    high = np.abs(L.relax(X, G)[0] - layer().relax(X, G)[0])[:, 2].reshape(41, 41)
+    assert high[2:8].max() > 2e-4 and high[28:].max() < 0.1 * high[2:8].max()

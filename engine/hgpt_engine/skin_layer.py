@@ -36,6 +36,8 @@ DEFAULTS = {
     "crease_line_lips_m": (0.008, 0.022),      # how far those lips reach: fully within the first, not at all beyond the second distance
     "bend_back_mm": 0.0,                       # the same as ``bend_open_mm`` for the back end of the opened fold (0 = one value from front to back). In front the skin sinks in behind the
     "fold_back_at": (0.45, 0.85),              # chest, at the back it turns round a broad corner under the shoulder blade. Where along the fold, 0 = its front and 1 = its back end, this begins and is complete
+    "bend_front_mm": 0.0, "front_reach_m": (0.006, 0.035), "fold_front_at": 0.12,         # the same round the front end, where chest and arm meet: pressed shut while standing, that end
+                                               # would stay as a small sharp point. How firm (0 = nothing of its own), how far it reaches, which share of the fold counts as its front end
     "bend_flat_mm": 0.0,                       # the same as ``bend_mm`` for skin that has lost its standing relief for another reason than the opened fold: over a stretched muscle, in the crook of a
                                                # bent joint. 0 = it takes ``bend_open_mm``, so that a value meant for the armpit also changes the elbow (as up to v10)
     "back_reach_m": (0.0, 0.0),                # the skin round the back end of the opened fold turns the corner with it: ``bend_back_mm`` holds fully within the first and fades out to the second
@@ -74,7 +76,7 @@ SHOULDER = {"bend_mm": 14.0, "bend_open_mm": 20.0, "crease_line_m": 0.050, "crea
 
 
 class SkinLayer:
-    crease = pairs = across = furrow = back = round = None
+    crease = pairs = across = furrow = back = round = tip = None
 
     def __init__(self, P, tris, idx, w, options=None, fold=None):
         """``fold``: the hidden fold between arm and trunk of an adapted model (``hidden_fold.load_fold``), or None."""
@@ -148,17 +150,21 @@ class SkinLayer:
         lo, hi = self.o["crease_reach_m"]
         d = surface_distance(self.P, self.edges, np.unique(np.concatenate(self.pairs)), 2 * hi)
         t = np.clip((hi - d) / (hi - lo), 0, 1)
-        if self.o["bend_back_mm"]:                               # models face -y
-            lo, hi = np.percentile(self.P[np.concatenate(self.pairs), 1], (2, 98))
+        rim = np.unique(np.concatenate(self.pairs))
+
+        def zone(ends, reach):                                   # 1 near these points of the rim, fading out along the skin
+            far = surface_distance(self.P, self.edges, ends, 2 * reach[1])
+            q = np.clip((reach[1] - far) / (reach[1] - reach[0]), 0, 1)
+            return q * q * (3 - 2 * q)
+        lo, hi = np.percentile(self.P[np.concatenate(self.pairs), 1], (2, 98))                # models face -y
+        if self.o["bend_front_mm"]:
+            self.tip = zone(rim[self.P[rim, 1] < lo + self.o["fold_front_at"] * (hi - lo)], self.o["front_reach_m"])
+        if self.o["bend_back_mm"]:
             a, b = self.o["fold_back_at"]
             s = np.clip(((self.P[:, 1] - lo) / max(hi - lo, 1e-6) - a) / (b - a), 0, 1)
             self.back = s * s * (3 - 2 * s)
-            a, b = self.o["back_reach_m"]
-            if b:
-                rim = np.unique(np.concatenate(self.pairs))
-                far = surface_distance(self.P, self.edges, rim[self.back[rim] > 0.5], 2 * b)
-                q = np.clip((b - far) / (b - a), 0, 1)
-                self.round = q * q * (3 - 2 * q)
+            if self.o["back_reach_m"][1]:
+                self.round = zone(rim[self.back[rim] > 0.5], self.o["back_reach_m"])
         walls = loc[np.unique(np.concatenate([fold["arm"], fold["trunk"]]))]
         t[walls[walls >= 0]] = 1
         slit = t
@@ -687,6 +693,8 @@ class SkinLayer:
             lb = own * lb + (1 - own) * (o["bend_mm"] + u * (o["bend_flat_mm"] - o["bend_mm"])) / 1000
         if self.round is not None:
             lb = lb + self.round * self.fold_opening(X) * np.maximum(self._by_width(X, o["bend_back_mm"], o["bend_wide_mm"]) / 1000 - lb, 0)
+        if self.tip is not None:
+            lb = lb + self.tip * self.fold_opening(X) * np.maximum(o["bend_front_mm"] / 1000 - lb, 0)
 
         def still_here():                                        # relief of skin that has slid to another place: 1 = still where it belongs
             s = o["relief_slide_mm"] / 1000

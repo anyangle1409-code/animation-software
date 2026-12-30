@@ -157,7 +157,11 @@ Owner: "the face changes dramatically in the upright position and the chin and f
 - **All checks:** 428 / 86 / **10** of 524; the same ten failures as v08. Two places changed from ok to a small warning (squeeze 2.10 at the left chest, 2.04 between left neck and shoulder; warning from 2.0), one went from warning to ok.
 - **Woman (diagnosis only, no new version):** 12.9 mm fails; the same rule with the same numbers gives 8.0 mm, still a failure. About 4 to 5 mm of it come from her own rig weights, which tie chin and jaw only about half to the head.
 
-**Next action:** the owner's judgement of v08b against v08 and v07b.
+**Owner's decision (2026-12-30):** "Make v08b the working version and keep the female paused". v08b replaces v07b as the working development version of the man's press. It is **not** visually approved and not for production;
+v06b stays the app testing candidate. The woman's chin (see above) waits until the owner starts her again. Private backup of v08b: 63 of 63 files verified by a fresh download, the file rebuilt from it is identical.
+
+**Next action:** further corrections of the man's press start from v08b, as a new trial with a new name; first the points the owner names, then the remaining armpit failures (back folds, arch of the front folds, uneven opening of the right hollow)
+and the step along the upper arm.
 
 ### Shoulder press, woman (engine's copy of r78, a test source)
 

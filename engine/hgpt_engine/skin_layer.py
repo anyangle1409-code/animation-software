@@ -29,6 +29,7 @@ DEFAULTS = {
                                                # as in v0.3), widest gap in the line, and how far beside it the crease is released
     "crease_line_bend_mm": 0.0,                # the same as ``bend_open_mm`` for the strip beside that furrow (0 = no value of its own): its folded lips carry nothing, so once it has opened
                                                # they lie flat; without this they stay as a strand between two hollows. The hidden fold itself, from which the hollow opens, keeps its shape
+    "crease_line_wide_mm": 0.0,                # takes the place of ``crease_line_bend_mm`` once the hidden fold stands wide open, as ``bend_wide_mm`` does for the rest (0 = the same value throughout)
     "bend_wide_mm": 0.0,                       # takes the place of ``bend_open_mm`` once the hidden fold stands wide open (0 = the same value throughout): just opened, its skin is slack and
     "fold_wide_m": (0.09, 0.14),               # lies round over what is under it; pulled wide by the raised arm it is taut and sinks into the hollow between the two armpit folds.
                                                # Distance of the two walls at which this begins and at which it is complete
@@ -183,14 +184,21 @@ class SkinLayer:
         """Distance between the two walls of the hidden fold (m), 0 without a fold."""
         return float(np.percentile(np.linalg.norm(X[self.pairs[0]] - X[self.pairs[1]], axis=1), 75)) if self.pairs is not None and len(self.pairs[0]) else 0.0
 
+    def _by_width(self, X, slack, wide):
+        """``slack`` while the hidden fold has only just opened, ``wide`` once it is pulled wide (0 = no value of its own)."""
+        if not wide:
+            return slack
+        lo, hi = self.o["fold_wide_m"]
+        t = float(np.clip((self.fold_width(X) - lo) / (hi - lo), 0, 1))
+        return slack + t * t * (3 - 2 * t) * (wide - slack)
+
     def open_bend(self, X):
         """``bend_open_mm`` of this pose."""
-        o = self.o
-        if not o["bend_wide_mm"]:
-            return o["bend_open_mm"]
-        lo, hi = o["fold_wide_m"]
-        t = float(np.clip((self.fold_width(X) - lo) / (hi - lo), 0, 1))
-        return o["bend_open_mm"] + t * t * (3 - 2 * t) * (o["bend_wide_mm"] - o["bend_open_mm"])
+        return self._by_width(X, self.o["bend_open_mm"], self.o["bend_wide_mm"])
+
+    def line_bend(self, X):
+        """``crease_line_bend_mm`` of this pose."""
+        return self._by_width(X, self.o["crease_line_bend_mm"], self.o["crease_line_wide_mm"])
 
     def _folds(self):
         """Pairs of skin walls that face each other closely at rest."""
@@ -654,7 +662,7 @@ class SkinLayer:
         wide = self.open_bend(X)
         lb = (o["bend_mm"] + u * (wide - o["bend_mm"])) / 1000
         if o["crease_line_bend_mm"] and self.furrow is not None:
-            lb = lb + u * self.furrow * (o["crease_line_bend_mm"] - wide) / 1000
+            lb = lb + u * self.furrow * (self.line_bend(X) - wide) / 1000
 
         def still_here():                                        # relief of skin that has slid to another place: 1 = still where it belongs
             s = o["relief_slide_mm"] / 1000

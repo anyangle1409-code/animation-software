@@ -522,6 +522,14 @@
    "blind": "where no fold forms there is nothing to measure, and the row says so"
   },
   {
+   "ids": "armpit.corner_back",
+   "measures": "sharpest inward turn between trunk and arm, seen from behind, in three cuts 2 to 5 cm behind the joint",
+   "basis": "assumption",
+   "why": "the same limit and the same reasoning as armpit.arch_*; added in v0.4 because a hard corner with a low arm was not covered by any row",
+   "sources": [],
+   "blind": "only the back; the corner in front is a natural furrow between chest and shoulder muscle and is not judged"
+  },
+  {
    "ids": "armpit.cover",
    "measures": "soft tissue over a muscle's attachment against standing",
    "basis": "assumption",

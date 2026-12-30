@@ -39,7 +39,7 @@ TABLES = {
              "skin.volume", "skin.standing_unchanged"],
     "stretch_by_area": [f"skin.stretch.{k}" for k in NAMES if k != "legs"],
     "squeeze_by_area": [f"skin.squeeze.{k}" for k in NAMES if k != "legs"],
-    "armpit": ["armpit.hollow", "armpit.web", "armpit.pinch", "armpit.hook", "armpit.gap", "armpit.ridge", "armpit.crease", "armpit.fold_front", "armpit.fold_back", "armpit.break_front", "armpit.break_back",
+    "armpit": ["armpit.hollow", "armpit.web", "armpit.pinch", "armpit.hook", "armpit.gap", "armpit.ridge", "armpit.crease", "armpit.fold_front", "armpit.fold_back", "armpit.break_front", "armpit.break_back", "armpit.corner_back",
                "armpit.cover", "armpit.jump"],
     "clothes": ["clothes.skin_through", "clothes.cuts_through_itself", "clothes.stretch", "clothes.squeeze"],
     "equipment": ["grip.contact", "grip.closed", "grip.thumb", "grip.too_deep", "grip.heads", "equipment.level", "equipment.slip", "equipment.body", "equipment.pair"],

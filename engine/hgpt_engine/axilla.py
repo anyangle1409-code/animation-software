@@ -18,6 +18,9 @@ failures are reported as they are.
 ``break_*`` has a flaw that was found with v0.4: the cuts are parallel to the line between trunk and arm, so that even two straight walls drop by 90
 degrees minus half the angle between them from cut to cut (55 degrees for an arm raised by 70), and a fold that is perfectly round can fail. The rows
 are kept with their old limits, so that all versions stay comparable. ``arch_*`` measures what was meant: how sharply the edge of a fold itself bends.
+
+``arch_back`` in turn says nothing while the arm is only just raised far enough: the back fold has no crest of its own yet, and a hard square corner between trunk
+and arm went unseen (v08b). ``corner_back`` looks at that place from behind instead, with the limit of ``arch_*``.
 """
 from __future__ import annotations
 
@@ -35,6 +38,7 @@ OFFSETS = np.round(np.arange(-0.24, 0.241, 0.04), 3)             # cuts from the
 HOLLOW_SPAN = (-0.17, 0.09)                                      # the hollow itself is looked for in this part
 RAISED_DEG = 60.0                                                # below this the walls rest on each other and are not judged
 ARCH_LEG = 0.05                                                  # the pieces of a fold's edge compared for its sharpest turn: 1.5 cm on a man
+BEHIND = (-0.06, -0.12, -0.18)                                   # cuts seen from behind: how far behind the joint (upper-arm lengths): 2, 4 and 5 cm on a man
 REACH = 0.6                                                      # both folds must end this near to the joint (upper-arm lengths); they were found up to 0.54, a breast from 0.75 on
 
 # name: (warn, fail, True if more is worse)
@@ -66,6 +70,7 @@ PLAIN = {
     "break_back": ("Back fold runs without a break", "the back fold breaks off instead of running on from back to arm", "degrees steep"),
     "arch_front": ("Edge of the front fold is an arch", "the edge of the front fold has a sharp corner instead of arching from chest to arm", "degrees within 3 cm"),
     "arch_back": ("Edge of the back fold is an arch", "the edge of the back fold has a sharp corner instead of arching from back to arm", "degrees within 3 cm"),
+    "corner_back": ("Trunk runs into the arm in a round bend, seen from behind", "trunk and arm meet in a hard corner behind the armpit", "degrees within 3 cm"),
     "cover": ("Flesh over the muscle attachments", "the skin has moved too far from, or too close to, the bone where the muscle attaches", "x standing"),
     "jump": ("The hollow opens steadily", "the hollow pops from one moment to the next", "x change"),
 }
@@ -262,6 +267,34 @@ def sharpest_turn(line, leg):
     return float(a[i]), p[k + i]
 
 
+def corner_behind(P, tris, fr, behind=BEHIND, leg=ARCH_LEG):
+    """Sharpest inward turn in degrees where trunk and arm meet, in cuts parallel to the plane of both, behind the joint; and its place in space.
+
+    Two neighbouring pieces of the outline, each ``leg`` upper-arm lengths long, are compared, as for the edge of a fold. Needs no fold, so it also works with a low arm."""
+    worst, at, k = np.nan, None, int(round(leg * fr["length"] / 0.001))
+    for d in behind:
+        c = fr["g"] + d * fr["length"] * fr["f"]
+        for loop, closed in mo.section_loops(P, tris, c, fr["f"]):
+            xy = np.column_stack([(loop - c) @ fr["q"], (loop - c) @ fr["b"]])
+            if closed:
+                xy = np.vstack([xy, xy[:1]])
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+            n = int(s[-1] / 0.001)
+            if not closed or n < 6 * k:                          # a finger or a strand is not trunk and arm
+                continue
+            t = np.linspace(0, s[-1], n, endpoint=False)
+            p = np.column_stack([np.interp(t, s, xy[:, j]) for j in range(2)])
+            u, v = p - np.roll(p, k, 0), np.roll(p, -k, 0) - p
+            a = np.degrees(np.arctan2(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0], np.einsum("ij,ij->i", u, v)))
+            q = np.roll(p, -1, 0)
+            a = -a * np.sign(np.sum(p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]))          # inward turns count, whichever way the outline runs
+            a[(np.abs(p[:, 0]) > 0.3 * fr["length"]) | (p[:, 1] < 0) | (p[:, 1] > REACH * fr["length"])] = -np.inf
+            i = int(a.argmax())
+            if np.isfinite(a[i]) and not a[i] <= worst:
+                worst, at = float(max(a[i], 0.0)), (c + p[i, 0] * fr["q"] + p[i, 1] * fr["b"]).tolist()
+    return worst, at
+
+
 def arm_radius(P, tris, fr, at=0.6):
     """Distance from the arm's axis to its skin on the armpit side, below the place where a standing model's arm joins the trunk."""
     c = fr["g"] + at * fr["length"] * fr["arm"]
@@ -326,7 +359,11 @@ def measure(P, tris, fr, arm, offsets=OFFSETS) -> dict:
                             worst, r["at"][f"break_{side}"] = e, m[side]
         r[f"break_{side}_deg"] = worst
         r[f"arch_{side}_deg"] = np.nan
+    r["corner_back_deg"] = np.nan
     if r["raised"]:
+        r["corner_back_deg"], at = corner_behind(P, tris, fr)
+        if at is not None:
+            r["at"]["corner_back"] = at
         for side, pieces in fold_lines(P, tris, fr).items():     # the same, measured along the edge itself
             a, p = max((sharpest_turn(q, ARCH_LEG * fr["length"]) for q in pieces), key=lambda q: -1.0 if np.isnan(q[0]) else q[0], default=(np.nan, None))
             r[f"arch_{side}_deg"] = a
@@ -459,7 +496,8 @@ def _moment(a):
 # row name, key of the reading, name of the limit
 KEYS = (("web", "web", "web"), ("fold_front", "fold_front_mm", "fold_mm"), ("fold_back", "fold_back_mm", "fold_mm"), ("hollow", "hollow_mm", "hollow_mm"),
         ("pinch", "pinch_deg", "pinch_deg"), ("hook", "hook_mm", "hook_mm"), ("gap", "gap_mm", "gap_mm"), ("ridge", "ridge_mm", "ridge_mm"), ("crease", "crease_mm", "crease_mm"),
-        ("break_front", "break_front_deg", "break_deg"), ("break_back", "break_back_deg", "break_deg"), ("arch_front", "arch_front_deg", "arch_deg"), ("arch_back", "arch_back_deg", "arch_deg"), ("cover", "cover", "cover"))
+        ("break_front", "break_front_deg", "break_deg"), ("break_back", "break_back_deg", "break_deg"), ("arch_front", "arch_front_deg", "arch_deg"), ("arch_back", "arch_back_deg", "arch_deg"),
+        ("corner_back", "corner_back_deg", "arch_deg"), ("cover", "cover", "cover"))
 
 
 def prepare(stage):
@@ -536,7 +574,7 @@ def check_armpit(stage, mode=FULL, step=4, subframes=1, model="", version="", wo
             lv = "fail" if (v[i] > fail if more else v[i] < fail) else ("warn" if (v[i] > warn if more else v[i] < warn) else "ok")
             at = q[i]["at"].get(name)
             cl.add(f"armpit.{name}", title, lv, cov, side=s, region={"fold_front": PARTS["front_fold"], "break_front": PARTS["front_fold"], "arch_front": PARTS["front_fold"], "fold_back": PARTS["back_fold"],
-                                                                              "break_back": PARTS["back_fold"], "arch_back": PARTS["back_fold"]}.get(name, PARTS["floor"]),
+                                                                              "break_back": PARTS["back_fold"], "arch_back": PARTS["back_fold"], "corner_back": PARTS["back_fold"]}.get(name, PARTS["floor"]),
                    frame=times[i], value=v[i], unit=unit, expected=f"up to {warn:g} (fails above {fail:g})" if more else f"at least {warn:g} (fails below {fail:g})", problem=prob, layer=layer_hint,
                    provisional=True, highlight={"points": [at]} if at else {}, note=f"arm raised {q[i]['raised_deg']:.0f} degrees from the trunk line")
         # opening: no sudden change between neighbouring moments (per frame, so that half-frames do not count double)

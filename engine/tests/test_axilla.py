@@ -161,15 +161,29 @@ def test_the_edge_of_a_round_fold_turns_evenly_and_a_corner_is_found(radius):
 
     def body(r):
         def push(q, xy):
-            m = (xy[:, 0] < -0.02) & (xy[:, 1] > 0)
+            m = (xy[:, 0] < -0.01) & (xy[:, 1] > 0)
             return np.where(m[:, None], xy + np.column_stack([0 * xy[:, 0], np.full(len(xy), min(edge(q, r), 0.045))]), xy)
         return ax.measure(*prism(lambda q: 24, step=3 * MM, length=0.17, push=push, n=160), FRAME, ARM)
     sound, corner = body(radius), body(0.0)
     want = np.degrees(0.015 / radius)
     assert sound["arch_back_deg"] == pytest.approx(want, abs=8) and verdict("arch_deg", sound["arch_back_deg"]) == "ok"
     assert corner["arch_back_deg"] == pytest.approx(104, abs=10) and verdict("arch_deg", corner["arch_back_deg"]) == "fail"
+    assert sound["corner_back_deg"] == pytest.approx(want, abs=8) and verdict("arch_deg", sound["corner_back_deg"]) == "ok"
+    assert verdict("arch_deg", corner["corner_back_deg"]) == "fail" and abs(corner["at"]["corner_back"][2]) < 0.012, "the same corner, seen from behind"
     assert abs(corner["at"]["arch_back"][2]) < 0.012 and verdict("arch_deg", corner["arch_front_deg"]) == "ok"
     assert verdict("break_deg", sound["break_back_deg"]) != "ok", "the older measure calls even the round fold too steep"
+
+
+def test_the_corner_behind_needs_no_fold():
+    """Trunk and arm without any hollow between them, as with a low arm: no edge of a fold to follow, but the corner is still there."""
+    def body(r):
+        def push(q, xy):
+            e = max(abs(q) - 0.0, 0) * 1.4 if r == 0 else np.sqrt(r * r + (1.4 * q) ** 2) - r
+            return np.where((xy[:, 1] > 0)[:, None], xy + [0, min(e, 0.045)], xy)
+        return ax.measure(*prism(lambda q: 0, step=3 * MM, length=0.17, push=push, n=160), FRAME, ARM)
+    hard, soft = body(0.0), body(0.06)
+    assert np.isnan(hard["arch_back_deg"]) and verdict("arch_deg", hard["corner_back_deg"]) == "fail"
+    assert verdict("arch_deg", soft["corner_back_deg"]) == "ok"
 
 
 def test_a_change_over_to_another_fold_is_not_a_corner_but_a_break_is():

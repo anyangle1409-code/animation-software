@@ -525,3 +525,15 @@ def test_opened_skin_is_stiffer_while_slack_than_when_pulled_wide():
     assert got[0] == 17.0 and got[2] == 14.0 and got[1] == pytest.approx(15.5)
     L.o["bend_wide_mm"] = 0.0
     assert L.open_bend(P) == 17.0, "without a value of its own nothing changes"
+
+
+def test_the_furrow_strip_can_follow_the_width_of_the_fold_too():
+    P, T, _ = tube_layer()
+    L = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {"crease_line_bend_mm": 15.0, "crease_line_wide_mm": 12.0, "fold_wide_m": (0.19, 0.26)})
+    got = []
+    for d in (0.16, 0.225, 0.28):
+        L.fold_width = lambda X, d=d: d
+        got.append(L.line_bend(P))
+    assert got[0] == 15.0 and got[2] == 12.0 and got[1] == pytest.approx(13.5)
+    L.o["crease_line_wide_mm"] = 0.0
+    assert L.line_bend(P) == 15.0, "without a value of its own nothing changes"

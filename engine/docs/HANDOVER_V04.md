@@ -160,6 +160,24 @@ Owner: "the face changes dramatically in the upright position and the chin and f
 **Owner's decision (2026-12-30):** "Make v08b the working version and keep the female paused". v08b replaces v07b as the working development version of the man's press. It is **not** visually approved and not for production;
 v06b stays the app testing candidate. The woman's chin (see above) waits until the owner starts her again. Private backup of v08b: 63 of 63 files verified by a fresh download, the file rebuilt from it is identical.
 
+#### v09 trial (2026-12-30), not approved; v08b stays the working version
+
+- **Owner's request:** "start on the armpit folds". One change against v08b: the skin along the armpit folds. Model, movement, hands, face and pictures are the same.
+- **Cause of the sharp corner behind the armpit:** the skin of the opened fold was too soft there. The switch from "just opened" to "pulled wide" (`fold_wide_m` 0.10:0.135) was always fully on in this press, because the
+  opened fold is about 160 mm wide with low arms and 280 mm at the top. Now 0.19:0.26, with firmer skin while the arms are low (right `bend_open_mm=24,bend_wide_mm=15,crease_line_bend_mm=13`; left 20 / 14 / 12; both `crease_line_wide_mm=12`).
+- **New check** `armpit.corner_back` (limits 60 / 85 degrees, those of the front arch): left about 60 in v08b, 43.7 in v09; right about 30, now 23.9.
+- **Solver:** a spot that cannot be kept apart is spared locally; before, the stretch limit was dropped for the whole side of that pose.
+- **Checks:** 429 ok / 87 warnings / 10 failures of 526 (v08b 428 / 86 / 10 of 524). No limit was changed. Gone: arch of the left front fold (123.7 degrees, now a warning). New: outline of the left upper arm at frame 10, 47.8 degrees
+  (limit 45; v08b 44.8, just below it). Worse: uneven opening of the right hollow 0.68 (v08b 0.59, limit 0.5). Still failing: both back folds (71.9 and 72.1, limit 65), arch of the right front fold (87.0, limit 85), step along both upper arms (10.1 and 9.8 mm, limit 8),
+  and the three standing checks that record the deliberate change of waist and shoulder blades. Coverage INCOMPLETE: three contour checks did not examine everything.
+- **To the eye** the change is modest: the corner behind the armpit is rounder; from the front nearly nothing changes.
+
+#### v10 trial, begun 2026-12-30: the double lump at the front of the armpit
+
+- **Cause:** the strip beside the old crease was given softer skin (12 to 13 mm) than the rest of the opened fold (20 to 24 mm). The skin sinks into the slot behind the chest and leaves a ledge standing beside it: two lumps.
+- **Tried on single poses and dropped:** a looser hold of the skin on the flesh, laying the lips of the flesh flat (no effect), drawing the flesh taut between the lips (a web between arm and trunk), firm lips with a soft middle (a hard line at the back).
+- **In calculation:** firm strip, softer middle (right `bend_open_mm=14,crease_line_bend_mm=22`; left 20 / 16). In single poses the slot and the ledge become one hollow. Price: the corner behind the right armpit is a little sharper than in v09.
+
 **Next action:** further corrections of the man's press start from v08b, as a new trial with a new name; first the points the owner names, then the remaining armpit failures (back folds, arch of the front folds, uneven opening of the right hollow)
 and the step along the upper arm.
 

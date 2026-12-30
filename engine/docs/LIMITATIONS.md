@@ -18,6 +18,7 @@ Status: **DRAFT.** A failure stays a failure and a warning stays a warning until
 - Behind the shoulder a soft crease remains with the arms at the top.
 - At the inside of the bent elbow real skin tucks into a fold. The mesh has no fold there, so its skin only bunches up (v06b: up to 7.8 times over one centimetre; v07 trial: 4.06 at one place; the limit is 4). The check stays failed.
 - In the v08 trial the right armpit hollow opens unevenly for a moment at the start of the lift (0.59 per frame, limit 0.5). The skin there moves as evenly as in v07b (at most 1.0 mm change of speed per frame).
+- With raised arms the skin under the chin moved up to 17.6 mm against the skull in v07b and v08, so the chin looked short. In v08b it is 4.85 mm at the throat (limit 6, warning from 3). In the woman's test press the fault is still there (12.9 mm).
 - With the arm hanging, skin deep in the closed armpit can lie tangled. It is hidden between arm and trunk, but the check counts it and it can flicker at the edge of the fold.
 - Half-way up a step of 10 to 11 mm runs along the upper arm; the limit is 8.
 - Hips and knees use the skin of the rig, turned about the joints, without solved flesh: thigh and calf, belly and thigh meet in the fold, but nothing bulges out sideways. In the deadlift skin still crosses itself deep between thighs and pubis, under the shorts.

@@ -146,7 +146,18 @@ All checks of the played form: 429 / 84 / **10** of 523 (v07b 22, v07 12 failure
   opens by 0.59 per frame at frame 12.5 (0.5); step along the arm 10.0 / 9.8 mm (8), as in every version; three standing checks because of the accepted waist and the softened back.
 - **Still seen:** faint picture lines in and below the armpits (in the source picture).
 
-**Next action:** the owner's judgement of v08 against v07b.
+#### v08b trial (2026-12-30), not approved; v06b stays the app test candidate
+
+Owner: "the face changes dramatically in the upright position and the chin and face become smaller", on man and woman. Everything except the skin at the front of the neck is v08.
+
+- **Cause:** the head does not move against its bone. The solved flesh of the shoulders reached up to the chin; when the girdle rises it pushed the skin under the chin up by up to 17.6 mm and swallowed the jaw line. No check saw it: that skin is hardly stretched.
+- **Fix:** `throat_lower_m`, `throat_deg`, `throat_width_m` (tissue.py): at the front of the neck the solved flesh hands over lower, sides and nape stay. v08b: `throat_lower_m=0.045,throat_deg=20:120,throat_width_m=0.09:0.14`, applied with
+  `tools/hand_over.py` to the solved skins of v08. A more abrupt border (0.08, 60:110, 0.07:0.11) crumples the side of the neck. Off by default; use it in every new solve that reaches the neck.
+- **New check** `face.follows_the_skull` (limits 3 / 6 mm, an assumption): v07b 16.8 and v08 16.8 mm fail; v08b 4.85 mm, a warning, at the lowest edge of the examined area on the throat.
+- **All checks:** 428 / 86 / **10** of 524; the same ten failures as v08. Two places changed from ok to a small warning (squeeze 2.10 at the left chest, 2.04 between left neck and shoulder; warning from 2.0), one went from warning to ok.
+- **Woman (diagnosis only, no new version):** 12.9 mm fails; the same rule with the same numbers gives 8.0 mm, still a failure. About 4 to 5 mm of it come from her own rig weights, which tie chin and jaw only about half to the head.
+
+**Next action:** the owner's judgement of v08b against v08 and v07b.
 
 ### Shoulder press, woman (engine's copy of r78, a test source)
 

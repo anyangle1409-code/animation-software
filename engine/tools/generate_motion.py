@@ -2,9 +2,11 @@
 
     python3 tools/generate_motion.py PACKAGE PROFILE ADAPTER EXERCISE.json OUT_DIR [--grips keep|solve] [--hands DIR] [--solver v04|v03] [--prior GUIDE.json]
         [--load 0..1] [--clearance yes|no] [--joints-of PACKAGE]
+        [--hand-skin NAME=VALUE,...]
 
 ``--hands``: take the closed hands from the folder of another exercise of the same model with the same dumbbell instead of solving them again.
 ``--joints-of``: the model this one was reshaped from (tools/soften_model.py): the finger joints are found from its skin, so that fuller fingertips do not move them.
+``--hand-skin``: settings of the closed hand's skin that differ from the engine's, for instance area_limit=0.6:1.6,area_gain=300,bend_mm=2.6 against crushed webs between fingers.
 An exercise that moves the legs (``"legs": "planted"``) needs a profile with leg landmarks (tools/add_leg_landmarks.py).
 
 ``--solver``: v04 (default) finds the finger joints from the hand's own skin, closes the fingers until the flesh on the handle stops them, takes digits
@@ -39,7 +41,8 @@ from hgpt_engine.balance import Balance                            # noqa: E402
 from hgpt_engine.clearance import Clearance                    # noqa: E402
 from hgpt_engine.deform import ModelPackage                        # noqa: E402
 from hgpt_engine.girdle import GirdleSolver                        # noqa: E402
-from hgpt_engine.grip import CLOSED_HAND, POWER_GRIP, GripSolver, HandModel, HandSkin, contact_report  # noqa: E402
+from hgpt_engine.skin_layer import DEFAULTS                            # noqa: E402
+from hgpt_engine.grip import CLOSED_HAND, HAND_SKIN, POWER_GRIP, GripSolver, HandModel, HandSkin, contact_report  # noqa: E402
 from hgpt_engine.legs import LegChain                              # noqa: E402
 from hgpt_engine.moves import generator, load_definition           # noqa: E402
 from hgpt_engine.ownership import make_evaluator                   # noqa: E402
@@ -65,6 +68,9 @@ HANDS = {"v04": ("skin", POWER_GRIP, CLOSED_HAND, "elastic"), "v03": ("rig", Non
 def solve_hand(args):
     pkg_dir, profile, adapter, exercise, out, side, keep, prior, version, *more = args
     joints, how_to_grip, skin, flesh = HANDS[version]
+    if len(more) > 1 and more[1]:
+        from solve_tissue import settings
+        skin = {**(skin or {}), **settings(more[1], {**DEFAULTS, **HAND_SKIN})}
     sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, prior, version)
     d = load_definition(exercise)
     e = next(q for q in d["equipment"] if q["hand"] == side)
@@ -139,7 +145,7 @@ def main(a):
         take_hands(Path(opt["hands"]), Path(out), d.get("equipment", []))
     elif held:
         with ProcessPoolExecutor(2) as ex:
-            for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior"), version, opt.get("joints-of")) for s in held]):
+            for side, rec in ex.map(solve_hand, [(pkg_dir, profile, adapter, exercise, out, s, opt.get("grips") == "keep", opt.get("prior"), version, opt.get("joints-of"), opt.get("hand-skin")) for s in held]):
                 print(side, json.dumps(rec), flush=True)
     load = float(opt.get("load", d.get("girdle_load", 0)))
     sk, pkg, cfg, ev, ch = setup(pkg_dir, profile, adapter, opt.get("prior"), version, load)

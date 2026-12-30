@@ -199,6 +199,12 @@ def _compress(D, tolerance_mm, max_shapes):
     return moved, V.astype(np.float32).astype(float), W.astype(np.float32).astype(float)
 
 
+def runs_round(index, n):
+    """Does the last of ``n`` distinct poses lead straight to the first (True), or does the movement go back the way it came (False)?"""
+    q = np.asarray(index)
+    return n > 2 and bool(((q[:-1] == n - 1) & (q[1:] == 0)).any())
+
+
 def within_unit_range(curve, shapes, turns):
     """The same movement with every shape weight between 0 and 1: (curve, shapes, turns), exactly the same surface at every moment.
 
@@ -233,7 +239,7 @@ def build_mesh(stage, mesh, reps, index, options=None):
         want.append(X)
         D.append(rest_delta(r.matrices(S[f]), X, base)[0])
     raw = np.stack(D)
-    D = smooth_in_time(raw, n, o["sigma"])
+    D = smooth_in_time(raw, n, o["sigma"], runs_round(index, n))
     r.report = {"mesh": mesh.name, "distinct_poses": n, "vertices_reduced_to_four_bones": int(((mesh.w > 0).sum(1) > 4).sum())}
     idx = np.array(index)
     r.vertices, r.shapes, W = _compress(D, o["tolerance_mm"], o["max_shapes"])

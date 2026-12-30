@@ -98,18 +98,23 @@ class GarmentResult:
         return self.at(name, a) if u < 1e-9 else self.at(name, a) * (1 - u) + self.at(name, a + 1) * u
 
 
-def smooth_in_time(D, period_frames, sigma=1.1):
-    """Gaussian smoothing over consecutive poses, exact for straight-line change; the ends are held (rests of the press)."""
+def smooth_in_time(D, period_frames, sigma=1.1, loop=False):
+    """Gaussian smoothing over consecutive poses, exact for straight-line change.
+
+    ``loop``: the last pose is followed by the first (a lowering that differs from the lift). Otherwise the poses run from one rest to the other and back the same way.
+    """
     if sigma <= 0 or len(D) < 3:
         return D
     r = int(np.ceil(3 * sigma))
     k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
     k /= k.sum()
     n = len(D)
-    # D holds rack ... lockout; the lift is mirrored in time by the lowering, so reflect at both ends
     idx = np.arange(-r, n + r)
-    idx = np.abs(idx)
-    idx = np.where(idx > n - 1, 2 * (n - 1) - idx, idx)
+    if loop:
+        idx = idx % n
+    else:                                                        # rack ... lockout; the lift is mirrored in time by the lowering, so reflect at both ends
+        idx = np.abs(idx)
+        idx = np.where(idx > n - 1, 2 * (n - 1) - idx, idx)
     E = D[idx]
     return np.stack([np.tensordot(k, E[i:i + 2 * r + 1], axes=(0, 0)) for i in range(n)])
 

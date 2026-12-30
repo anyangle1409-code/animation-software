@@ -171,6 +171,8 @@ v06b stays the app testing candidate. The woman's chin (see above) waits until t
   (limit 45; v08b 44.8, just below it). Worse: uneven opening of the right hollow 0.68 (v08b 0.59, limit 0.5). Still failing: both back folds (71.9 and 72.1, limit 65), arch of the right front fold (87.0, limit 85), step along both upper arms (10.1 and 9.8 mm, limit 8),
   and the three standing checks that record the deliberate change of waist and shoulder blades. Coverage INCOMPLETE: three contour checks did not examine everything.
 - **To the eye** the change is modest: the corner behind the armpit is rounder; from the front nearly nothing changes.
+- **App package and backup:** swap from v06b and back gives exactly the v06b app; loads, turns and plays offline in the isolated copy; `coach-docs` and `moves-database` fail there, as they do without the patch. Private backup: 73 of 73 files verified by a
+  fresh download, the file rebuilt from it is identical. Not tested on a real iPhone.
 
 #### v10 trial, begun 2026-12-30: the double lump at the front of the armpit
 

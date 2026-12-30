@@ -129,7 +129,24 @@ All checks of the played form: 387 / 114 / **22** of 523 (v06b 20, v07 12 failur
 - **Still seen:** carved lines under the shoulder blades (source sculpt; the owner has not decided), a bump behind the upper arm at the top, small lumps on the biceps, faint picture lines in the right armpit, slim fingertips.
 - **App package:** same player and contract; exchange with v06b tested both ways. Phone copy 19.8 MB (v06b 15.1 MB): 80 distinct poses instead of 30.
 
-**Next action:** the owner's judgement of neck, trapezius and armpits in v07b. Then the squeezed chest skin at the top, and only then anything else.
+#### v08 trial (2026-12-30), not approved; v06b stays the app test candidate
+
+Same skeleton, movement, timing and dumbbell path as v07b. New copy of the body (`tools/soften_model.py`, `tools/soften_picture.py`), new skin of shoulders and hands. No threshold changed.
+All checks of the played form: 429 / 84 / **10** of 523 (v07b 22, v07 12 failures), three contour checks not fully examined.
+
+- **Why v07b rose from 12 to 22:** the skin solver limited only the length of edges. In the small hollow by the collarbone triangles kept their edges and collapsed to a fifth of their area; the stiffer armpit settings of
+  v07b pushed more skin there. `area_limit` 0.6:1.6 with `area_gain` 300 limits the whole triangle: chest 5.5x to 1.9x, left shoulder 5.8x to 1.8x, right elbow 4.3x to 2.2x, left forearm 4.3x to 2.4x.
+- **Settings:** right `bend_open_mm` 17, `bend_wide_mm` 15, `fold_wide_m` 0.10:0.135, `crease_line_bend_mm` 12; left 14 and 12. Softer (4) crumples the skin beside the hollow, stiffer (28) flattens it.
+- **Hands** (`generate_motion.py --hand-skin`): left `area_limit=0.6:1.6,area_gain=300,bend_mm=2.6`, right `area_limit=0.6:1.6,area_gain=100,bend_mm=2.2,slide_mm=10`. The setting of the left hand made the right little finger
+  collapse although nothing crossed; `faults()` now reports such a finger (`COLLAPSED`). Always read it before a hand is used. The settings are therefore options, not new defaults.
+- **Hollow at the top (frame 44):** left 8.2 to 16.5 mm, right 13.8 to 13.6 mm (v07 16.3 / 19.0). The right one has a cleaner fold, not more depth.
+- **Bump behind the upper arm:** it was the nape seen past the arm in the side view, 5 to 6 mm further back than in v07; back to v07. The broad rounding below it is the shoulder blade: it stays the same with all muscle
+  shortening switched off, so it follows the skeleton.
+- **Failures (10):** back folds right 73 / left 75 degrees (65; straight walls alone measure most of that); front-fold arch right 93 (v07b 121), left 124 (v07b 93, worse with the deeper hollow; limit 85); **new:** right hollow
+  opens by 0.59 per frame at frame 12.5 (0.5); step along the arm 10.0 / 9.8 mm (8), as in every version; three standing checks because of the accepted waist and the softened back.
+- **Still seen:** faint picture lines in and below the armpits (in the source picture).
+
+**Next action:** the owner's judgement of v08 against v07b.
 
 ### Shoulder press, woman (engine's copy of r78, a test source)
 

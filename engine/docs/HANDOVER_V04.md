@@ -110,6 +110,27 @@ arm touches the trunk there, as in v06b). Exported file 19 / 0 / 0, viewer 17 / 
 - **Still seen:** carved lines under the shoulder blades (in the source sculpt, unchanged), a fainter crease behind the left shoulder, a bump behind the upper arm at the top, small lumps on the biceps beside the bent
   elbow, faint picture lines in the right armpit, a small pointed skin edge under the right arm from behind, slim fingertips.
 
+#### v07b trial (2026-12-30), not approved; v06b stays the app test candidate
+
+Same body as v07 (the owner accepted the slimmer waist), new shoulder-girdle movement (`standing_dumbbell_shoulder_press_v6.json`), hands and dumbbells on the path of version 5.
+All checks of the played form: 387 / 114 / **22** of 523 (v06b 20, v07 12 failures), three contour checks not fully examined. Exported file 19 / 0 / 0, viewer 17 / 0 / 0, complete. No threshold changed.
+
+- **Neck and trapezius (owner's finding):** the crest of the trapezius was carried down by the turning blade and the solved area ended at the base of the neck. Now the girdle is loaded (`girdle_load`; published loaded-arm
+  shoulder lift, not measured for a dumbbell press), the upper trapezius glides over the blade (`trapezius_glide`) and the solved area reaches further up. The shoulders sit 5 to 9 mm higher, mostly from the bottom on, so the
+  extra rise during the press itself is small.
+- **Strand in the left armpit:** gone in the pictures (`crease_line_bend_mm`). The arch check there still reads 93 degrees (v07 110.6, limit 85).
+- **Bump under the right armpit (new in v07):** `bend_open_mm` 14 was too soft, `even_seams` added a point. Now 17, and evening may not leave a point. Price: a shallower hollow (single poses, right 14.3 to 11.4 mm at frame 13,
+  17.3 to 12.8 mm at frame 44) and more skin squeezed at the chest.
+- **Jump where the repetition starts again:** `smooth_in_time` took the lowering for a mirror of the lift. It now runs round when the poses do; `close_loop.py` shares out what the solver leaves. 3.6 mm to 0.6 mm per frame and frame.
+  `fit_garments.py` still calls it for a mirrored movement; no fabric moves in this exercise. To be changed before clothes are fitted to a loaded movement.
+- **Failures:** skin squeezed: chest 5.5x / 5.4x, side of the left shoulder 5.8x, right elbow 4.26x, left forearm 4.26x (limit 4); skin stretched: right hand 2.21x, left front fold 2.25x, left armpit 2.27x (2.2); web on the
+  right 2.23 (2.2); folds 67 / 73 / 75 degrees (65); front-fold arch right 121, left 93 degrees (85); ridges left 69.7 mm (60); left hollow opens 0.57 per frame (0.5); arm step 10.5 / 9.9 mm (8); left upper arm outline
+  45.2 degrees (45); three standing checks because of the accepted waist. The flagged places at the chest, left shoulder and both armpits were looked at in the viewer: nothing visible there.
+- **Still seen:** carved lines under the shoulder blades (source sculpt; the owner has not decided), a bump behind the upper arm at the top, small lumps on the biceps, faint picture lines in the right armpit, slim fingertips.
+- **App package:** same player and contract; exchange with v06b tested both ways. Phone copy 19.8 MB (v06b 15.1 MB): 80 distinct poses instead of 30.
+
+**Next action:** the owner's judgement of neck, trapezius and armpits in v07b. Then the squeezed chest skin at the top, and only then anything else.
+
 ### Shoulder press, woman (engine's copy of r78, a test source)
 
 | Check | ok / warning / failure |

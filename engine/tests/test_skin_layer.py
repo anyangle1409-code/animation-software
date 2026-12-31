@@ -627,6 +627,18 @@ def test_the_front_end_of_the_fold_can_be_rounded_without_touching_its_back():
     assert high[2:8].max() > 2e-4 and high[28:].max() < 0.1 * high[2:8].max()
 
 
+def test_the_back_end_of_the_fold_keeps_its_own_rounding_when_it_stands_wide_open():
+    P, T, fold = furrowed_sheet_parts()
+    X = P * np.array([1.3, 1, 0]) + np.array([0, 0, 0.003]) * np.exp(-(P[:, :1] / 0.005) ** 2)
+    G = np.tile(np.diag([1.3, 1, 1]), (len(P), 1, 1))
+    o = {"bend_mm": 4.0, "bend_open_mm": 4.0, "bend_wide_mm": 4.0, "bend_back_mm": 16.0, "fold_open_m": (0.001, 0.004), "fold_wide_m": (0.0001, 0.0002)}
+    run = lambda **k: SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)), {**o, **k}, fold=fold).relax(X, G)[0]
+    old, new = run(), run(bend_back_wide_mm=16.0)
+    assert np.allclose(old, run(bend_back_wide_mm=4.0)), "without a value of its own it takes that of the rest"
+    moved = np.abs(new - old)[:, 2].reshape(41, 41)
+    assert moved[28:].max() > 2e-4 and moved[:12].max() < 0.1 * moved[28:].max(), "the back end only"
+
+
 def test_narrow_kinks_behind_the_shoulder_stay_behind_and_broad_shapes_do_not():
     P, T, fold = furrowed_sheet_parts()
     side = np.exp(-((P[:, 0] - 0.5 * P[:, 0].max()) / 0.25 / P[:, 0].max()) ** 2)

@@ -35,6 +35,7 @@ DEFAULTS = {
                                                # Distance of the two walls at which this begins and at which it is complete
     "crease_line_lips_m": (0.008, 0.022),      # how far those lips reach: fully within the first, not at all beyond the second distance
     "bend_back_mm": 0.0,                       # the same as ``bend_open_mm`` for the back end of the opened fold (0 = one value from front to back). In front the skin sinks in behind the
+    "bend_back_wide_mm": 0.0,                  # takes the place of ``bend_back_mm`` once the hidden fold stands wide open (0 = ``bend_wide_mm``, as for the rest): too small a value leaves a pit at that corner
     "fold_back_at": (0.45, 0.85),              # chest, at the back it turns round a broad corner under the shoulder blade. Where along the fold, 0 = its front and 1 = its back end, this begins and is complete
     "bend_front_mm": 0.0, "front_reach_m": (0.006, 0.035), "fold_front_at": 0.12,         # the same round the front end, where chest and arm meet: pressed shut while standing, that end
                                                # would stay as a small sharp point. How firm (0 = nothing of its own), how far it reaches, which share of the fold counts as its front end
@@ -700,12 +701,12 @@ class SkinLayer:
         if o["crease_line_bend_mm"] and self.furrow is not None:
             lb = lb + u * self.furrow * (self.line_bend(X) - wide) / 1000
         if self.back is not None:
-            lb = lb + u * self.back * (self._by_width(X, o["bend_back_mm"], o["bend_wide_mm"]) / 1000 - lb)
+            lb = lb + u * self.back * (self._by_width(X, o["bend_back_mm"], o["bend_back_wide_mm"] or o["bend_wide_mm"]) / 1000 - lb)
         if o["bend_flat_mm"] and fold is not None:               # what the fold has opened keeps the values above, the rest of the flattened skin has its own
             own = np.clip(fold / np.maximum(u, 1e-9), 0, 1)
             lb = own * lb + (1 - own) * (o["bend_mm"] + u * (o["bend_flat_mm"] - o["bend_mm"])) / 1000
         if self.round is not None:
-            lb = lb + self.round * self.fold_opening(X) * np.maximum(self._by_width(X, o["bend_back_mm"], o["bend_wide_mm"]) / 1000 - lb, 0)
+            lb = lb + self.round * self.fold_opening(X) * np.maximum(self._by_width(X, o["bend_back_mm"], o["bend_back_wide_mm"] or o["bend_wide_mm"]) / 1000 - lb, 0)
         if self.tip is not None:
             lb = lb + self.tip * self.fold_opening(X) * np.maximum(o["bend_front_mm"] / 1000 - lb, 0)
 

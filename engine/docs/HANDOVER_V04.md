@@ -201,7 +201,12 @@ Order given by the owner: step along both upper arms; right forearm dip; both ba
 - **Back folds:** `back_reach_m` lets the firm skin at the back end of the fold fade out softly: 64-66 degrees at frame 15 (limit 65). A narrow firm strip alone made a kink under the arm.
 - **Incomplete measurements, solved:** where the arm's own patch does not close, `Contours.sections` takes the outline of the whole body; size and forearm safeguards and all limits as before. v10 measured this way shows nothing hidden there (dent -1.3 mm, edge 7 degrees).
 - **87 to 95 warnings, v09 to v10:** 12 new, 4 gone. One of the 12 is a former failure (outline of the left upper arm), 8 crossed their limit narrowly, three are real: forearm dip, shallow right hollow, surface direction of the right arm (2.8 to 5.3).
-- **State:** the figures above are single poses, not the whole movement. Round a (settings in the private work folder) is being solved; full checks, close-ups and further rounds follow. Known and open: a small sharp point at the front end of the right armpit.
+- **Sharp point at the front of the right armpit** (added by the owner): the pressed-shut fold of the standing model stays folded at its front end. `bend_front_mm` / `front_reach_m` / `fold_front_at` round that end only: tightest radius at frame 15 from 1.5 mm (v10) to 27 mm (single pose).
+- **Pinched lines behind both shoulders** (added by the owner): narrow kinks of the standing model that travel with the skin, not squeezing. `fine_back_mm` / `fine_reach_m` let shapes narrower than the length fade as the fold opens; broad muscle shapes stay.
+- **Small jagged marks inside the raised arms** (also in v10): the finishing step spread groups of close points flat. `spots_keep=1` leaves them as solved once the fold is open.
+- **Pit at the back end of the right armpit, half-way up** (also in v10, sharper in round e): once the fold stood wide open the back end lost its own rounding. `bend_back_wide_mm` gives it a value for that state.
+- **Round a, whole movement, complete coverage:** 430 ok / 90 warnings / 6 failures of 526 (v10 measured the same way: 423 / 95 / 8). Gone: step along both arms, uneven opening on the right, forearm dip. Left: back folds 66.3 / 70.1 degrees (65), edge in the outline of the left upper arm 47.3 (45), the three standing checks.
+- **Rounds b to e** were stopped on purpose, each replaced by a better one. Round f holds all of the above; its settings and results are in the private work folder.
 
 ### Shoulder press, woman (engine's copy of r78, a test source)
 

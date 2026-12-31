@@ -206,7 +206,12 @@ Order given by the owner: step along both upper arms; right forearm dip; both ba
 - **Small jagged marks inside the raised arms** (also in v10): the finishing step spread groups of close points flat. `spots_keep=1` leaves them as solved once the fold is open.
 - **Pit at the back end of the right armpit, half-way up** (also in v10, sharper in round e): once the fold stood wide open the back end lost its own rounding. `bend_back_wide_mm` gives it a value for that state.
 - **Round a, whole movement, complete coverage:** 430 ok / 90 warnings / 6 failures of 526 (v10 measured the same way: 423 / 95 / 8). Gone: step along both arms, uneven opening on the right, forearm dip. Left: back folds 66.3 / 70.1 degrees (65), edge in the outline of the left upper arm 47.3 (45), the three standing checks.
-- **Rounds b to e** were stopped on purpose, each replaced by a better one. Round f holds all of the above; its settings and results are in the private work folder.
+- **Rounds b to f** were stopped on purpose, each replaced by a better one.
+- **Pit at the back end of the right armpit** (about frame 28, also in v10): wide open, that end fell back to `bend_wide_mm`. `bend_back_wide_mm` (new) gives it a value of its own; depth stays, the pit goes. The left side has no pit.
+- **Round g, whole movement, complete coverage:** 402 ok / 113 warnings / 11 failures: rejected, not delivered. Arm steps, forearm dip, hollow depth and left back fold were good; new failures: skin stretched 3.1 / 2.3 / 2.3 times (right armpit, both shoulder blades), right front fold 109 degrees, left shoulder blade with 25 % of its definition at the top.
+- **Causes of round g's failures,** found by switching settings off one at a time: (1) the firm back end reached 14 cm along the skin and flattened the shoulder blade (left now 11 cm, `bend_back_wide_mm=12`); (2) the stretch sits at single points: the tip of one standing kink and two points 0.26 mm apart. A stronger general pull (`limit_gain=300`) met the limit but brought a sharp slot back across the right armpit, so it was dropped. `slip_limit` (new, off by default) lets only such points slip along the finished surface, whose shape stays; (3) `bend_open_mm=11` made the right front fold sharp at the bottom (now 14, `bend_front_mm=24`).
+- **Lesson:** single-frame trials have to report stretch, definition and fold angles as the full check does, not only the figures being worked on.
+- **Round h** is the present candidate; its settings and results are in the private work folder.
 
 ### Shoulder press, woman (engine's copy of r78, a test source)
 

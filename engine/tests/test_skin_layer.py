@@ -675,3 +675,19 @@ def test_solved_skin_can_be_kept_at_close_points_once_the_fold_is_open():
             moved[keep, share] = np.abs(L.carry(y) - y).max()
     assert moved[1.0, 1.0] < 1e-12 < 1e-5 < moved[0.0, 1.0]
     assert moved[1.0, 0.0] == moved[0.0, 0.0] > 5e-4
+
+
+def test_a_misplaced_point_slips_along_the_skin_without_changing_its_shape():
+    P, T, L = tube_layer({"slip_limit": (0.6, 1.5)})
+    i = int(np.argmin(np.linalg.norm(P - [0.045, 0, 0.18], axis=1)))
+    y = P.copy()
+    y[i, 2] += 0.0045                                                          # one point pushed along the tube
+    assert ratios(L, y).max() > 1.6 or ratios(L, y).min() < 0.5
+    out, rec = L._slipped([y], [{}])
+    q = ratios(L, out[0])
+    assert 0.6 <= q.min() and q.max() <= 1.5 and rec[0]["slipped_mm"] > 0.5
+    assert np.abs(np.linalg.norm(out[0][:, :2], axis=1) - np.linalg.norm(y[:, :2], axis=1)).max() < 1e-3, "it stays on the surface"
+    still = np.linalg.norm(P - P[i], axis=1) > 0.05
+    assert np.array_equal(out[0][still], y[still])
+    off = SkinLayer(P, T, np.arange(len(P)), np.ones(len(P)))
+    assert off._slipped([y], [{}])[0][0] is y, "off by default"

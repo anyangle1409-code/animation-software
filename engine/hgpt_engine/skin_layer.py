@@ -43,6 +43,9 @@ DEFAULTS = {
                                                # shapes, the muscles, keep theirs (0 = every kink is carried along). How far from the back end of the fold: fully within the first distance
     "spots_keep": 0.0,                         # small groups of close points where the fold has opened: 0 = spread evenly and flat inside the skin around them, 1 = left as solved:
                                                # skin that bends evenly there needs nothing more, and a flat patch in round skin shows as a jagged mark
+    "slip_limit": (0.0, 0.0),                  # last step: single points beside an edge outside this stretch range slip along the finished skin until it is inside (0, 0 = off). The
+                                               # surface keeps its shape: such a point is mostly the tip of a kink of the standing model, or one of two points that almost coincide
+    "slip_rounds": 60,
     "bend_flat_mm": 0.0,                       # the same as ``bend_mm`` for skin that has lost its standing relief for another reason than the opened fold: over a stretched muscle, in the crook of a
                                                # bent joint. 0 = it takes ``bend_open_mm``, so that a value meant for the armpit also changes the elbow (as up to v10)
     "back_reach_m": (0.0, 0.0),                # the skin round the back end of the opened fold turns the corner with it: ``bend_back_mm`` holds fully within the first and fades out to the second
@@ -508,7 +511,47 @@ class SkinLayer:
             np.add.at(B, at[a[q]], w[q, None] * y[b[q]])
         return np.linalg.solve(A, B)
 
+    def slip(self, y):
+        """Points beside an edge outside ``slip_limit`` moved along the surface ``y`` itself, just far enough; whatever they push on follows, the rest stays."""
+        lo, hi = self.o["slip_limit"]
+        a, b = self.edges[:, 0], self.edges[:, 1]
+        N = mo.vertex_normals(y, self.T)
+        new, nor = np.array(y, float), N
+        free = ~self.pin
+        for i in range(self.o["slip_rounds"]):
+            e = new[a] - new[b]
+            ln = np.maximum(np.linalg.norm(e, axis=1), 1e-12)
+            want = np.clip(ln / self.edge_rest, lo * 1.02, hi * 0.98) * self.edge_rest
+            bad = np.abs(want - ln) > 1e-9
+            if not bad.any():
+                break
+            c = np.where(bad, (want - ln) / ln, 0)[:, None] * e / np.maximum(free[a] * 1 + free[b], 1)[:, None]
+            step, count = np.zeros_like(new), np.zeros(len(new))
+            for q, sign in ((a, 1), (b, -1)):
+                np.add.at(step, q[bad], sign * c[bad])
+                np.add.at(count, q[bad], 1)
+            step *= (free / np.maximum(count, 1))[:, None]
+            step -= np.sum(step * nor, 1)[:, None] * nor
+            m = np.linalg.norm(step, axis=1) > 0
+            foot, n, _ = self._foot(new + step, y, N, nor)
+            new[m], nor = foot[m], np.where(m[:, None], n, nor)
+        return new
+
+    def _slipped(self, Y, rec):
+        if not self.o["slip_limit"][1]:
+            return Y, rec
+        out = []
+        for y, r in zip(Y, rec):
+            new = self.slip(y)
+            a, b = (len(self.split_known(self.crossings(q))[0]) for q in (y, new))
+            r["slipped_mm"] = round(float(np.linalg.norm(new - y, axis=1).max()) * 1000, 2) if b <= a else 0.0
+            out.append(new if b <= a else y)                                   # never at the price of a crossing
+        return out, rec
+
     def _carried(self, Y, rec):
+        return self._slipped(*self._spots_carried(Y, rec))
+
+    def _spots_carried(self, Y, rec):
         if not self.spots:
             return Y, rec
         k, out = np.unique(np.concatenate([q[0] for q in self.spots])), []

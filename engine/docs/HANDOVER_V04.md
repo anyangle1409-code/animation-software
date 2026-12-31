@@ -11,6 +11,7 @@ This repository is **public**. Characters, movements with coordinates, `.glb` fi
 | a36 | the rollback. Untouched |
 | a39, a40, a41, a42, a43 | later experiments of the model work, not approved. Read for their findings only |
 | base of a43 | the standing man of that series in shorts and shoes. **The engine's main man**; it uses the standing model, never the baked press |
+| man of v12 | the base of a43 laid over generated reference models, in the slimmer build the owner chose; same skeleton, hands and face. **Working version of the man's press since 2026-12-31**, not approved for production |
 | Male 07c | second man, approved standing appearance, locked. Used to prove that nothing is fitted to one body |
 | Female r78 | test source for the woman. The engine works on a separately named copy |
 | v0.2, v0.3 | earlier engines, kept with their results (`COMPARISON_V02_V03.md`, `README_V03.md`, `LIMITATIONS_V03.md`) |
@@ -309,7 +310,9 @@ The reference was first brought to the chosen build (it is about 13 % larger); t
 - **Not better than v11:** the step along the arm (still in the crook of the elbow; with fuller muscles above and below it 7.7 and 7.5 of 8 mm), the slope from neck to shoulder at full overhead is fuller than in v11, two or three fine lines at the lower edge of the front shoulder are softer than in the close-up, the navel is soft, the painted nipple lies 1 to 2 cm lower and further out than in the reference.
 - **Seen in v11 only while making v12** (not reported then): fine ripples on belly and waist, dents at the throat, scratches at the right side of the neck, two hairlines beside the spine, lines of the skin picture behind both armpits, a ragged edge and light dots on the shorts, stepped lips and brows. All corrected in v12.
 - **App:** the app's player had no rule for skin under cloth; single light dots showed on the shorts. The rule (six lines, already in the viewer) is part of both patches of the package now. In 24 test pictures 266 dots before, 4 after. In private app copies: the swap from v06b and back gives the same tree, a fresh installation equals the swap, 58 of 60 app jobs and 690 of 690 smoke checks pass (the other two jobs also fail without the package), loads and plays without a network, nothing is requested from outside. No test on a real phone.
-- **Delivered 2026-12-31** for the owner's decision: film, picture sheets (skin, and clay beside the reference close-up), offline comparison with v11, viewer, app package. Exported file 19 / 19, viewer 17 / 17; the phone copy (22.4 of 56.0 MB) differs by 0.09 mm at most at its points and 0.66 mm between them. Private backup on a new branch of the private models repository (sources, every step from v11 to the delivered files, reports, the reference models): downloaded afresh, 511 of 511 checksums agree and the model rebuilt from it is bit for bit the delivered one. Software tests: 781 of 781 passed. **Next action:** wait for the owner's decision. Then: bring the laying tools into the engine as general code, teach the back-fold check front from back, and only then the next exercise or the woman.
+- **Delivered 2026-12-31** for the owner's decision: film, picture sheets (skin, and clay beside the reference close-up), offline comparison with v11, viewer, app package. Exported file 19 / 19, viewer 17 / 17; the phone copy (22.4 of 56.0 MB) differs by 0.09 mm at most at its points and 0.66 mm between them. Private backup on a new branch of the private models repository (sources, every step from v11 to the delivered files, reports, the reference models): downloaded afresh, 511 of 511 checksums agree and the model rebuilt from it is bit for bit the delivered one. Software tests: 781 of 781 passed. The next steps are in section 5.
+
+**Owner's decision (2026-12-31):** "Make v12 the new working version, not approved for production". v12 replaces v11 as the working development version of the man's press. It is **not** approved for production. v11, v10, v09 and v08b stay as rollback checkpoints, v06b stays the app testing candidate, the woman stays paused.
 
 ### Shoulder press, woman (engine's copy of r78, a test source)
 
@@ -341,15 +344,24 @@ All 21 came from the same seven exercise files, without a correction for a singl
 
 ## 5. Remaining problems and the exact next action
 
-What blocks a release is in `LIMITATIONS.md`. Next, in this order:
+What blocks a release is in `LIMITATIONS.md`.
 
 **The owner has set one goal: the man's shoulder press working in the app. No other exercise and no female work until that is reached.**
 
-1. ChatGPT puts the v06b package (test candidate, not approved) into the app following its `INTEGRATION_STEPS.md`; the entry stays `pending` until the owner has approved.
-2. The owner compares the v07 trial with v06b side by side and decides on two things: the slimmer waist (it changes the standing model) and whether v07 replaces v06b. `swap_v06b_to_v07.patch` in the v07 package does the exchange and, reversed, gives v06b back exactly.
-3. Test on a real iPhone.
-4. The open points of v07 above: a finer mesh at the inside of the elbow; the strand in the left armpit; the lines under the shoulder blades need a decision, because they are part of the source sculpt.
-5. Only then: the paused exercises. Deadlift, curl and lateral raise are solved and exported; squat is solved but not played; row and bench are partly solved.
+| State on 2026-12-31 | |
+|---|---|
+| working version | v12, not approved for production |
+| rollback checkpoints | v11, v10, v09, v08b (older ones are kept too) |
+| app testing candidate | v06b |
+| approved for production | none |
 
-Private sources are stored in the private models repository, branches `assets/male-a43-shoulder-press-v06b-20261229` (with a script that makes the same file again, bit for bit, tested from a
-fresh download; frozen), `assets/male-a43-shoulder-press-v07-trial-20261229` and `assets/paused-exercise-work-20261229`.
+Next, in this order:
+
+1. The open points of v12: the step in the crook of the elbow (7.7 and 7.5 mm, limit 8), the slope from neck to shoulder at full overhead, the soft lines at the lower edge of the front shoulder, the navel, the place of the nipples; and the check of the back armpit fold, which has to tell front from back.
+2. The owner decides whether a later version replaces v06b as the app testing candidate. `swap_v06b_to_v12.patch` in the v12 package does the exchange (the entry in the list of demonstrations and six lines of the app's player) and, reversed, gives v06b back exactly.
+3. The chosen package goes into the app following its README; the entry stays `pending` until the owner has approved.
+4. Test on a real iPhone.
+5. The tools that lay a body over a reference become general code of the engine. Every further exercise needs them.
+6. Only then: the paused exercises and the woman. Deadlift, curl and lateral raise are solved and exported; squat is solved but not played; row and bench are partly solved. All of them still with the former man.
+
+Private sources are stored in the private models repository, one branch for each version: `assets/male-a43-shoulder-press-v06b-20261229` (frozen) to `assets/male-a43-shoulder-press-v12-trial-20261231`, and `assets/paused-exercise-work-20261229`. Each version has a script that makes the same file again, bit for bit; the one of v12 was tested from a fresh download.

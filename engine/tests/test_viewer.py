@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 import synthetic as syn
@@ -15,6 +16,7 @@ import synthetic as syn
 pytest.importorskip("scipy")
 from hgpt_engine.export import export_case                    # noqa: E402
 from hgpt_engine.export_checks import check_export            # noqa: E402
+from hgpt_engine.gltf import Glb                               # noqa: E402
 from hgpt_engine.player import RecordedViewer                 # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
@@ -83,6 +85,43 @@ def test_nothing_is_cropped_and_nothing_leaves_the_device(setup):
 def test_a_camera_that_stands_too_close_is_caught(setup):
     _, d = setup
     assert look(d, "-", "0.75")["cropped"]
+
+
+def column(r, low, high, step=0.01, around=120):
+    """An upright column of the given radius: points, directions, triangles."""
+    a, z = np.linspace(0, 2 * np.pi, around, endpoint=False), np.arange(low, high + step / 2, step)
+    A, Z = np.meshgrid(a, z)
+    N = np.stack([np.sin(A), -np.cos(A), 0 * A], -1).reshape(-1, 3)
+    i = np.arange(A.size).reshape(A.shape)
+    p, q, u, v = (k.ravel() for k in (i[:-1], np.roll(i, -1, 1)[:-1], i[1:], np.roll(i, -1, 1)[1:]))
+    return r * N + np.array([0, 0, 1]) * Z.reshape(-1, 1), N, np.concatenate([np.stack([p, q, u], 1), np.stack([q, v, u], 1)])
+
+
+def test_skin_does_not_shine_through_the_cloth_over_it(setup):
+    """Skin seen edge-on is so steep that single samples of it come out too near. Here the white skin stands a tenth of a millimetre in front of the black cloth
+    everywhere, as such a sample does: the cloth must still cover it, except where it is seen face-on."""
+    pictures = pytest.importorskip("PIL.Image")
+    _, d = setup
+    G = Glb()
+    G.j["asset"]["extras"] = {"title": "two columns", "fps": 20.0, "frames": 2}
+    for name, colour, part in (("skin", (1, 1, 1), column(0.1501, 0.0, 1.8)), ("cloth", (0, 0, 0), column(0.150, 0.2, 1.6))):
+        P, N, T = part
+        G.j["scenes"][0]["nodes"].append(G.node(name=name, mesh=G.rigid_mesh(name, P, N, T, G.material(name, colour, 0.9)), translation=[0.0, 0.0, 0.0]))
+    G.animation("still", np.arange(2) / 20.0)
+    G.channel(0, "translation", np.zeros((2, 3)))
+    G.write(d / "two.glb")
+    job = {"files": [str(d / "two.glb")], "names": ["-"], "title": "-", "note": "", "width": 600, "height": 600,
+           "shots": [{"angle": "a", "look": [20, 10], "at": [0, 0.9, 0, 0.5], "name": "see", "frames": [0]}]}
+    (d / "two.json").write_text(json.dumps(job))
+
+    def white(page, out):
+        subprocess.run(["node", str(HERE / "viewer/movie.cjs"), str(page), str(d / "two.json"), str(d / out), "--stills"], check=True, capture_output=True, timeout=100)
+        a = np.asarray(pictures.open(d / out / "see_f000.png").convert("L"), float)[200:400]
+        on = np.flatnonzero((a.max(0) > 60) | (a.min(0) < 15))                      # columns of the picture that the figure covers
+        return float((a[:, on[0]:on[-1] + 1] > 90).mean())
+
+    assert white(d / "page.html", "covered") < 0.05
+    assert white(broken(d, "no_rule.html", "g.polygonOffset(2, 1)", "g.polygonOffset(0, 0)"), "through") > 0.8
 
 
 def inspection(path, n, checks=()):

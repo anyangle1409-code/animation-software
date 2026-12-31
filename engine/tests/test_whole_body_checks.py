@@ -146,6 +146,38 @@ def test_one_loose_point_is_no_visible_jump_and_more_frames_per_second_are_judge
     assert b == pytest.approx(a, rel=0.15)
 
 
+def two_repetitions(sk, n=32):
+    """Up and down twice; the last frame leads evenly back to the first."""
+    return {"fps": 20, "frames": [{"rot": raised(sk, 20 - 20 * np.cos(2 * np.pi * f / n))} for f in range(2 * n)]}
+
+
+def test_repetitions_are_found_from_the_bones(body):
+    sk, P, T, path, make = body
+    assert sm.restarts(make(two_repetitions(sk))) == (32, [0, 32], True)
+    assert sm.restarts(make()) == (17, [0], False), "a movement in one direction neither repeats nor closes"
+    still = make({"fps": 20, "frames": [{"rot": raised(sk, 20)}] * 6})
+    assert sm.restarts(still) == (6, [0], True)
+
+
+def test_a_snap_where_the_repetition_begins_again_is_found_even_when_it_is_small(body):
+    sk, P, T, path, make = body
+    even = by_id(sm.check_smooth(make(two_repetitions(sk)))[0])
+    own = [k for k in even if k.startswith("smooth.restart.")]
+    assert "smooth.restart.shoulder" in own and all(even[k]["level"] == "ok" for k in own), [(k, even[k]["value"]) for k in own]
+    i = int(np.argmin(np.linalg.norm(P - [0, -0.11, 1.33], axis=1)))
+    st = make(two_repetitions(sk))
+    st.change = lambda t, X, pose: X + np.where(np.arange(len(X)) == i, 0.004, 0)[:, None] * [0, -1.0, 0] if t % 32 == 31 else X
+    q = by_id(sm.check_smooth(st)[0])
+    r = q["smooth.restart.shoulder"]
+    assert q["smooth.skin.shoulder"]["level"] == "ok", "the general check overlooks a single point on purpose"
+    assert r["level"] == "fail" and r["value"] == pytest.approx(8, abs=0.8) and r["frame"] in (31, 63)
+    assert np.linalg.norm(np.asarray(r["highlight"]["points"][0]) - P[i]) < 0.05
+    st = make(two_repetitions(sk))
+    st.change = lambda t, X, pose: X + np.where(np.arange(len(X)) == i, 0.004, 0)[:, None] * [0, -1.0, 0] if t == 5 else X
+    assert by_id(sm.check_smooth(st)[0])["smooth.restart.shoulder"]["level"] == "ok", "a loose point elsewhere is not a matter of the restart"
+    assert not [k for k in by_id(sm.check_smooth(make())[0]) if k.startswith("smooth.restart.")], "nothing to check when the movement runs in one direction"
+
+
 # ---------------------------------------------------------------------------------------------- the standing copy
 def copy(src, dst, change=None, meta=None, extra=None):
     """A package with moved points, further meta data or additional points (one per listed triangle, which it splits)."""

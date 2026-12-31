@@ -587,6 +587,114 @@
    "applies_to": "both"
   },
   {
+   "id": "skin.crease_and_net",
+   "group": "skin",
+   "rule": "No crease is sharper than the net can show: where the surface turns by more than 24 to 34 degrees from one point to the next, a player draws a saw edge. A crease the standing model has itself (and 3 degrees more) stays.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "skin_rules"
+   ],
+   "tests": [
+    "test_skin_rules"
+   ],
+   "limits": "degrees and at most 1 mm of way chosen by comparing pictures on one male body",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.groove_radius",
+   "group": "skin",
+   "rule": "In a fine net the rule for creases sees nothing, for no single edge turns by much. There the turn over some 3 mm counts: ridges and the bottoms of grooves that the movement adds are no tighter than 6.5 mm. Otherwise a beaded bright line shows, as in the groove between the shoulder cap and the upper arm.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "skin_rules"
+   ],
+   "tests": [
+    "test_skin_rules"
+   ],
+   "limits": "radius, length and at most 3 mm of way chosen by comparing pictures on one male body",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.folds_in_a_crook",
+   "group": "skin",
+   "rule": "Where a joint folds the skin tightly (the crook of the elbow), folds finer than two or three points of the net are only notches on the screen. They are averaged out over some 1.5 mm, straight in or out; wider folds stay. Nothing is done while the joint is nearly straight.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "skin_rules"
+   ],
+   "tests": [
+    "test_skin_rules"
+   ],
+   "limits": "width and range of the joint angle (none at 25, all from 65 degrees) chosen by comparing pictures on one male body with 1.9 mm between the points",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.roughness",
+   "group": "skin",
+   "rule": "A movement adds no roughness finer than some 6 mm that neither the standing model nor its references have.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "skin_rules"
+   ],
+   "tests": [
+    "test_skin_rules"
+   ],
+   "limits": "at most 0.7 mm of way",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.slides_from_afar",
+   "group": "skin",
+   "rule": "Where single edges are stretched or squeezed too far, the skin slides along its own surface until they are not; the shape stays. It has to come from a wider area: taken from the nearest edges only, the stretch moves into the next centimetre. Both are watched, single edges and patches of one centimetre.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "skin_rules",
+    "mesh_checks"
+   ],
+   "tests": [
+    "test_skin_rules"
+   ],
+   "limits": "how far it slides is an assumption; the limits of the checks are not touched",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.corrections_fade_slowly",
+   "group": "skin",
+   "rule": "A correction of some millimetres that belongs to the angle of a joint comes and goes over ten frames or more (at 20 a second). Faster, the light on the skin moves unevenly although the shape is right at every moment.",
+   "basis": "assumption",
+   "sources": [],
+   "where": [
+    "skin_rules",
+    "smooth_checks"
+   ],
+   "tests": [
+    "test_skin_rules",
+    "test_whole_body_checks"
+   ],
+   "limits": "seen on one male body: about 5 frames failed the time check, about 12 passed",
+   "applies_to": "both"
+  },
+  {
+   "id": "skin.restart",
+   "group": "skin",
+   "rule": "The end of one repetition and the start of the next are a moment like any other: the skin may not change its speed there more than elsewhere.",
+   "basis": "definition",
+   "sources": [],
+   "where": [
+    "smooth_checks"
+   ],
+   "tests": [
+    "test_whole_body_checks"
+   ],
+   "limits": "warning from 2, failure from 3 mm per frame squared, counted at the single worst point",
+   "applies_to": "both"
+  },
+  {
    "id": "cloth.gives_way",
    "group": "clothes",
    "rule": "Clothes give way to the body, never the body to the clothes, and they never hide a fault: the skin under them is checked as well.",

@@ -18,7 +18,7 @@ import app_entry                                              # noqa: E402
 import build_app_player                                       # noqa: E402
 from hgpt_engine import gltf                                  # noqa: E402
 from hgpt_engine.export import export_case                    # noqa: E402
-from hgpt_engine.mobile import compare, compress              # noqa: E402
+from hgpt_engine.mobile import compare, compress, points_needed      # noqa: E402
 from hgpt_engine.player import GlbPlayer                      # noqa: E402
 
 
@@ -65,6 +65,35 @@ def test_a_damaged_phone_copy_is_noticed(files):
     raw[o:o + 12] = x.astype("<f4").tobytes()
     (d / "bad.glb").write_bytes(bytes(raw))
     assert compare(d / "full.glb", d / "bad.glb")["position_mm"] > 5
+
+
+def test_a_copy_with_fewer_points_keeps_the_surface(files):
+    d, rec = files
+    need = points_needed(d / "full.glb", 0.5, light=90, longest=0.2)        # the body made for tests is coarse: its light turns a lot between two points
+    r = compress(d / "full.glb", d / "thin.glb", needed=need)
+    assert 0 < r["points_left_out"] < r["points_of_the_source"] and r["bytes"] < rec["bytes"]
+    c = compare(d / "full.glb", d / "thin.glb", needed=need)
+    assert c["position_mm"] < 0.2 and c["normal_deg"] < 0.1       # the points that stay are where they were
+    assert c["between_mm"] < 1.5 and c["between_mm_p99"] < 0.6
+    a, b = GlbPlayer(d / "full.glb").surfaces(0.0), GlbPlayer(d / "thin.glb").surfaces(0.0)
+    assert sum(len(q["P"]) for q in a) - sum(len(q["P"]) for q in b) == r["points_left_out"]
+    with pytest.raises(ValueError):
+        compare(d / "full.glb", d / "thin.glb")
+
+
+def test_a_large_part_is_written_in_pieces_and_stays_whole(files):
+    d, rec = files
+    need = points_needed(d / "full.glb", most=400)
+    r = compress(d / "full.glb", d / "pieces.glb", needed=need)
+    assert r["points_left_out"] == 0 and r["pieces"] == sum(len(v) for v in need.values()) > len(need)
+    assert all(len(v) <= 400 for cut in need.values() for v, _ in cut)
+    a, b = GlbPlayer(d / "full.glb").meshes, GlbPlayer(d / "pieces.glb").meshes
+    assert sum(len(q["T"]) for q in a) == sum(len(q["T"]) for q in b)                                             # every triangle once
+    for of, cut in need.items():
+        whole = next(np.asarray(q["T"]) for q in a if q["of"] == of)
+        assert {tuple(t) for _, x in cut for t in x.tolist()} == {tuple(t) for t in whole.tolist()}
+    c = compare(d / "full.glb", d / "pieces.glb", needed=need)
+    assert c["position_mm"] < 0.2 and c["normal_deg"] < 0.1 and c["between_mm"] == 0
 
 
 def record(d, name):

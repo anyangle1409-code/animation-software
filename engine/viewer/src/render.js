@@ -72,6 +72,10 @@ precision highp float; in vec4 vCol; uniform float uFade; out vec4 o; void main(
         const m = (d.material && d.material.pbrMetallicRoughness) || {}; b.colour = (m.baseColorFactor || [0.8, 0.8, 0.8, 1]).slice(0, 3); b.rough = m.roughnessFactor === undefined ? 0.8 : m.roughnessFactor; b.picture = null; b.hide = false;
         model.gpu.push(b);
       }
+      // The skin lies under everything that is worn. Where it is seen edge-on its depth is so steep that single samples came through the cloth as light dots, so it is
+      // drawn a little further back there. The skin is the mesh with the most triangles (all its pieces).
+      const many = new Map(); for (const b of model.gpu) many.set(b.d.name, (many.get(b.d.name) || 0) + b.d.idx.length);
+      const skin = [...many].reduce((x, y) => (y[1] > x[1] ? y : x), ["", 0])[0]; for (const b of model.gpu) b.under = many.size > 1 && b.d.name === skin;
       for (const b of model.gpu) { const im = d3(model, b.d); if (!im) continue; try { b.picture = this._texture(await createImageBitmap(new Blob([im.bytes], { type: im.mime }))); } catch (e) { console.warn("picture not shown", e); } }
     }
     remove(model) { const g = this.gl; for (const b of model.gpu || []) { g.deleteVertexArray(b.vao); [b.pos, b.nor, b.col].forEach(q => g.deleteBuffer(q)); if (b.picture) g.deleteTexture(b.picture); } }
@@ -96,7 +100,8 @@ precision highp float; in vec4 vCol; uniform float uFade; out vec4 o; void main(
         g.useProgram(m.p); g.uniformMatrix4fv(m.u.uVP, false, VP); g.uniform3fv(m.u.uEye, eye); g.uniform3fv(m.u.uKey, key); g.uniform1i(m.u.uFlat, opts.flat ? 1 : 0); g.uniform1i(m.u.uTex, 0); g.uniform1f(m.u.uAlpha, alpha);
         g.uniform3fv(m.u.uTint, it.tint || [0, 0, 0]); g.uniform1f(m.u.uTintMix, it.tint ? 0.8 : 0);
         for (const b of it.model.gpu) { if (b.hide) continue; g.uniform3fv(m.u.uCol, b.colour); g.uniform1f(m.u.uRough, b.rough); g.uniform1f(m.u.uHeat, it.heat && b.d === it.heat ? 1 : 0); g.uniform1i(m.u.uPic, b.picture && !(it.heat === b.d) ? 1 : 0);
-          if (b.picture) { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, b.picture); } g.bindVertexArray(b.vao); g.drawElements(g.TRIANGLES, b.d.idx.length, g.UNSIGNED_INT, 0); } };
+          if (b.picture) { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, b.picture); } if (b.under) { g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(2, 1); }
+          g.bindVertexArray(b.vao); g.drawElements(g.TRIANGLES, b.d.idx.length, g.UNSIGNED_INT, 0); if (b.under) g.disable(g.POLYGON_OFFSET_FILL); } };
       const see = it => it.alpha !== undefined && it.alpha < 1;
       for (const it of items) if (!see(it)) meshes(it, 1);
       if (items.some(see)) this._overlay(lay, VP, part, 1);

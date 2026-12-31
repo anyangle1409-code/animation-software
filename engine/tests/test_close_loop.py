@@ -1,7 +1,12 @@
 """The step between two repetitions is shared out over the poses round it; an even loop is left as it is."""
+import sys
+from pathlib import Path
+
 import numpy as np
 import pytest
-from close_loop import close
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+from close_loop import close                                        # noqa: E402
 
 
 def loop(n=40, points=30):

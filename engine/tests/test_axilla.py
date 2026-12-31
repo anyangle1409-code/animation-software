@@ -195,6 +195,34 @@ def test_a_change_over_to_another_fold_is_not_a_corner_but_a_break_is():
     assert verdict("arch_deg", ax.measure(V, T, FRAME, ARM)["arch_front_deg"]) != "ok"
 
 
+def test_the_edge_of_a_fold_is_not_followed_into_a_groove_of_the_arm():
+    """The hollow runs from the trunk to z = 2 cm; from there on a shallow groove with higher banks follows on the arm, as between triceps and shoulder muscle."""
+    up = lambda q: 0.022 * np.clip((q - 0.020) / 0.008, 0, 1)
+    V, T = prism(lambda q: 24 if q < 0.024 else 17, step=2 * MM, push=lambda q, xy: np.where((xy[:, 1] > 0)[:, None], xy + [0, up(q)], xy))
+    plain = ax.measure(V, T, FRAME, ARM)
+    assert verdict("arch_deg", plain["arch_front_deg"]) != "ok" and plain["grooves"] == 0, "without knowing the skin, the banks of the groove look like the folds of the armpit"
+    r = ax.measure(V, T, FRAME, ARM, skin=V[:, 2] < 0.020)
+    assert r["grooves"] >= 3 and verdict("arch_deg", r["arch_front_deg"]) == "ok" and verdict("arch_deg", r["arch_back_deg"]) == "ok"
+    assert all(r[k] == plain[k] for k in ("hollow_mm", "volume_ml", "pinch_deg", "break_front_deg", "break_back_deg")), "all other rows still count every hollow"
+
+
+def test_a_corner_in_the_armpits_own_fold_is_found_whichever_skin_is_named():
+    shift = lambda q, xy: np.where(((xy[:, 0] > 0.02) & (xy[:, 1] > 0))[:, None], xy + [0, 0.030 if q > 0 else 0.0], xy)
+    V, T = prism(lambda q: 24, push=shift)
+    plain, r = ax.measure(V, T, FRAME, ARM), ax.measure(V, T, FRAME, ARM, skin=V[:, 2] < 0.05)
+    assert verdict("arch_deg", r["arch_front_deg"]) != "ok" and r["arch_front_deg"] == pytest.approx(plain["arch_front_deg"], abs=1e-6)
+    whole = ax.measure(V, T, FRAME, ARM, skin=np.ones(len(V), bool))
+    assert whole["grooves"] == 0 and all(whole[k] == plain[k] for k in ("arch_front_deg", "arch_back_deg", "break_front_deg"))
+
+
+def test_of_two_hollows_the_deepest_one_that_may_count_is_taken():
+    xy = path([[74, 0], [60, 60], [45, 38], [28, 62], [0, 62], [-20, 50], [-45, 62], [-74, 0]])
+    deep = ax.hollow(xy)
+    other = ax.hollow(xy, accept=lambda bottom, front, back: bottom[0] < 0)
+    assert deep["arc"][deep["deepest"]][0] > 0.03 and other["arc"][other["deepest"]][0] < -0.01 and other["depth"] < deep["depth"]
+    assert ax.hollow(xy, accept=lambda *p: False) is None
+
+
 def test_new_ridges_and_creases_are_counted_and_old_ones_are_not():
     V, T = prism(lambda q: 24)
     zone = np.ones(len(V), bool)
@@ -205,6 +233,18 @@ def test_new_ridges_and_creases_are_counted_and_old_ones_are_not():
     X[np.isclose(V[:, 2], 0.002) & (V[:, 1] > 0.03), 1] += 0.004                     # one row pushed out by 4 mm: a ridge between two creases
     ridge, crease, at, _ = c.measure(X)
     assert ridge > 0.05 and crease > 0.05 and abs(at[2]) < 0.01
+
+
+def test_the_top_of_the_armpit_is_not_a_thin_tip_of_its_area():
+    for step in (0.006, 0.003, 0.0015):                                  # whatever the fineness of the net
+        g = np.arange(-0.06, 0.0601, step)
+        P = np.array([[x, 0, z] for x in g for z in g])
+        pit = np.hypot(P[:, 0], P[:, 2] + 0.02) < 0.025                  # the armpit: a patch whose highest place is 5 mm above the middle ...
+        top = ax.top_of(P, pit, 0.022)
+        assert top[2] == P[pit][:, 2].max()                                # in a sound area it is simply the highest point
+        tip = pit | ((np.abs(P[:, 0] - 0.018) < 0.51 * max(step, 0.003)) & (P[:, 2] > -0.02) & (P[:, 2] < 0.045))       # ... with a tongue on it that reaches 40 mm higher
+        assert P[tip][:, 2].max() > 0.036
+        assert ax.top_of(P, tip, 0.022)[2] < top[2] + 0.015              # the zone stays at the patch and does not go to the end of the tongue
 
 
 def test_every_limit_has_a_plain_description():

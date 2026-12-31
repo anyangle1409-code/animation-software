@@ -268,8 +268,7 @@ class Contours:
         for s in "RL":
             GH, EJ, WJ = (np.asarray(self.sk.landmark_world(self.pose0, f"{q}_{s}")) for q in ("GH", "EJC", "WJC"))
             T = self.arm_tris[s]
-            self.beyond[s, "upper"] = T[((P - EJ) @ (EJ - GH) > 0)[T].all(1)]
-            self.beyond[s, "fore"] = T[((P - EJ) @ (WJ - EJ) < 0)[T].all(1)]
+            self.beyond[s, "upper"], self.beyond[s, "fore"] = self.halves(P, T, GH, EJ, WJ)
         self.standing = self.sections(P, self.pose0)
         self.planes = self.level_areas(P, self.pose0)
         self.places = {}
@@ -279,6 +278,13 @@ class Contours:
             W = lambda q: np.asarray(self.sk.landmark_world(self.pose0, f"{q}_{s}"))
             self.front[s] = float(np.sign(np.cross(W("EL") - W("EM"), W("GH") - W("EJC")) @ np.asarray(self.sk.forward, float)))
         self.reach0 = {s: self.elbow_reach(P, self.pose0, s)[0] for s in "RL"}
+
+    @staticmethod
+    def halves(P, tris, GH, EJ, WJ):
+        """The triangles of the forearm and those of the upper arm. A standing arm is slightly bent, and its two halves meet in the plane that halves the bend: in the crook the
+        forearm begins a centimetre or two before the level of the joint, and a cut that only just grazes that skin is no longer a cut of the upper arm alone."""
+        d = (P - EJ) @ ((EJ - GH) / np.linalg.norm(EJ - GH) + (WJ - EJ) / np.linalg.norm(WJ - EJ))
+        return tris[(d > 0)[tris].all(1)], tris[(d < 0)[tris].all(1)]
 
     @staticmethod
     def crosses(X, tris, loop, point, normal):

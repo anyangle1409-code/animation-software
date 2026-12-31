@@ -28,6 +28,16 @@ def strongest_weights(mesh, limit=4, still_bone=0):
     return np.where(mesh.unweighted[:, None], still_bone, np.where(w > 0, b, 0)).astype(np.int32), w
 
 
+def checked_weights(mesh, bones, weights):
+    """Weights made outside the model for one movement: right size, never negative, sum one."""
+    b, w = np.asarray(bones, np.int32), np.asarray(weights, np.float32)
+    if b.shape != (len(mesh.w), 4) or w.shape != b.shape:
+        raise ValueError(f"{mesh.name}: weights for {len(b)} vertices x {b.shape[-1]}, the mesh has {len(mesh.w)} x 4")
+    if (w < 0).any() or np.abs(w.sum(1) - 1).max() > 1e-4:
+        raise ValueError(f"{mesh.name}: weights must be positive and add up to one")
+    return b, (w / w.sum(1, keepdims=True)).astype(np.float32)
+
+
 class RuntimeMesh:
     """One mesh as it is played. ``shapes`` (K, m, 3) move the vertices ``vertices``; ``turns`` do the same for the normals."""
 
@@ -221,8 +231,11 @@ def within_unit_range(curve, shapes, turns):
     return np.clip(curve / m, 0, 1), shapes * m[:, None, None], turns * m[:, None, None] if len(turns) else turns
 
 
-def build_mesh(stage, mesh, reps, index, options=None):
+def build_mesh(stage, mesh, reps, index, options=None, weights=None):
     """Reduce every distinct pose of one mesh of a finished case to a :class:`RuntimeMesh`.
+
+    ``weights``: (bones, weights), four per vertex, made for this movement (see ``compact.py``); without them the strongest four of the
+    model are used.
 
     The solved surfaces are made steady over time, written as shapes, and then examined as they will be played, between the frames as
     well: wherever the played skin still crosses itself it is parted locally and the shapes are made again.
@@ -230,7 +243,7 @@ def build_mesh(stage, mesh, reps, index, options=None):
     o = {**OPTIONS, **(options or {})}
     base, n = stage.rest(mesh), len(reps)
     still = stage.pkg.order.index(next(q for q in stage.pkg.order if stage.pkg.bones[q].parent is None))
-    b, w = strongest_weights(stage.weighted(mesh), 4, still)
+    b, w = strongest_weights(stage.weighted(mesh), 4, still) if weights is None else checked_weights(mesh, *weights)
     r = RuntimeMesh(mesh.name, mesh.role, base, mesh.tris, b, w, mo.vertex_normals(base, mesh.tris))
     S = {t: skin_matrices(stage.pkg, stage.pose(t)) for f in reps for t in (f, f + 0.5) if t <= stage.n - 1}
     D, want = [], []
@@ -323,10 +336,10 @@ class Runtime:
         self.meshes, self.info = {m.name: m for m in meshes}, info or {}
 
     @classmethod
-    def build(cls, stage, names=None, options=None):
+    def build(cls, stage, names=None, options=None, weights=None):
         reps, index = distinct_frames([np.concatenate([np.asarray(b[k])[:3].ravel() for k in sorted(b)]) for b in stage.bases])
         todo = [m for m in stage.pkg.meshes if (m is stage.body or m.role in ("garment", "footwear", "hair")) and (names is None or m.name in names)]
-        return cls([build_mesh(stage, m, reps, index, options) for m in todo], {"options": {**OPTIONS, **(options or {})}, "distinct_poses": len(reps)})
+        return cls([build_mesh(stage, m, reps, index, options, (weights or {}).get(m.name)) for m in todo], {"options": {**OPTIONS, **(options or {})}, "distinct_poses": len(reps)})
 
     def save(self, path):
         z = {"info": json.dumps({**self.info, "meshes": [{"name": m.name, "role": m.role, "report": m.report} for m in self.meshes.values()]})}

@@ -1,14 +1,14 @@
 {
  "format": "hgpt.test_results/1",
  "summary": {
-  "passed": 702,
+  "passed": 781,
   "failed": 0,
   "skipped": 0
  },
  "files": [
   {
    "file": "test_a41.py",
-   "seconds": 1.9,
+   "seconds": 1.3,
    "passed": 25,
    "failed": 0,
    "skipped": 0,
@@ -43,7 +43,7 @@
   },
   {
    "file": "test_adapter.py",
-   "seconds": 1.0,
+   "seconds": 0.7,
    "passed": 10,
    "failed": 0,
    "skipped": 0,
@@ -63,12 +63,14 @@
   },
   {
    "file": "test_app.py",
-   "seconds": 3.8,
-   "passed": 8,
+   "seconds": 3.0,
+   "passed": 10,
    "failed": 0,
    "skipped": 0,
    "tests": [
+    "test_a_copy_with_fewer_points_keeps_the_surface",
     "test_a_damaged_phone_copy_is_noticed",
+    "test_a_large_part_is_written_in_pieces_and_stays_whole",
     "test_the_camera_has_every_point_in_view_from_all_round",
     "test_the_phone_copy_moves_like_the_full_file",
     "test_the_phone_copy_says_what_it_is_and_what_a_reader_must_know",
@@ -81,7 +83,7 @@
   },
   {
    "file": "test_armpit_copy.py",
-   "seconds": 78.2,
+   "seconds": 51.0,
    "passed": 19,
    "failed": 0,
    "skipped": 0,
@@ -110,13 +112,14 @@
   },
   {
    "file": "test_axilla.py",
-   "seconds": 56.5,
-   "passed": 20,
+   "seconds": 47.2,
+   "passed": 25,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_breast_or_the_other_arm_is_not_a_fold",
     "test_a_change_over_to_another_fold_is_not_a_corner_but_a_break_is",
+    "test_a_corner_in_the_armpits_own_fold_is_found_whichever_skin_is_named",
     "test_a_hollow_that_pops_between_two_frames_is_found",
     "test_an_armpit_defect_names_the_layer_that_made_it",
     "test_every_limit_has_a_plain_description",
@@ -125,11 +128,15 @@
     "test_hook_and_plain_overhang",
     "test_natural_hollow_passes_every_limit",
     "test_new_ridges_and_creases_are_counted_and_old_ones_are_not",
+    "test_of_two_hollows_the_deepest_one_that_may_count_is_taken",
     "test_one_small_crease_does_not_make_a_fold_thin",
     "test_sharp_v_is_a_pinch",
+    "test_the_corner_behind_needs_no_fold",
+    "test_the_edge_of_a_fold_is_not_followed_into_a_groove_of_the_arm",
     "test_the_edge_of_a_round_fold_turns_evenly_and_a_corner_is_found[0.02]",
     "test_the_edge_of_a_round_fold_turns_evenly_and_a_corner_is_found[0.05]",
     "test_the_reading_does_not_pop_while_a_fold_moves_outwards",
+    "test_the_top_of_the_armpit_is_not_a_thin_tip_of_its_area",
     "test_thin_sheet_of_skin_is_not_a_fold",
     "test_torn_and_crowded_transitions_are_found_in_the_right_place",
     "test_walls_that_nearly_touch",
@@ -140,7 +147,7 @@
   },
   {
    "file": "test_blender.py",
-   "seconds": 7.1,
+   "seconds": 8.2,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -154,7 +161,7 @@
   },
   {
    "file": "test_body_checks.py",
-   "seconds": 9.5,
+   "seconds": 6.1,
    "passed": 9,
    "failed": 0,
    "skipped": 0,
@@ -173,7 +180,7 @@
   },
   {
    "file": "test_clearance.py",
-   "seconds": 22.7,
+   "seconds": 10.9,
    "passed": 6,
    "failed": 0,
    "skipped": 0,
@@ -188,8 +195,20 @@
    "not_passed": []
   },
   {
+   "file": "test_close_loop.py",
+   "seconds": 0.5,
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_an_even_loop_stays_and_a_step_disappears",
+    "test_too_few_poses_are_refused"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_cloth.py",
-   "seconds": 13.6,
+   "seconds": 11.8,
    "passed": 16,
    "failed": 0,
    "skipped": 0,
@@ -214,8 +233,24 @@
    "not_passed": []
   },
   {
+   "file": "test_compact.py",
+   "seconds": 0.9,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_every_point_follows_the_bone_it_moves_with",
+    "test_few_shapes_are_enough_and_the_report_tells_the_truth",
+    "test_first_course_is_constant_and_emphasis_brings_a_pose_closer",
+    "test_points_without_a_bone_nearby_are_refused",
+    "test_weights_are_matched_by_bone_name",
+    "test_weights_from_outside_are_checked"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_compare.py",
-   "seconds": 0.6,
+   "seconds": 0.3,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -233,7 +268,7 @@
   },
   {
    "file": "test_conventions.py",
-   "seconds": 1.7,
+   "seconds": 0.8,
    "passed": 44,
    "failed": 0,
    "skipped": 0,
@@ -287,7 +322,7 @@
   },
   {
    "file": "test_correctives.py",
-   "seconds": 2.2,
+   "seconds": 1.2,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -311,7 +346,7 @@
   },
   {
    "file": "test_deform.py",
-   "seconds": 3.0,
+   "seconds": 1.6,
    "passed": 14,
    "failed": 0,
    "skipped": 0,
@@ -335,7 +370,7 @@
   },
   {
    "file": "test_diagnosis.py",
-   "seconds": 2.9,
+   "seconds": 1.8,
    "passed": 13,
    "failed": 0,
    "skipped": 0,
@@ -358,7 +393,7 @@
   },
   {
    "file": "test_dressing.py",
-   "seconds": 1.9,
+   "seconds": 1.0,
    "passed": 7,
    "failed": 0,
    "skipped": 0,
@@ -375,7 +410,7 @@
   },
   {
    "file": "test_engine.py",
-   "seconds": 24.5,
+   "seconds": 20.4,
    "passed": 24,
    "failed": 0,
    "skipped": 0,
@@ -409,7 +444,7 @@
   },
   {
    "file": "test_equipment.py",
-   "seconds": 2.7,
+   "seconds": 1.3,
    "passed": 11,
    "failed": 0,
    "skipped": 0,
@@ -430,7 +465,7 @@
   },
   {
    "file": "test_export.py",
-   "seconds": 3.2,
+   "seconds": 1.8,
    "passed": 12,
    "failed": 0,
    "skipped": 0,
@@ -451,8 +486,22 @@
    "not_passed": []
   },
   {
+   "file": "test_face_checks.py",
+   "seconds": 0.8,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_border_can_only_shrink",
+    "test_a_nodding_head_is_no_fault_and_a_pushed_chin_is",
+    "test_the_chin_is_found_on_the_profile",
+    "test_the_throat_is_handed_over_lower_and_the_shoulder_is_not"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_finger_chain.py",
-   "seconds": 127.5,
+   "seconds": 111.5,
    "passed": 6,
    "failed": 0,
    "skipped": 0,
@@ -468,7 +517,7 @@
   },
   {
    "file": "test_finger_webs.py",
-   "seconds": 21.3,
+   "seconds": 9.5,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -482,7 +531,7 @@
   },
   {
    "file": "test_forearm_turn.py",
-   "seconds": 8.8,
+   "seconds": 4.0,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -496,12 +545,13 @@
   },
   {
    "file": "test_grip.py",
-   "seconds": 26.2,
-   "passed": 9,
+   "seconds": 24.7,
+   "passed": 10,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_finger_inside_its_neighbour_is_found",
+    "test_a_finger_that_shrivels_to_a_blade_is_noticed",
     "test_a_mirrored_hand_gets_the_mirrored_grip",
     "test_a_thumb_that_stops_short_is_closed_by_what_the_skins_leave_open",
     "test_elastic_hand_flesh_rests_exactly_and_follows_one_finger",
@@ -515,7 +565,7 @@
   },
   {
    "file": "test_hand_checks.py",
-   "seconds": 1.4,
+   "seconds": 0.7,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -533,7 +583,7 @@
   },
   {
    "file": "test_inspection.py",
-   "seconds": 3.3,
+   "seconds": 1.9,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -558,7 +608,7 @@
   },
   {
    "file": "test_joints.py",
-   "seconds": 3.1,
+   "seconds": 1.2,
    "passed": 23,
    "failed": 0,
    "skipped": 0,
@@ -591,7 +641,7 @@
   },
   {
    "file": "test_legs.py",
-   "seconds": 7.2,
+   "seconds": 3.1,
    "passed": 50,
    "failed": 0,
    "skipped": 0,
@@ -651,7 +701,7 @@
   },
   {
    "file": "test_make_exercise.py",
-   "seconds": 2.5,
+   "seconds": 1.2,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -665,7 +715,7 @@
   },
   {
    "file": "test_mesh_checks.py",
-   "seconds": 3.2,
+   "seconds": 2.0,
    "passed": 16,
    "failed": 0,
    "skipped": 0,
@@ -691,7 +741,7 @@
   },
   {
    "file": "test_meshops.py",
-   "seconds": 2.0,
+   "seconds": 1.2,
    "passed": 25,
    "failed": 0,
    "skipped": 0,
@@ -759,7 +809,7 @@
   },
   {
    "file": "test_moves.py",
-   "seconds": 34.8,
+   "seconds": 16.6,
    "passed": 41,
    "failed": 0,
    "skipped": 0,
@@ -810,7 +860,7 @@
   },
   {
    "file": "test_muscles.py",
-   "seconds": 73.4,
+   "seconds": 43.6,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -835,7 +885,7 @@
   },
   {
    "file": "test_pictures.py",
-   "seconds": 2.1,
+   "seconds": 0.9,
    "passed": 5,
    "failed": 0,
    "skipped": 0,
@@ -850,7 +900,7 @@
   },
   {
    "file": "test_portability.py",
-   "seconds": 6.3,
+   "seconds": 5.3,
    "passed": 9,
    "failed": 0,
    "skipped": 0,
@@ -869,7 +919,7 @@
   },
   {
    "file": "test_reference_clip.py",
-   "seconds": 17.0,
+   "seconds": 9.9,
    "passed": 15,
    "failed": 0,
    "skipped": 0,
@@ -894,7 +944,7 @@
   },
   {
    "file": "test_regions.py",
-   "seconds": 10.7,
+   "seconds": 6.0,
    "passed": 9,
    "failed": 0,
    "skipped": 0,
@@ -913,7 +963,7 @@
   },
   {
    "file": "test_report_page.py",
-   "seconds": 0.7,
+   "seconds": 0.3,
    "passed": 3,
    "failed": 0,
    "skipped": 0,
@@ -926,7 +976,7 @@
   },
   {
    "file": "test_review.py",
-   "seconds": 58.4,
+   "seconds": 36.3,
    "passed": 9,
    "failed": 0,
    "skipped": 0,
@@ -958,7 +1008,7 @@
   },
   {
    "file": "test_rules.py",
-   "seconds": 0.6,
+   "seconds": 0.4,
    "passed": 5,
    "failed": 0,
    "skipped": 0,
@@ -973,7 +1023,7 @@
   },
   {
    "file": "test_shading.py",
-   "seconds": 1.5,
+   "seconds": 1.2,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -987,14 +1037,15 @@
   },
   {
    "file": "test_shape_checks.py",
-   "seconds": 69.0,
-   "passed": 14,
+   "seconds": 43.5,
+   "passed": 16,
    "failed": 0,
    "skipped": 0,
    "tests": [
     "test_a_bow_is_measured_over_its_chord",
     "test_a_check_that_cannot_be_done_is_not_a_pass",
     "test_a_cut_that_goes_on_into_the_forearm_is_not_the_outline_of_the_upper_arm",
+    "test_a_hole_in_the_arms_own_patch_does_not_leave_the_arm_unmeasured",
     "test_a_lobe_behind_the_armpit_is_hanging_tissue",
     "test_a_notch_counts_only_where_the_standing_arm_has_none",
     "test_a_ray_leaves_through_the_nearest_triangle",
@@ -1005,13 +1056,14 @@
     "test_every_moment_is_examined_once_per_surface",
     "test_relief_that_is_ironed_out_is_found",
     "test_the_end_of_the_elbow_is_not_hanging_tissue",
+    "test_the_halves_of_a_bent_arm_meet_in_the_plane_between_them",
     "test_the_point_of_the_elbow_follows_the_bone"
    ],
    "not_passed": []
   },
   {
    "file": "test_shoulder.py",
-   "seconds": 86.4,
+   "seconds": 63.2,
    "passed": 23,
    "failed": 0,
    "skipped": 0,
@@ -1044,23 +1096,29 @@
   },
   {
    "file": "test_skin_layer.py",
-   "seconds": 18.9,
-   "passed": 24,
+   "seconds": 53.9,
+   "passed": 41,
    "failed": 0,
    "skipped": 0,
    "tests": [
+    "test_a_crease_that_fades_elsewhere_has_a_firmness_of_its_own",
     "test_a_dent_of_the_closed_fold_vanishes_as_the_fold_opens",
     "test_a_finely_built_area_is_not_taken_for_one_spot",
+    "test_a_misplaced_point_slips_along_the_skin_without_changing_its_shape",
     "test_a_pinched_triangle_is_rounded_off_and_nothing_else_moves",
     "test_a_run_of_poses_is_steady",
     "test_a_slip_is_evened_out_as_seen_from_the_turning_limb",
     "test_a_tangled_pose_is_solved_again_from_a_clean_neighbour",
+    "test_a_triangle_that_falls_flat_is_opened_although_its_edges_are_not_limited",
     "test_a_very_short_edge_is_held_as_well_as_the_others",
     "test_an_edge_that_is_sharp_in_the_standing_model_is_not_called_pinched",
     "test_crossed_skin_is_parted_with_little_movement",
     "test_far_out_edges_pull_harder",
     "test_harder_pull_is_undone_when_it_brings_crossings",
+    "test_narrow_kinks_behind_the_shoulder_stay_behind_and_broad_shapes_do_not",
     "test_neighbouring_poses_steady_the_slide_but_not_the_depth",
+    "test_only_the_spot_that_cannot_be_parted_loses_the_limit",
+    "test_opened_skin_is_stiffer_while_slack_than_when_pulled_wide",
     "test_points_on_top_of_each_other_move_as_one",
     "test_rest_is_exact",
     "test_skin_does_not_cross_itself_where_it_hands_over",
@@ -1068,17 +1126,46 @@
     "test_skin_slides_so_that_stretch_spreads_out",
     "test_skin_stays_out_of_equipment",
     "test_skin_that_crosses_in_the_source_is_left_alone_and_reported",
+    "test_solved_skin_can_be_kept_at_close_points_once_the_fold_is_open",
     "test_spots_are_left_alone_where_that_would_make_the_skin_cross",
+    "test_squeezed_skin_can_be_held_harder_than_stretched_skin",
+    "test_the_back_end_of_the_fold_can_be_firmer_than_its_front",
+    "test_the_back_end_of_the_fold_keeps_its_own_rounding_when_it_stands_wide_open",
+    "test_the_firm_skin_behind_the_fold_fades_out_and_stands_as_before",
     "test_the_floor_of_a_furrow_opens_with_its_walls",
+    "test_the_front_end_of_the_fold_can_be_rounded_without_touching_its_back",
+    "test_the_furrow_strip_can_follow_the_width_of_the_fold_too",
     "test_the_furrow_that_runs_on_from_the_fold_belongs_to_it",
+    "test_the_harder_pull_is_first_halved_before_it_is_given_up",
+    "test_the_last_pass_finds_its_pulls_anew_when_asked",
+    "test_the_lips_of_an_opened_furrow_lie_flat_and_the_hidden_fold_keeps_its_shape",
+    "test_the_triangle_limit_changes_nothing_at_rest_and_the_operator_is_exact",
     "test_turned_flesh_gives_the_same_skin_turned",
     "test_where_the_average_would_cross_itself_a_pose_keeps_its_own_skin"
    ],
    "not_passed": []
   },
   {
+   "file": "test_skin_rules.py",
+   "seconds": 8.5,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_groove_as_sharp_as_a_knife_is_rounded_in_a_fine_net_too",
+    "test_a_sharp_crease_is_rounded_and_a_flat_sheet_stays",
+    "test_corrections_do_not_flicker_and_close_the_round",
+    "test_curvature_is_not_roughness_but_a_wrinkle_is",
+    "test_folds_finer_than_the_net_go_and_wider_ones_stay",
+    "test_no_two_points_land_on_the_same_spot_when_put_back_on_a_ridge",
+    "test_only_skin_near_an_overstretched_edge_slides",
+    "test_skin_slides_within_its_surface_until_no_edge_is_stretched_too_far"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_smoothing.py",
-   "seconds": 1.2,
+   "seconds": 0.7,
    "passed": 4,
    "failed": 0,
    "skipped": 0,
@@ -1091,9 +1178,28 @@
    "not_passed": []
   },
   {
+   "file": "test_soften.py",
+   "seconds": 1.4,
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_change_gives_way_where_it_would_go_through_a_neighbour",
+    "test_a_finger_gives_way_only_towards_its_neighbour",
+    "test_a_painted_line_is_seen_and_plain_skin_with_grain_is_not",
+    "test_a_shallow_furrow_stays_and_a_deep_one_is_limited",
+    "test_a_slim_fingertip_gets_the_share_of_its_finger_and_keeps_its_length",
+    "test_evening_out_twice_over_keeps_the_roundness",
+    "test_one_finger_gets_the_asked_breadth_and_keeps_its_depth_and_length",
+    "test_only_the_furrow_is_filled",
+    "test_the_line_over_the_back_goes_from_ridge_to_ridge"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_supports.py",
-   "seconds": 15.1,
-   "passed": 12,
+   "seconds": 8.1,
+   "passed": 13,
    "failed": 0,
    "skipped": 0,
    "tests": [
@@ -1102,6 +1208,7 @@
     "test_a_body_lies_level_on_its_own_back[0.12]",
     "test_a_crumpled_sliver_is_found_and_evened_and_nothing_else_moves",
     "test_both_palms_carry_the_weight_without_entering_it",
+    "test_evening_never_leaves_a_spike_in_place_of_a_crumple",
     "test_fingers_close_side_by_side",
     "test_long_hair_is_laid_over_the_head_and_not_through_the_pad",
     "test_points_that_are_not_allowed_stay",
@@ -1113,8 +1220,24 @@
    "not_passed": []
   },
   {
+   "file": "test_thin.py",
+   "seconds": 5.4,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_ball_stays_within_the_tolerance_and_closed",
+    "test_a_flat_sheet_needs_few_points_and_keeps_its_border",
+    "test_a_wrinkle_of_one_pose_keeps_its_points",
+    "test_light_and_shadow_stay",
+    "test_points_named_to_stay_do_stay",
+    "test_the_picture_does_not_slide"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_thumb_base.py",
-   "seconds": 9.4,
+   "seconds": 7.1,
    "passed": 6,
    "failed": 0,
    "skipped": 0,
@@ -1129,8 +1252,37 @@
    "not_passed": []
   },
   {
+   "file": "test_tidy_model.py",
+   "seconds": 0.8,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_sharp_fold_is_not_cut_across",
+    "test_edges_run_along_a_ridge_of_the_reference_instead_of_across",
+    "test_seams_materials_and_protected_points_are_left_alone",
+    "test_the_outline_follows_the_reference_only_between_the_heights",
+    "test_the_rim_of_a_garment_becomes_even_and_the_legs_stay",
+    "test_thin_triangles_become_better_and_the_surface_stays"
+   ],
+   "not_passed": []
+  },
+  {
+   "file": "test_time_loop.py",
+   "seconds": 0.6,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "tests": [
+    "test_a_loop_that_moves_on_gets_no_jump_where_it_starts_again",
+    "test_a_mirrored_movement_is_as_before",
+    "test_the_order_of_the_poses_is_recognised"
+   ],
+   "not_passed": []
+  },
+  {
    "file": "test_timeline.py",
-   "seconds": 1.0,
+   "seconds": 0.4,
    "passed": 6,
    "failed": 0,
    "skipped": 0,
@@ -1146,8 +1298,8 @@
   },
   {
    "file": "test_tissue.py",
-   "seconds": 3.7,
-   "passed": 11,
+   "seconds": 4.1,
+   "passed": 15,
    "failed": 0,
    "skipped": 0,
    "tests": [
@@ -1158,16 +1310,20 @@
     "test_embedding_is_exact_at_rest_and_for_affine_motion",
     "test_flesh_can_be_held_near_a_path_as_strongly_as_asked",
     "test_muscle_stretch_shortens_along_the_fibre_and_thickens_across",
+    "test_over_the_spine_the_flesh_hands_over_to_the_neck_lower_down_than_beside_it",
     "test_parts_separated_by_a_thin_gap_do_not_share_nodes",
     "test_standing_creases_fade_in_the_crook_of_a_closing_elbow_only",
     "test_the_armpit_ligament_is_slack_in_the_standing_pose",
+    "test_the_sheets_of_the_upper_arm_are_off_by_default",
+    "test_the_tendon_of_the_biceps_holds_its_belly_and_never_pushes",
+    "test_the_upper_trapezius_glides_over_the_blade_and_nothing_else_changes",
     "test_zero_motion_gives_zero_displacement"
    ],
    "not_passed": []
   },
   {
    "file": "test_upper_back.py",
-   "seconds": 19.4,
+   "seconds": 8.5,
    "passed": 8,
    "failed": 0,
    "skipped": 0,
@@ -1185,8 +1341,8 @@
   },
   {
    "file": "test_viewer.py",
-   "seconds": 46.9,
-   "passed": 10,
+   "seconds": 45.2,
+   "passed": 11,
    "failed": 0,
    "skipped": 0,
    "tests": [
@@ -1197,6 +1353,7 @@
     "test_joint_curves_follow_the_moment_and_the_report_is_saved_without_a_network",
     "test_no_distance_is_shown_when_the_points_cannot_be_matched",
     "test_nothing_is_cropped_and_nothing_leaves_the_device",
+    "test_skin_does_not_shine_through_the_cloth_over_it",
     "test_the_committed_viewer_is_the_one_built_from_its_source",
     "test_the_viewer_shows_what_the_engine_meant_between_frames_too",
     "test_two_exercises_side_by_side_wiped_and_laid_over_each_other"
@@ -1205,8 +1362,8 @@
   },
   {
    "file": "test_whole_body_checks.py",
-   "seconds": 73.6,
-   "passed": 11,
+   "seconds": 42.7,
+   "passed": 13,
    "failed": 0,
    "skipped": 0,
    "tests": [
@@ -1214,10 +1371,12 @@
     "test_a_copy_without_its_source_is_not_a_pass",
     "test_a_faithful_copy_passes_and_a_changed_one_is_found",
     "test_a_region_whose_own_bones_move_is_not_blamed",
+    "test_a_snap_where_the_repetition_begins_again_is_found_even_when_it_is_small",
     "test_an_authorised_change_of_a_hand_is_shown_and_never_passed",
     "test_an_even_movement_is_smooth_and_a_jump_is_found",
     "test_new_points_must_lie_on_the_old_skin",
     "test_one_loose_point_is_no_visible_jump_and_more_frames_per_second_are_judged_alike",
+    "test_repetitions_are_found_from_the_bones",
     "test_resting_regions_are_judged_against_their_own_bones",
     "test_skin_folded_by_the_closed_elbow_is_not_strain_from_the_shoulder",
     "test_the_forearm_may_turn_but_not_stretch"
@@ -1226,7 +1385,7 @@
   },
   {
    "file": "test_wrist_weights.py",
-   "seconds": 32.8,
+   "seconds": 16.8,
    "passed": 4,
    "failed": 0,
    "skipped": 0,

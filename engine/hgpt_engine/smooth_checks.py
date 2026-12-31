@@ -7,6 +7,10 @@ value of an area counts: ten points that jump are a visible spot, a single point
 
 A smooth glide of 60 mm within 29 frames has 0.4 mm per frame and frame at most; the limits are 1 and 3. They hold for 20 frames per second and
 are scaled for other rates. Moments between two frames are blended evenly by the player and cannot jump by themselves.
+
+One place is looked at more closely: where a repetition ends and the next one begins, and where the player goes from the last frame back to the
+first. Every pose there is solved from another neighbour than its follower, so a fault shows as a snap that comes back with every repetition. It may
+be a small one, in the crook of the elbow for instance; therefore the single largest point counts there, not the tenth largest.
 """
 from __future__ import annotations
 
@@ -25,6 +29,26 @@ AREAS = {
 }
 LIMITS = {"skin": (1.0, 3.0), "normal": (3.0, 8.0)}              # mm and degrees per frame and frame at 20 frames per second
 COUNT = 10
+RESTART = (2.0, 3.0)                                             # the same for the single largest point where a repetition begins again. 3 mm is also the most that ``tools/close_loop.py`` may spread
+SAME_POSE = 1e-4                                                 # two poses are the same when no number of their bone matrices differs by more (metres and shares of a turn)
+
+
+def restarts(stage, tolerance=SAME_POSE):
+    """(frames per repetition, [first frame of every repetition], whether the film closes) from the movement of the bones alone.
+
+    The film closes when the step from its last frame to its first is not larger than twice the largest step inside it: it may then be played round and round."""
+    B = np.array([[np.asarray(stage.pose(float(f))[b], float) for b in stage.pkg.order] for f in range(stage.n)]).reshape(stage.n, -1)
+    n = len(B)
+    if n < 3:
+        return n, [0], False
+    step = np.abs(np.diff(B, axis=0)).max(1)
+    closes = bool(np.abs(B[-1] - B[0]).max() <= 2 * max(step.max(), tolerance))
+    if step.max() < tolerance:                                   # nothing moves
+        return n, [0], closes
+    for p in range(2, n // 2 + 1):
+        if n % p == 0 and np.abs(B[p:] - B[:-p]).max() < tolerance:
+            return p, list(range(0, n, p)), closes
+    return n, [0], closes
 
 
 def follow(X, pose, dominant, order):
@@ -98,4 +122,31 @@ def check_smooth(stage, mode=FULL, model="", version="", layer_hint="", fps=None
             cl.series(f"smooth.{name}.{area}", f"{title}: {what}", v, *LIMITS[name], cov, frames=frames, side=R.side[p] or None, region=what, unit=unit, problem=prob, layer=layer_hint, provisional=True,
                       note=f"{rec[i][area, name][2]} points above {LIMITS[name][0]:g}", highlight={"points": [np.round(np.asarray(stage.positions(float(frames[i]))[p], float), 5).tolist()]})
             series[f"{name}.{area}"] = [round(x, 4) for x in v]
+    _check_restart(cl, stage, Y, index, own, R, k, me, layer_hint)
     return cl, series
+
+
+def _check_restart(cl, stage, Y, index, own, R, k, me, layer_hint):
+    """The single largest change of speed where a repetition, or the film, begins again."""
+    per, starts, closes = restarts(stage)
+    n = stage.n
+    joints = [(s, "the next repetition begins") for s in starts if s] + ([(0, "the film starts again")] if closes else [])
+    if not joints or n < 4:
+        return
+    cov = Coverage(FULL, {"places": (len(joints), len(joints)), "vertices": (me.n, me.n)}, subframes=0, includes=[f"{len(starts)} repetition(s) of {per} frames found from the bones", "the film closes" if closes else "the film does not close: its end is not judged"])
+    for area, (what, _) in AREAS.items():
+        I = own[area]
+        if not len(I):
+            continue
+        best = None
+        for s, why in joints:
+            for i in (s - 1, s):                                 # a jump shows in the frame before it and in the frame after it
+                a, b, c = (index[(i + j) % n] for j in (-1, 0, 1))
+                d = np.linalg.norm(Y[a][I] - 2 * Y[b][I] + Y[c][I], axis=1) * 1000 * k
+                j = int(np.argmax(d))
+                if best is None or d[j] > best[0]:
+                    best = float(d[j]), int(I[j]), i % n, why, int((d > RESTART[0]).sum())
+        v, p, f, why, many = best
+        cl.series(f"smooth.restart.{area}", f"No snap where the movement begins again: {what}", [v], *RESTART, cov, unit="mm per frame and frame, largest single point", frames=[int(f)], side=R.side[p] or None, region=what,
+                 problem="a spot of skin snaps each time the movement starts again", layer=layer_hint, provisional=True, note=f"{why}; {many} points above {RESTART[0]:g}",
+                 highlight={"points": [np.round(np.asarray(stage.positions(float(f))[p], float), 5).tolist()]})

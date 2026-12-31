@@ -674,6 +674,14 @@
    "blind": "as smooth.skin"
   },
   {
+   "ids": "smooth.restart.*",
+   "measures": "the same as smooth.skin at the places where a repetition, or the whole film, begins again: the single largest point",
+   "basis": "assumption",
+   "why": "a snap that comes back with every repetition is seen even when it is small: 2 mm per frame and frame shows on a close look, 3 mm is also the most that the closing of the loop may spread",
+   "sources": [],
+   "blind": "only where the bones really repeat or lead back to the first pose; one point counts, so a single loose point is reported too"
+  },
+  {
    "ids": "standing.shape",
    "measures": "way of the points of the standing model against its source",
    "basis": "definition",

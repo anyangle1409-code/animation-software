@@ -58,9 +58,9 @@ class GlbPlayer:
             if "mesh" not in n:
                 continue
             m = j["meshes"][n["mesh"]]
-            for p in m["primitives"]:
+            for part, p in enumerate(m["primitives"]):
                 at = p["attributes"]
-                d = {"node": i, "name": n["name"], "P": acc(at["POSITION"]).astype(float), "N": acc(at["NORMAL"]).astype(float) if "NORMAL" in at else None, "T": acc(p["indices"]).astype(int).reshape(-1, 3),
+                d = {"node": i, "name": n["name"], "of": (n["mesh"], part), "uv": acc(at["TEXCOORD_0"]).astype(float) if "TEXCOORD_0" in at else None, "P": acc(at["POSITION"]).astype(float), "N": acc(at["NORMAL"]).astype(float) if "NORMAL" in at else None, "T": acc(p["indices"]).astype(int).reshape(-1, 3),
                      "vid": acc(at["_HGPT_VID"]).astype(int) if "_HGPT_VID" in at else None, "weights": np.array(m.get("weights", []), float),
                      "shapes": [(acc(q["POSITION"]).astype(float), acc(q["NORMAL"]).astype(float) if "NORMAL" in q else None) for q in p.get("targets", [])]}
                 if "skin" in n:
@@ -98,7 +98,7 @@ class GlbPlayer:
         return M, w
 
     def surfaces(self, t, normals=True):
-        """[{name, P, N, vid, T}] in the engine's axes."""
+        """[{name, P, N, vid, T, node, of (mesh and part in the file)}] in the engine's axes."""
         M, w = self.world(t)
         out = []
         for d in self.meshes:
@@ -117,7 +117,7 @@ class GlbPlayer:
             if N is not None and normals:
                 N = np.einsum("vij,vj->vi", B[:, :3, :3], N)
                 N = N / np.maximum(np.linalg.norm(N, axis=1), 1e-30)[:, None] @ C
-            out.append({"name": d["name"], "P": P @ C, "N": N, "vid": d["vid"], "T": d["T"], "node": d["node"]})
+            out.append({"name": d["name"], "P": P @ C, "N": N, "vid": d["vid"], "T": d["T"], "node": d["node"], "of": d["of"]})
         return out
 
     def bones(self, t):

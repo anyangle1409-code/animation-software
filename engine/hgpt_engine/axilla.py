@@ -15,6 +15,12 @@ may end (the hollow popped in and out of the reading while the skin moved smooth
 behind its crest; the minimum took a single small crease for a thin sheet). No limit was moved to let a version pass, and
 failures are reported as they are.
 
+A third rule was corrected with v12, the first body with clearly defined muscles: with the arm at 70 to 110 degrees the line of a fold's edge (``arch_*``) ran on
+from the armpit into the groove between the triceps and the back of the shoulder muscle and took its two banks for the folds. The armpit lies between trunk
+and arm, so the line now follows only hollows whose bottom or one of whose two crests lies on skin of the trunk or of the armpit itself (:class:`BesideTrunk`); a
+groove has all three on the arm or the shoulder. The two groups are clearly apart: at most 6 mm against at least 8 mm from that skin in v12, at most 4 against
+at least 30 in v11. All other rows still count every hollow, and the numbers of v11 stay the same.
+
 ``break_*`` has a flaw that was found with v0.4: the cuts are parallel to the line between trunk and arm, so that even two straight walls drop by 90
 degrees minus half the angle between them from cut to cut (55 degrees for an arm raised by 70), and a fold that is perfectly round can fail. The rows
 are kept with their old limits, so that all versions stay comparable. ``arch_*`` measures what was meant: how sharply the edge of a fold itself bends.
@@ -40,6 +46,7 @@ RAISED_DEG = 60.0                                                # below this th
 ARCH_LEG = 0.05                                                  # the pieces of a fold's edge compared for its sharpest turn: 1.5 cm on a man
 BEHIND = (-0.06, -0.12, -0.18)                                   # cuts seen from behind: how far behind the joint (upper-arm lengths): 2, 4 and 5 cm on a man
 REACH = 0.6                                                      # both folds must end this near to the joint (upper-arm lengths); they were found up to 0.54, a breast from 0.75 on
+BESIDE = 0.02                                                    # a crest or bottom this near to skin of the trunk or the armpit lies on it (6 mm on a man)
 
 # name: (warn, fail, True if more is worse)
 LIMITS = {
@@ -124,8 +131,9 @@ def hull_indices(P):
     return sorted(set(half(o)[:-1] + half(o[::-1])[:-1]))
 
 
-def hollow(xy, reach=0.13, step=0.001, min_width=0.012, crests=False):
+def hollow(xy, reach=0.13, step=0.001, min_width=0.012, crests=False, accept=None):
     """The hollow of one outline. ``xy``: closed outline, first coordinate forward, second into the armpit, joint at the origin. ``crests``: only the ends of the folds.
+    ``accept``: which hollows may count, asked with (bottom, front crest, back crest); the deepest of them is taken.
 
     A hollow is what lies under a straight edge laid across the two folds; everything must lie within ``reach`` of the joint, so that a
     breast or the other arm is not taken for a fold. Returns None if the outline is rounded outwards everywhere.
@@ -150,7 +158,7 @@ def hollow(xy, reach=0.13, step=0.001, min_width=0.012, crests=False):
             z = int(dep.argmax())
             if w < min_width and dep[z] < min_width:             # a small dent; a deep slit counts although its mouth is narrow
                 continue
-            if far[(i + np.arange(m + 1)) % n].max() < 1.2 * reach and (best is None or dep[z] > best["depth"]):
+            if far[(i + np.arange(m + 1)) % n].max() < 1.2 * reach and (best is None or dep[z] > best["depth"]) and (accept is None or accept(arc[z], arc[0], arc[-1])):
                 best = {"depth": float(dep[z]), "width": w, "arc": arc, "deepest": z, "chord": c / w, "out": out, "start": int(i), "count": int(m)}
     if best is None:
         return None
@@ -217,6 +225,27 @@ def _through(P, a, d):
 
 
 # ------------------------------------------------------------------------ whole armpit
+class BesideTrunk:
+    """Tells the armpit from a groove between two muscles of the arm: the bottom or one of the two crests must lie on skin of the trunk or the armpit."""
+
+    def __init__(self, P, fr, mask):
+        self.fr, self.grooves = fr, set()
+        self.tree = mo.nearest_index(P[mask]) if np.any(mask) else None
+
+    def at(self, o):
+        """The question :func:`hollow` asks about a hollow in the cut ``o`` metres from the joint."""
+        fr = self.fr
+
+        def accept(*points):
+            uv = np.array(points)
+            X = fr["g"] + o * fr["q"] + uv[:, :1] * fr["f"] + uv[:, 1:] * fr["b"]
+            near = self.tree is not None and float(np.min(self.tree.query(X, k=1)[0])) <= BESIDE * fr["length"]
+            if not near:
+                self.grooves.add(round(float(o), 4))
+            return near
+        return accept
+
+
 def cuts(P, tris, fr, offsets=OFFSETS):
     """The outline round the joint line in every cut: list of (offset, closed outline in (forward, into the armpit) coordinates or None)."""
     out = []
@@ -227,7 +256,7 @@ def cuts(P, tris, fr, offsets=OFFSETS):
     return out
 
 
-def fold_lines(P, tris, fr, step=0.004, span=(-0.20, 0.12), leap=0.025):
+def fold_lines(P, tris, fr, step=0.004, span=(-0.20, 0.12), leap=0.025, own=None):
     """The edge of each fold from the trunk to the arm, from cuts 4 mm apart: {side: [piece, ...]}, piece = points (from trunk to arm, into the armpit, forward).
 
     A new piece begins where the edge moves by more than ``leap`` from one cut to the next although the outline itself hardly changes: there the cuts
@@ -237,7 +266,7 @@ def fold_lines(P, tris, fr, step=0.004, span=(-0.20, 0.12), leap=0.025):
         c = fr["g"] + o * fr["q"]
         loop = mo.enclosing_loop(mo.section_loops(P, tris, c, fr["q"]), c, fr["q"])
         xy = None if loop is None else np.column_stack([(loop - c) @ fr["f"], (loop - c) @ fr["b"]])
-        h = None if xy is None else hollow(xy, REACH * fr["length"], crests=True)
+        h = None if xy is None else hollow(xy, REACH * fr["length"], crests=True, accept=own and own.at(o))
         if h is None or h["depth"] <= 0.003:
             last = None
             continue
@@ -311,8 +340,10 @@ def standing_arm(rest, tris, fr):
     return float(np.nanmean([arm_radius(rest, tris, fr, a) for a in (0.55, 0.65)]))
 
 
-def measure(P, tris, fr, arm, offsets=OFFSETS) -> dict:
-    """Everything the cuts say about one armpit in one pose; ``raised`` tells whether it may be judged. ``arm``: radius of the standing arm."""
+def measure(P, tris, fr, arm, offsets=OFFSETS, skin=None) -> dict:
+    """Everything the cuts say about one armpit in one pose; ``raised`` tells whether it may be judged. ``arm``: radius of the standing arm.
+    ``skin``: which vertices belong to the trunk or the armpit; the edge of a fold is not followed into hollows that touch none of them."""
+    own = None if skin is None else BesideTrunk(P, fr, skin)
     place = lambda o, uv: (fr["g"] + o * fr["length"] * fr["q"] + uv[0] * fr["f"] + uv[1] * fr["b"]).tolist()
     r = {"raised_deg": fr["raised_deg"], "raised": fr["raised_deg"] >= RAISED_DEG, "cuts": [], "at": {}}
     C = cuts(P, tris, fr, offsets)
@@ -364,11 +395,12 @@ def measure(P, tris, fr, arm, offsets=OFFSETS) -> dict:
         r["corner_back_deg"], at = corner_behind(P, tris, fr)
         if at is not None:
             r["at"]["corner_back"] = at
-        for side, pieces in fold_lines(P, tris, fr).items():     # the same, measured along the edge itself
+        for side, pieces in fold_lines(P, tris, fr, own=own).items():     # the same, measured along the edge itself
             a, p = max((sharpest_turn(q, ARCH_LEG * fr["length"]) for q in pieces), key=lambda q: -1.0 if np.isnan(q[0]) else q[0], default=(np.nan, None))
             r[f"arch_{side}_deg"] = a
             if p is not None:
                 r["at"][f"arch_{side}"] = (fr["g"] + p[0] * fr["q"] + p[1] * fr["b"] + p[2] * fr["f"]).tolist()
+    r["grooves"] = len(own.grooves) if own is not None else 0
     d = float(np.mean(np.diff(offsets))) * fr["length"] if len(offsets) > 1 else 0.0
     r["volume_ml"] = float(sum(q["area"] for q in near) * d * 1e6)
     return r
@@ -406,6 +438,19 @@ EXTRA = ("apex", "pec_insertion", "lat_insertion", "teres_transition", "deltoid_
 ATTACH = {"pectoralis_major_sternal": "chest muscle", "latissimus_dorsi": "broad back muscle", "teres_major": "teres major"}
 
 
+def top_of(P, area, reach, share=0.25):
+    """The highest point round which the area is a surface: at least ``share`` of the skin within ``reach`` belongs to it.
+
+    The highest point alone will not do. With a finer net the area on the arm side can run out into a tip a few points wide. The zone laid round
+    such a tip holds hardly any skin, and what was to be measured there went missing from the report."""
+    i = np.where(area)[0]
+    i = i[np.argsort(-P[i, 2], kind="stable")]
+    for j in i:
+        if area[np.linalg.norm(P - P[j], axis=1) < reach].mean() >= share:
+            return P[j]
+    return P[i[0]]
+
+
 def parts(sk, thorax, regions, P, side, muscles=None):
     """{part: vertex mask} on the standing model. The five large parts come from the region map; the others are laid out from the
     same landmarks and muscle attachments, so one rule serves the male and the female model."""
@@ -416,8 +461,7 @@ def parts(sk, thorax, regions, P, side, muscles=None):
                                                     ("outer_wall", "armpit_outer_wall"), ("floor", "armpit_hollow"))}
     near = lambda mask, X, r: mask & (np.asarray(mo.nearest_index(np.atleast_2d(X)).query(P, k=1)[0]).ravel() < r * h)
     pit = m["inner_wall"] | m["outer_wall"] | m["floor"]
-    top = P[np.where(pit)[0][P[pit][:, 2].argmax()]] if pit.any() else None
-    m["apex"] = near(pit, top, 0.022) if pit.any() else pit
+    m["apex"] = near(pit, top_of(P, pit, 0.022 * h), 0.022) if pit.any() else pit
     here = regions.side == side
     for part, muscle in (("pec_insertion", "pectoralis_major_sternal"), ("lat_insertion", "latissimus_dorsi")):
         c = next(q for q in M.m if q["name"] == muscle)["I"].mean(0)
@@ -474,7 +518,7 @@ def _moment(a):
     J, (X, pose) = _JOB, a
     out = {}
     for s in ("R", "L"):
-        r = measure(X, J["tris"], armpit_frame(J["sk"], pose, s), J["arm"][s])
+        r = measure(X, J["tris"], armpit_frame(J["sk"], pose, s), J["arm"][s], skin=J["skin"][s])
         if r["raised"]:
             ridge, crease, a0, a1 = J["creases"][s].measure(X)
             r["ridge_mm"], r["crease_mm"] = ridge * 1000, crease * 1000
@@ -508,10 +552,13 @@ def prepare(stage):
     th = thorax_of(sk)
     M = {s: MuscleLayer(sk, th, s) for s in ("R", "L")}
     zone = {s: mo.grow(R.mask("front_fold", "back_fold", "armpit_hollow", "armpit_inner_wall", "armpit_outer_wall", side=s), E, 6) for s in ("R", "L")}
+    trunk = ~R.mask("front_shoulder", "side_shoulder", "back_shoulder", "upper_arm_front", "upper_arm_back", "elbow", "forearm", "hand")
+    skin = {s: trunk for s in ("R", "L")}
     small = {s: parts(sk, th, R, rest, s, M[s]) for s in M}
     long = np.linalg.norm(rest[E[:, 0]] - rest[E[:, 1]], axis=1)
     edges = {s: {k: E[small[s][k][E].any(1) & (long > 1e-4)] for k in EXTRA if small[s][k].sum() >= 12} for s in M}
-    return {"sk": sk, "tris": tris, "muscles": M, "edges": edges, "length": {s: {k: np.linalg.norm(rest[e[:, 0]] - rest[e[:, 1]], axis=1) for k, e in q.items()} for s, q in edges.items()},
+    missing = {s: [k for k in EXTRA if k not in edges[s]] for s in M}                    # said in the report, never left out silently
+    return {"sk": sk, "tris": tris, "muscles": M, "skin": skin, "edges": edges, "missing": missing, "length": {s: {k: np.linalg.norm(rest[e[:, 0]] - rest[e[:, 1]], axis=1) for k, e in q.items()} for s, q in edges.items()},
             "creases": {s: EdgeCreases(rest, tris, zone[s]) for s in zone}, "cover": {s: attachments(M[s], sk.fk({}), rest, tris) for s in M},
             "arm": {s: standing_arm(rest, tris, armpit_frame(sk, sk.fk({}), s)) for s in M}}
 
@@ -557,7 +604,7 @@ def check_armpit(stage, mode=FULL, step=4, subframes=1, model="", version="", wo
         q = [r[s] for r in rec]
         up = np.array([r["raised"] for r in q])
         one = {"raised_deg": [round(r["raised_deg"], 1) for r in q], "volume_ml": [round(r["volume_ml"], 1) for r in q], "bottom_radius_mm": [round(r["bottom_radius_mm"], 1) for r in q],
-               "direction_front_deg": [r.get("direction", {}).get("front") for r in q], "direction_back_deg": [r.get("direction", {}).get("back") for r in q]}
+               "cuts_with_a_groove_of_the_arm": [r["grooves"] for r in q], "direction_front_deg": [r.get("direction", {}).get("front") for r in q], "direction_back_deg": [r.get("direction", {}).get("back") for r in q]}
         for name, key, lim in KEYS:
             v = np.array([r.get(key, np.nan) if u else np.nan for r, u in zip(q, up)], float)
             one[key] = [None if not np.isfinite(x) else round(float(x), 3) for x in v]
@@ -586,6 +633,8 @@ def check_armpit(stage, mode=FULL, step=4, subframes=1, model="", version="", wo
         cl.add("armpit.jump", PLAIN["jump"][0], "fail" if rate[i] > fail else ("warn" if rate[i] > warn else "ok"), cov, side=s, region=PARTS["floor"], frame=times[i + 1], value=rate[i],
                unit="x change per frame", expected=f"up to {warn:g} (fails above {fail:g})", problem=PLAIN["jump"][1], layer=layer_hint, provisional=True)
         # strain of the parts the region map does not list on their own; same limits as for all other skin
+        for k in job.get("missing", {}).get(s, ()):
+            cl.add(f"armpit.stretch.{k}", f"Skin stretch: {PARTS[k]}", "warn", cov, side=s, region=PARTS[k], problem="could not be measured: this part of the skin was not found on the standing body")
         for k in edges[s]:
             for j, (what, (warn, fail)) in enumerate((("stretch", STRETCH), ("squeeze", SQUEEZE))):
                 v = np.array([r["strain"][k][j] for r in q])

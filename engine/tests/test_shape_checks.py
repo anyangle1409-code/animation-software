@@ -190,6 +190,39 @@ def test_a_cut_that_goes_on_into_the_forearm_is_not_the_outline_of_the_upper_arm
     assert C.standing and set(C.sections(C.P, C.pose0, C.standing)) == set(C.standing), "arms that hang are measured as before"
 
 
+def bent_tube(bend, r=0.05, half=0.30, n=48, m=25):
+    """Two straight tubes that meet in the plane that halves the bend; the crook looks along +x. Same points and triangles for every bend. (points, triangles, belongs to the forearm)"""
+    a, h = np.meshgrid(np.arange(n) * 2 * np.pi / n, np.linspace(0, 1, m), indexing="ij")
+    t = np.tan(np.radians(bend) / 2)
+    low = np.column_stack([r * np.cos(a.ravel()), r * np.sin(a.ravel()), -half + h.ravel() * (half - r * np.cos(a.ravel()) * t)])
+    c, k = np.cos(np.radians(bend) / 2), np.sin(np.radians(bend) / 2)
+    mid = np.array([k, 0, c])                                    # normal of the plane between the halves
+    high = low - 2 * (low @ mid)[:, None] * mid
+    i = np.arange(a.size).reshape(a.shape)
+    p, q = i[:, :-1].ravel(), np.roll(i, -1, 0)[:, :-1].ravel()
+    T = np.vstack([np.column_stack([p, q, q + 1]), np.column_stack([p, q + 1, p + 1])])
+    rim, own = i[:, -1], np.arange(a.size) + a.size
+    own[rim] = rim                                               # the ring at the elbow belongs to both
+    return np.vstack([low, high]), np.vstack([T, own[T][:, ::-1]]), np.r_[np.zeros(len(T), bool), np.ones(len(T), bool)]
+
+
+def test_the_halves_of_a_bent_arm_meet_in_the_plane_between_them():
+    P, T, fore = bent_tube(34)
+    mark = lambda b: (np.array([0, 0, -0.30]), np.zeros(3), 0.30 * np.array([np.sin(np.radians(b)), 0, np.cos(np.radians(b))]))
+    beyond, before = sc.Contours.halves(P, T, *mark(34))
+    key = lambda t: {tuple(sorted(q)) for q in t.tolist()}
+    touching = lambda t: {q for q in key(t) if len(set(q) & set(range(24, 48 * 25, 25))) == 0}      # triangles at the ring itself have points in the plane
+    assert touching(beyond) == touching(T[fore]) and touching(before) == touching(T[~fore])
+    square = T[(P[:, 2] > 0)[T].all(1)]                          # the plane square to the upper arm, as it was before
+    X, up = bent_tube(80)[0], np.array([0, 0, 1.0])
+    crook = -0.05 * np.tan(np.radians(40))
+    for z, grazes in ((crook - 0.002, False), (crook + 0.002, True)):
+        c = np.array([0, 0, z])
+        L = sc.mo.enclosing_loop(sc.mo.section_loops(X, T, c, up), c, up)
+        assert L is not None and sc.Contours.crosses(X, beyond, L, c, up) == grazes, z
+        assert not sc.Contours.crosses(X, square, L, c, up), "the old plane does not notice that this cut runs over forearm skin"
+
+
 def test_a_thinner_arm_loses_volume_and_gets_a_step(body):
     sk, P, T, make, base, _ = body
     k = ("shape.volume.upper_arm", "right")

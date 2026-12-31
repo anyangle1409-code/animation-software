@@ -140,6 +140,26 @@ def test_only_the_spot_that_cannot_be_parted_loses_the_limit(monkeypatch):
     assert longest(y) < 0.5 * (longest(plain) + longest(full)), "the rest is still held within its range"
 
 
+def test_the_harder_pull_is_first_halved_before_it_is_given_up(monkeypatch):
+    """With ``spare_share`` the spot that crosses again keeps a share of the limit; by default it loses all of it, as before."""
+    P, T, _ = tube_layer()
+    X, F = strip_stretch(P, 4.0)
+    strip = np.nonzero((P[:, 2] > 0.16) & (P[:, 2] < 0.20))[0][:2]
+    got = {}
+    for share in (0.0, 0.5):
+        L = tube_layer({"spare_share": share})[2]
+        calls, bad = [], 2 + L.o["contact_rounds"]
+
+        def crossings(y):
+            calls.append(1)
+            return np.array([[strip[0] * 2, strip[0] * 2 + 1]]) if 1 < len(calls) <= bad else np.zeros((0, 2), int)
+        monkeypatch.setattr(L, "crossings", crossings)
+        y, rec = L.relax(X, F)
+        assert rec["limit_pull_spared"] > 0 and rec["spared_at"] is not None
+        got[share] = ratios(L, y).max()
+    assert got[0.5] < got[0.0], got
+
+
 def bend(L, y):
     """Largest angle (degrees) between neighbouring triangles."""
     return np.abs(L.faces.signed_dihedral(y, L.T))

@@ -56,6 +56,8 @@ DEFAULTS = {
     "fold_floor_m": 0.0,                       # the floor of a furrow opens with its walls where they are this near (0 = every point is judged by the wall opposite to it alone)
     "smooth_field": 8, "iterations": 60, "tolerance_mm": 0.05, "foot_every": 4,
     "limit": (0.62, 1.55), "limit_mm": 12.0,   # stretch range the skin tries to keep by sliding along the flesh
+    "spare_share": 0.0,        # where that harder pull brings back crossings it is given up. More than 0: first only this share of it is used there. Giving it up at once lets the
+                               # skin of one pose fold up in the crook of the elbow, and its neighbours in time follow it
     "limit_gain": 40.0, "limit_far": 2.2, "limit_rounds": 4,       # an edge that is ``limit_far`` times outside that range pulls (1 + gain) times harder
     "limit_short": 25.0,       # and up to this many times more if it is shorter than usual: a shift nobody sees stretches a very short edge many times
     "squeeze_gain": 0.0,       # the same as ``limit_gain`` for edges that are too short (0 = one value for both): skin that is squeezed together, as in the crook of the elbow,
@@ -817,7 +819,7 @@ class SkinLayer:
         first, cross, known, rounds, it, total, firm, unfold = None, np.zeros((0, 2), int), (), 0, 0, 0, 0, 0
         if fixed is not None:
             firm, unfold = o["limit_rounds"] - o["settle_rounds"], o["fold_rounds"]
-        clean, undone, tries, spare = None, False, 0, np.zeros(n, bool)          # spare: spots where pulling harder brings back crossings; the limit stays gentle there
+        clean, undone, tries, spare, say = None, False, 0, np.zeros(n, bool), np.ones(n)          # spare: spots where pulling harder brings back crossings; the limit stays gentle there
 
         def eased(spot):                                         # more bending stiffness round a spot, fading out
             m = spot.astype(float)
@@ -834,11 +836,11 @@ class SkinLayer:
             if kq is not None:
                 v = np.linalg.svd(sheet(y), compute_uv=False)
                 v = np.log(np.maximum(np.maximum(v[:, 0] / o["area_limit"][1], o["area_limit"][0] / np.maximum(v[:, 1], 1e-6)), 1)) / np.log(o["limit_far"])
-                v = np.clip(v, 0, 1) * ~spare[self.T].any(1)
+                v = np.clip(v, 0, 1) * say[self.T].min(1)
                 kq[:] = np.maximum(kq, ks0 * (1 + o["area_gain"] * v * v * (3 - 2 * v)))
             q = np.linalg.norm(y[E0] - y[E1], axis=1) / rest
             v = np.log(np.maximum(np.maximum(q / o["limit"][1], o["limit"][0] / np.maximum(q, 1e-6)), 1)) / np.log(o["limit_far"])
-            v = np.clip(v, 0, 1) * ~(spare[E0] | spare[E1])
+            v = np.clip(v, 0, 1) * np.minimum(say[E0], say[E1])
             gain = np.where(q < o["limit"][0], o["squeeze_gain"] or o["limit_gain"], o["limit_gain"])
             ks[:] = np.maximum(ks, ks0 * (1 + gain * short * v * v * (3 - 2 * v)))
         gs, fs = [], []
@@ -931,7 +933,9 @@ class SkinLayer:
                     if kq is not None:
                         kq[:] = q
                     if tries < 2 and firm:                       # but only there: all other skin keeps its limit
-                        spare |= self._rings(cross, 6)
+                        spot = self._rings(cross, 6)
+                        spare |= spot
+                        say[spot] = o["spare_share"] if tries == 0 else 0.0      # first a gentler pull there, only then none
                         tries, rounds, it, gs, fs = tries + 1, 0, 0, [], []
                         kb, base = bending(ease)
                         hold = weights()
@@ -961,7 +965,7 @@ class SkinLayer:
                    "off_flesh_mm": round(float(np.abs(np.sum(d * nor, 1)).max()) * 1000, 2),
                    "slide_mm": round(float(np.linalg.norm(y - X, axis=1).max()) * 1000, 2),
                    "crossings_before_contact": first, "crossings": len(cross), "crossings_at_source_defect": len(known), "touching_vertices": int(still.sum()),
-                   "smoothed_vertices": int((ease > 1.2).sum()), "limit_pull_undone": undone, "limit_pull_spared": int(spare.sum()), "pinched_vertices": len(self.pinched(y))}, (at, still, ease, ks / ks0)
+                   "smoothed_vertices": int((ease > 1.2).sum()), "limit_pull_undone": undone, "limit_pull_spared": int(spare.sum()), "spared_at": np.round(y[spare].mean(0), 3).tolist() if spare.any() else None, "pinched_vertices": len(self.pinched(y))}, (at, still, ease, ks / ks0)
 
     def _foot(self, y, X, VN, nor):
         """Nearest point of the flesh surface, never jumping to the far wall of a fold; also (triangle, weights)."""

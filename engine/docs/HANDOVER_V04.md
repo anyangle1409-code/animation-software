@@ -237,6 +237,80 @@ Order given by the owner: step along both upper arms; right forearm dip; both ba
 - **Seen in the pictures of v11:** one short fine line is still left behind each shoulder with the arms low (softer than in v10); two small notches at the front edge of the right armpit from low in front, also with the arms low; the elbow outline is a little more angular from the side.
 - **Delivered 2026-12-31** for the owner's decision: film, picture sheet, offline comparison with v10, viewer, app package (exported file 19 / 19, viewer 17 / 17; in private app copies the swap from v06b and back gives the same tree, 58 of 60 app jobs pass, the other two also fail without the package). Private backup on its own branch; from a fresh download 118 of 118 checksums hold and the rebuilt file is identical. Software tests: 751 passed. **Next action:** wait for the owner's decision; then the check for the step at the restart, the elbow outline and the leftovers named above.
 
+**Owner's decision (2026-12-31):** v11 is the working development checkpoint only, **not** approved for production. v10, v09 and v08b stay as rollback checkpoints, v06b stays the app testing candidate, the woman stays paused.
+
+#### v12 trial, begun 2026-12-31, on v11
+
+Order given by the owner: with the arms up the chest must not run into the upper arm. First direction and taper of the outer chest, the separation of chest, front shoulder and arm, and a natural front fold and hollow (no web, ridge, sharp crease or pit); find the cause before changing anything; keep what v11 gained; afterwards elbows, the lines behind the shoulders and the notches at the right armpit; add the missing check at the restart of a repetition; compare with the reference close-up under the same cameras and light, also as plain clay. No limit may be weakened.
+
+Decided by the owner on the same day, for this man:
+- The generated close-up of chest and armpit is what this region has to look like. This replaces, for this man only, the rule that generated models are no anatomical reference.
+- A new man may be made from that reference, slimmer than the generated one. Of three builds shown the clearly slimmer one was chosen.
+- The generator's own movement is not used: it turns bones only, and the knees of its push-up were wrong. The generated models give the **shape**, the skeleton and movement of this engine give the **movement**; both are unchanged from v11.
+
+**Causes, measured before any change**
+- **Not the skeleton:** with the arms up the arm lies 43 mm behind the notch of the breastbone, in the close-up 35 to 40 mm, and the muscle paths computed from the bones run as they should.
+- **The flesh of the front shoulder was glued to the arm bone.** Its path shortens to 0.69 of its length, its flesh stayed at 1.01 and folded inwards beside the collarbone; the rounded shoulder that separates chest and arm was missing.
+- **The hidden fold of the armpit was too shallow** (roof 74 mm below the joint). Above it arm and trunk were one block of flesh, so skin from 95 to 160 mm down the arm was dragged to its root: the broad hollow without an upper border that looked like a web.
+- **The skin step flattened** what separation the flesh had left.
+- Tuning the muscles got part of the way only. Laying the man over the reference in fixed positions got all of it, so the tuning was dropped (its rules are not part of this version).
+
+**How v12 is made**
+- The reference man in four positions (standing, bottom, half-way, full overhead; at full overhead the close-up itself, one side of it mirrored to the other) is brought to the chosen build. The engine's mesh, with more points where the shape needs them (126,108 instead of 70,209), is laid over each. Skeleton, hands, face and exercise are those of v11.
+- **Movement:** a weighted sum of the three positions carried by the skeleton, with a soft time course. A first version stopped at half-way and then made the whole change within five frames; the owner saw it as a jump of chest and armpit.
+- **Standing body:** the reference's armpit is an open arch. The skin needed for full overhead lies behind it in a smooth hidden fold; every triangle has its natural size (the middle of all its sizes during the movement).
+- **Player's form:** four bones per point, one constant shift and fifteen shapes with one time course each (`compact.py`, `tools/compact_movement.py`). The rewritten movement *is* the movement from then on: it is what all checks measure.
+- **Skin rules** (`skin_rules.py`, general, no place of any model in them): no crease sharper than the net can show; ridges and grooves no tighter than 6.5 mm; no roughness finer than the model's own; folds in the crook of the elbow no finer than the net; skin slides where single edges are overstretched; corrections fade in and out over ten frames or more.
+- **Phone copy** (`thin.py`, `mobile.py`, `tools/phone_copy.py`): points that change neither shape (0.1 mm) nor light (4 degrees) are left out, in pieces of at most 65,535 points.
+- **Viewer:** skin is drawn a little behind the cloth over it, else it shone through as light dots at the outline of the shorts.
+
+The tools that lay a body over a reference are still private scripts of this man. The rules above are engine code with tests.
+
+**Checks corrected on the way** (limits unchanged; v11 measured again for comparison)
+- **New:** `smooth.restart.*` measures the step of the skin where one repetition ends and the next begins (warning from 2, failure from 3 mm per frame squared). It fails on the uncorrected v11 round that jumped, and passes v10, v11 and v12.
+- **Armpit, edge line (`arch_*`):** with the arm low the check took the shallow groove between rear shoulder and triceps, 10 cm outside the joint, for the armpit. Only the stretch beside the trunk counts now. All 52 rows of v11 stay as they were.
+- **Outline of the upper arm:** the middle plane of the elbow is taken from the arm itself. Two rows of v11 change: left edge 44.7 to 41.8 degrees (still a warning), right 41.3 (warning) to 10.2 (passes).
+
+**Measured against the reference, full overhead** (chest above its lower border, front and side of the shoulder, armpit, upper arm; both sides, 3,200 cm2)
+
+| | v11 | v12 |
+|---|---|---|
+| distance of the skin from the reference, half of it / 95 % (mm) | 9.0 / 29.1 | 0.16 / 2.5 |
+| difference in the direction of the surface, half of it / 95 % (degrees) | 16.1 / 56.9 | 1.7 / 13.7 |
+
+The reference was first brought to the chosen build (it is about 13 % larger); the figures compare with that fitted form.
+
+**Rounds**
+- **j, whole movement, complete coverage:** 372 ok / 148 warnings / 6 failures. The first version checked in all twelve parts; close looks showed sharp nicks in the crook of the left elbow, stretched skin at the armpits and a beaded line in the groove between chest and arm.
+- **l:** elbow crease mirrored from the better side, ridges and grooves rounded to 6.5 mm, softer lips. **m, rejected:** averaging the fold of the elbow let its two walls touch, and the automatic repair of the playable form pushed out a small nub. Contact is now removed from the movement itself, not from its playable form.
+- **n, not delivered:** at the bottom the chest carried a second groove, and nipples stood in two places, because its form had been joined from two sources that differ by several millimetres. The distance from the reference may now change only slowly along the skin, and each nipple is raised once, where the skin picture has it.
+- **o, complete coverage:** 367 ok / 158 warnings / 5 failures. Before it the back at full overhead was corrected: two crescent dents came from the half-way form, where they belong beside the shoulder blade; at the top the blade has moved about 7 cm outwards and the reference is smooth there. The close-up itself has a straight line across the back where its source picture ended; that line is ironed out before use.
+- **p = v12:** two small places at full overhead given a larger radius: an oval hollow at the roof of the armpit (it is in the reference too, but reads as a slit in the viewer) and the groove between chest and ribs. **Whole movement, complete coverage: 366 ok / 159 warnings / 5 failures of 530** (v11: 411 / 112 / 3 of 526).
+
+| | v11 | v12 | limit |
+|---|---|---|---|
+| outline of the upper arm, right / left (degrees; v11 with the corrected plane) | 10.2 / 41.8 | 12.9 / 13.8 | 45 |
+| outline of the forearm, right / left (degrees) | 37.9 / 39.0 | 11.7 / 9.3 | 45 |
+| size of the forearm, largest change, right / left (%) | 6.5 / 8.2 | 1.8 / 1.4 | 10 |
+| definition left at the rear shoulder, right / left (%) | 48 / 45 | 92 / 104 | 30 |
+| definition left at the upper back, right / left (%) | 61 / 57 | 91 / 109 | 30 |
+| definition left at the front shoulder, right / left (%) | 70 / 66 | 90 / 86 | 30 |
+| curve of the front armpit fold, right / left (degrees) | 80.6 / 66.5 | 64.2 / 31.1 | 85 |
+| armpit depth, shallowest, right / left (mm) | 7.3 / 9.5 | 8.3 / 9.8 | |
+| step along the upper arm, right / left (mm) | 6.0 / 6.4 | 7.7 / 7.5 | 8 |
+| back armpit fold between neighbouring cuts, right / left (degrees) | 63.2 / 64.3 | **66.1 / 70.5** | 65 |
+| uneven opening, right / left | 0.37 / 0.30 | 0.45 / 0.34 | 0.5 |
+| skin stretched most over one centimetre (right armpit, arm side) | 1.60 | 2.18 | 2.2 |
+| skin squeezed most (crook of the left elbow) | 1.98 | 3.49 | 4 |
+| restart of the repetition (mm per frame and frame) | 1.06 | 1.02 | 3 |
+
+- **The five failures.** Three are the standing checks: the body differs from its source model on purpose (new man). Two are the back armpit fold between neighbouring cuts. There the measure leaves the fold: in one of the cuts (at -23.7 mm) the sharpest place it finds is the groove at the *front* of the arm, and on the left the figure jumps from 54 to 70 between two moments while the arm stands still. The reference itself measures 60 / 55 this way. The fold is smooth in close-up. Neither the limit nor the rule was touched; the two rows stay failures until the check is told front from back.
+- **112 to 159 warnings:** 80 new, 33 gone (two of those became the failures above). 65 of the new ones are skin squeezed 2.0 to 3.5 times (limit 4) or stretched 1.6 to 2.2 times (limit 2.2) in armpit, front shoulder and front of the arm: far more shape now changes between bottom and top than in v11, and the reserve of skin is a hidden fold. Several are close to the limit (see the table). Real among the shapes, at full overhead: the groove on the inner side of the upper arm near its root (5.1 / 4.8 mm, limit 6) and the soft side below the armpit (11.2 / 12.1 mm, limit 18); the reference has both.
+- **Not better than v11:** the step along the arm (still in the crook of the elbow; with fuller muscles above and below it 7.7 and 7.5 of 8 mm), the slope from neck to shoulder at full overhead is fuller than in v11, two or three fine lines at the lower edge of the front shoulder are softer than in the close-up, the navel is soft, the painted nipple lies 1 to 2 cm lower and further out than in the reference.
+- **Seen in v11 only while making v12** (not reported then): fine ripples on belly and waist, dents at the throat, scratches at the right side of the neck, two hairlines beside the spine, lines of the skin picture behind both armpits, a ragged edge and light dots on the shorts, stepped lips and brows. All corrected in v12.
+- **App:** the app's player had no rule for skin under cloth; single light dots showed on the shorts. The rule (six lines, already in the viewer) is part of both patches of the package now. In 24 test pictures 266 dots before, 4 after. In private app copies: the swap from v06b and back gives the same tree, a fresh installation equals the swap, 58 of 60 app jobs and 690 of 690 smoke checks pass (the other two jobs also fail without the package), loads and plays without a network, nothing is requested from outside. No test on a real phone.
+- **Delivered 2026-12-31** for the owner's decision: film, picture sheets (skin, and clay beside the reference close-up), offline comparison with v11, viewer, app package. Exported file 19 / 19, viewer 17 / 17; the phone copy (22.4 of 56.0 MB) differs by 0.09 mm at most at its points and 0.66 mm between them. Private backup on a new branch of the private models repository (sources, every step from v11 to the delivered files, reports, the reference models): downloaded afresh, 511 of 511 checksums agree and the model rebuilt from it is bit for bit the delivered one. Software tests: 781 of 781 passed. **Next action:** wait for the owner's decision. Then: bring the laying tools into the engine as general code, teach the back-fold check front from back, and only then the next exercise or the woman.
+
 ### Shoulder press, woman (engine's copy of r78, a test source)
 
 | Check | ok / warning / failure |

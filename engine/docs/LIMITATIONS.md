@@ -24,7 +24,11 @@ Status: **DRAFT.** A failure stays a failure and a warning stays a warning until
 - With the arm hanging, skin deep in the closed armpit can lie tangled. It is hidden between arm and trunk, but the check counts it and it can flicker at the edge of the fold.
 - Half-way up a step of 10 to 11 mm ran along the upper arm up to v10; in the v11 trial it is 6.0 and 6.4 mm (limit 8, warning).
 - v11 trial of the press: only the three standing checks fail, with 112 warnings (v10: 95). The right armpit is for a moment 0.5 mm shallower than in v10, the crease beside the bent elbow is sharper, and several values lie close to their limits (left back fold 64.3 of 65, outline of the left upper arm, right front fold 80.6 of 85).
-- No check fails when the skin jumps where one repetition ends and the next begins. In v11 this was measured by hand (2.4 mm between two frames, evenly falling); it needs a check of its own.
+- Where a repetition ends and the next begins the skin at the elbow changes its speed by 1.06 mm in v11 (per frame and frame, warning from 2, failure from 3) and by 1.02 mm in the v12 trial. Measured by a check of its own since v12.
+- v12 trial of the press: five failures of 530 rows and 159 warnings (v11: 3 and 112). Three are the standing checks (a new body, on purpose), two the back armpit fold between neighbouring cuts (66.1 and 70.5 degrees, limit 65), where the measure jumps to the groove at the front of the arm. The skin at the right armpit (stretched 2.18 times, limit 2.2) and the step in the crook of the elbow (7.7 mm, limit 8) are close to their limits.
+- The new man of v12 was laid over generated reference models in fixed positions (standing, bottom, half-way, full overhead). Between them his shapes are blended, not solved from muscles. They hold for this press; another exercise needs its own positions. The tools for laying are still private scripts for one man.
+- Those reference models were chosen by the owner for this man. They are no measurement of a real person.
+- In v12 the legs, hands and face are unchanged; the fine wavy pattern on the back of the hands comes from the original picture.
 - Hips and knees use the skin of the rig, turned about the joints, without solved flesh: thigh and calf, belly and thigh meet in the fold, but nothing bulges out sideways. In the deadlift skin still crosses itself deep between thighs and pubis, under the shorts.
 - Muscle shapes are estimates of length and thickness. They are **not** measured activity.
 
@@ -40,4 +44,5 @@ Status: **DRAFT.** A failure stays a failure and a warning stays a warning until
 ## App
 - Only the man's shoulder press is prepared for the app, as a draft waiting for approval.
 - Tested in a browser that imitates a phone. **No real iPhone and no real Windows computer has been used.**
-- Each exercise file carries the whole body (roughly 10 to 20 MB). Sharing one body between exercises needs one common set of skin weights and is not done.
+- Each exercise file carries the whole body (roughly 10 to 20 MB; the v12 trial 56.0 MB in full and 22.4 MB as the copy for phones). Sharing one body between exercises needs one common set of skin weights and is not done.
+- The viewer draws skin a little behind the cloth over it, so that it does not shine through at the outline. A player of the app without that rule shows single light dots at the edge of the shorts; the v12 app package brings the rule along.

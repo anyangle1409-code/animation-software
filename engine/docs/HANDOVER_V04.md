@@ -217,7 +217,25 @@ Order given by the owner: step along both upper arms; right forearm dip; both ba
 - **Round i, whole movement, complete coverage** (left: reach 14 cm with 12 mm; right: 12.5 mm): 411 ok / 108 warnings / 7 failures: not delivered. New failures: right forearm squeezed 4.04 times at frame 10 (4), outline of the left upper arm 49 degrees at frame 75 (45), right back fold 65.3 (65), right front fold 85.4 (85). The pinch under the left armpit is gone.
 - **Cause of the first two:** in the crook of the elbow the harder pull that keeps skin in its range brought back a crossing at one pose. After 12 attempts to part it the solver dropped the limit there altogether, and the neighbouring poses followed. `contact_rounds=24` parts the crossing, so nothing is dropped (left, frames 0 to 8). `spare_share` (new, 0 = as before) would first keep a share of the pull; `spared_at` in the record says where it happened.
 - **Front fold, right:** its edge is broad and flat now, so the outermost point jumps by some millimetres between cuts and the figure varies by 15 degrees and more from pose to pose. In v10 the fold is in pieces too short to be judged. The limit stays. Softer (15, 19) or firmer (32) than `bend_front_mm=24` is worse.
-- **Rounds j and k** (two variants for each side, both with 24 attempts) are being solved.
+- **Rounds j and k, whole movement, complete coverage** (two variants for each side, both with 24 attempts; the harder pull was nowhere given up): j 413 ok / 109 warnings / 4 failures (left upper arm outline 45.03 degrees, limit 45), k 412 / 110 / 4 (light on the right elbow turns 8.8 degrees unevenly, frame 14). Each fault is on another side, so the left of k and the right of j were put together.
+- **Restart of the repetition, found by measuring the joined version, not by the checks:** `close_loop.py` refused the left side, because one point at the elbow would have moved 3.04 mm (limit 3). Without it the left elbow jumped by 7.4 mm where the second repetition begins (v10 1.1 mm), and no check called it a failure. Shared out over four poses instead of five it stays within the limit (2.994 mm); the step is 2.4 mm now and falls evenly. The margin is thin. **To do:** a check for the step at the restart, and a cleaner cause (the first pose is solved from the standing body).
+- **v11 = left of k, right of j, 24 attempts; whole movement, complete coverage: 411 ok / 112 warnings / 3 failures of 526** (v10 measured the same way 423 / 95 / 8). The three are the known standing checks (the copy differs from the source model on purpose).
+
+| | v10 | v11 | limit |
+|---|---|---|---|
+| step along the upper arm, right / left (mm) | 10.2 / 9.7 | 6.0 / 6.4 | 8 |
+| forearm dip, right (mm) | 3.56 | 0.6 | |
+| back armpit fold, right / left (degrees) | 72.8 / 72.0 | 63.2 / 64.3 | 65 |
+| uneven opening, right | 0.53 | 0.37 | 0.5 |
+| armpit depth, shallowest, right / left (mm) | 7.8 / 8.8 | 7.3 / 9.5 | |
+| armpit depth, arms low, right (mm) | about 8.2 | about 10 | |
+
+- **Not better or worse than v10:** the right armpit is 0.5 mm shallower for a moment early in the lift (frames 18 to 24); the crease beside the bent elbow is sharper; the right front fold is close to its limit (80.6 degrees, limit 85). Of the additional warnings most are skin stretched 1.60 to 1.73 times (warning from 1.6, failure from 2.2) and skin squeezed 2.0 to 2.3 times over one centimetre (2 and 4).
+
+- **95 to 112 warnings, v10 to v11:** 35 new, 18 gone. Of the 35: 5 were failures in v10, 4 only changed the side on which the larger value lies, 12 are skin stretched 1.60 to 1.73 times (warning from 1.6), 7 are skin squeezed 2.01 to 2.32 times (warning from 2), 7 are shapes. Real among the shapes: the elbows stand out more (12.7 / 14.3 mm, v10 10.8 / 11.2) and the muscle definition behind the right armpit fell from 64 to 45 % (failure below 30 %). The four values of how far the folds curve are higher because the folds are now in one piece and can be judged at all.
+
+- **Seen in the pictures of v11:** one short fine line is still left behind each shoulder with the arms low (softer than in v10); two small notches at the front edge of the right armpit from low in front, also with the arms low; the elbow outline is a little more angular from the side.
+- **Delivered 2026-12-31** for the owner's decision: film, picture sheet, offline comparison with v10, viewer, app package (exported file 19 / 19, viewer 17 / 17; in private app copies the swap from v06b and back gives the same tree, 58 of 60 app jobs pass, the other two also fail without the package). Private backup on its own branch; from a fresh download 118 of 118 checksums hold and the rebuilt file is identical. Software tests: 751 passed. **Next action:** wait for the owner's decision; then the check for the step at the restart, the elbow outline and the leftovers named above.
 
 ### Shoulder press, woman (engine's copy of r78, a test source)
 

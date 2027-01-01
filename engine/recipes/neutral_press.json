@@ -1,0 +1,45 @@
+{
+  "name": "Standing neutral grip dumbbell press",
+  "elbow_yaw_deg": [
+    22,
+    9
+  ],
+  "handle_from_forward_deg": 0,
+  "helper_share": 0.5,
+  "arms": [
+    {
+      "upper": "upperarm_l",
+      "fore": "forearm_l",
+      "hand": "hand_l",
+      "load": "HGPT_Dumbbell_R",
+      "helper": "shoulder_helper_l",
+      "twists": [
+        [
+          "forearm_tw0_l",
+          0.16
+        ],
+        [
+          "forearm_tw1_l",
+          0.56
+        ]
+      ]
+    },
+    {
+      "upper": "upperarm_r",
+      "fore": "forearm_r",
+      "hand": "hand_r",
+      "load": "HGPT_Dumbbell_L",
+      "helper": "shoulder_helper_r",
+      "twists": [
+        [
+          "forearm_tw0_r",
+          0.16
+        ],
+        [
+          "forearm_tw1_r",
+          0.56
+        ]
+      ]
+    }
+  ]
+}

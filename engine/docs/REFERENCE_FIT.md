@@ -2,7 +2,7 @@
 
 Run from the engine directory in a fresh Blender process. Blender 4.3.2 and its bundled NumPy were used in development. Use trusted local assets and keep all reference files and output private.
 
-    blender -b --factory-startup --python-exit-code 1 -P tests/test_reference_fit.py
+    blender -b --factory-startup --python-exit-code 1 -P tests/test_reference_fit.py -P tests/test_region_fit.py
     blender -b --factory-startup --python-exit-code 1 -P tools/fit_references.py -- /work/job.npz /work/draft.npz
 
 The output must be a new file. The program never edits an input, updates a rig or calls a generation service. Use a separate directory for each job.
@@ -21,7 +21,20 @@ Create the input using numpy.savez with numeric arrays. All positions use glTF w
 | max_alignment_m | Maximum tolerated distance between any registered landmark and its rig target |
 | anchors_0, rig_0 | Corresponding reference and target landmarks, K × 3, at least three non-collinear points. Repeat for each key with suffixes _1, _2 and so on. |
 
-Supply reference_0.glb, reference_1.glb and so on beside the job. Use pre-reviewed, static untextured self-contained triangle meshes. Alternatively include points_0 and triangles_0 arrays for each key in the job. A reference may use different topology. Landmark selection, pose matching, and influence masks still need human review. Each reference receives one similarity transform. For independently moving segments supply separately prepared regions. There is no automatic segmentation.
+Supply reference_0.glb, reference_1.glb and so on beside the job. Use pre-reviewed, static untextured self-contained triangle meshes. Alternatively include points_0 and triangles_0 arrays for each key in the job. A reference may use different topology. Landmark selection, pose matching, and influence masks still need human review. The default mode uses one similarity transform per reference. Use the regional mode below when body parts need different transforms.
+
+## Independent torso and limb alignment
+
+Keep the same job and command. Add a scalar boolean shared_reference set to True for one complete reference per key. Supply one of the following.
+
+* An R × N array named regions with nonnegative influence per region and welded vertex. Each column must sum to one.
+* N × I arrays named skin_joints and skin_weights for I joint influences per welded vertex. Use the same ID space for skin_joints and joint_groups. The latter is a 2D integer table with one row per limb, padded with -1 as needed. Groups must be disjoint. Region zero receives all remaining influence. For two arm groups the order is torso, first arm, second arm. Keep all unrelated areas locked with the original weights array.
+
+For each key j and each region r provide anchors_j_r and rig_j_r. For example, the first key with two arms needs anchors_0_0, anchors_0_1 and anchors_0_2 and their three rig counterparts. Include off-axis landmarks to constrain twist. Use points in the original reference coordinates and the matching posed rig coordinates. The fitter aligns each region separately, then selects candidate triangles near its posed skin support. The 25 mm neighbourhood can include the wrong side of a close fold. Review the resulting coverage and lock ambiguous areas.
+
+For previously cropped patches omit shared_reference and supply reference_j_r.glb or points_j_r and triangles_j_r instead. Both regional modes blend the corrections using the supplied or derived influences before running one limiter across the whole motion. A rejected sample contributes zero. The solver never redistributes its share to the other regions.
+
+The output coverage contains the accepted fraction of editable weight per key and region. Inspect this with the accepted masks and max_residual_m. A high fraction does not prove anatomical correspondence.
 
 ## Result
 

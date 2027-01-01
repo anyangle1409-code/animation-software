@@ -56,11 +56,17 @@ def pieces(mask, edges):
     return np.where(m, lab, -1)
 
 
-def source_crossings(P, tris, edges, rings=4):
+def same_place(P, tol=1e-7):
+    """For every point the lowest number of a point at the same place. A cut (a seam, the edge of a lid) has every point of its edge twice."""
+    _, first, inv = np.unique(np.round(np.asarray(P, float) / tol).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    return first[inv.ravel()]
+
+
+def source_crossings(P, tris, edges, rings=4, same=None):
     """(pairs that already cross in the resting model as a set, vertices within a few edges of them).
 
     Movement can neither cause nor cure what crosses there; checks report it on a line of its own."""
-    p, _ = intersecting_triangles(P, tris)
+    p, _ = intersecting_triangles(P, tris, same=same)
     m = np.zeros(len(P), bool)
     m[np.asarray(tris)[p.ravel()].ravel()] = True
     return {tuple(sorted(q)) for q in p.tolist()}, grow(m, edges, rings) if len(p) else m
@@ -405,8 +411,8 @@ def _seg_tri(p, q, a, b, c, eps=1e-12):
     return hit, p + d * t[:, None]
 
 
-def intersecting_triangles(P, tris, subset=None, min_depth=0.0):
-    """Triangle pairs that share no vertex and cross each other.
+def intersecting_triangles(P, tris, subset=None, min_depth=0.0, same=None):
+    """Triangle pairs that share no vertex and cross each other. ``same`` (:func:`same_place`): points that count as one vertex.
 
     Returns (pairs (k,2), a point on each crossing (k,3)). Exact up to round-off for
     non-coplanar pairs; coplanar overlaps (measure zero on a body) are not reported.
@@ -416,7 +422,8 @@ def intersecting_triangles(P, tris, subset=None, min_depth=0.0):
     if not len(i):
         return np.zeros((0, 2), int), np.zeros((0, 3))
     A, B = tris[i], tris[j]
-    share = (A[:, :, None] == B[:, None, :]).any(axis=(1, 2))
+    A_, B_ = (A, B) if same is None else (same[A], same[B])
+    share = (A_[:, :, None] == B_[:, None, :]).any(axis=(1, 2))
     i, j, A, B = i[~share], j[~share], A[~share], B[~share]
     if not len(i):
         return np.zeros((0, 2), int), np.zeros((0, 3))

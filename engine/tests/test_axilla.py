@@ -174,6 +174,42 @@ def test_the_edge_of_a_round_fold_turns_evenly_and_a_corner_is_found(radius):
     assert verdict("break_deg", sound["break_back_deg"]) != "ok", "the older measure calls even the round fold too steep"
 
 
+def flat_fold(corner, wobble=0.06):
+    """The back fold is flat for 24 mm, level with a straight edge laid across the hollow. From cut to cut the flat part tips to and fro by ``wobble`` mm."""
+    a, way, cross = np.array([38.0, 70.0]), np.array([-0.82, -0.57]), np.array([0.57, -0.82])
+    V, T = prism(lambda q: 24, step=4 * MM, length=0.17, n=240)
+    n, z = 240, np.unique(V[:-2, 2])
+    for k, q in enumerate(z):
+        tip = wobble * (1 if k % 2 else -1)
+        s = [a + 50 * way - tip * cross * -1, a + 74 * way + tip * cross * -1]
+        xy = path([(75, 0), (58, 50), tuple(a + 2 * cross), tuple(a - 2 * way), tuple(a), tuple(a + 25 * way + 22 * cross), tuple(s[0]), tuple(s[1]), (-55, 0), (-75, -10)])
+        xy = xy + np.where(xy[:, 1:] > 0, 1, 0) * [0, min(abs(q) * 1.43, 0.045) if corner else 0]
+        xy = np.roll(xy, -int(xy[:, 0].argmax()), axis=0)
+        V[k * n:(k + 1) * n, :2] = xy[np.linspace(0, len(xy), n, endpoint=False).astype(int)]
+    return V, T
+
+
+def test_on_a_flat_fold_a_jumping_crest_is_no_corner_but_a_corner_is_still_found():
+    """Where the straight edge lies on the skin for 2 cm, the crest falls on one end of the flat or the other by chance. That gave corners the skin does not have."""
+    V, T = flat_fold(False)
+    line = ax.fold_lines(V, T, FRAME)["back"][0]
+    assert np.abs(np.diff(line[:, 1])).max() > 0.008, "the crest itself does jump here"
+    assert ax.sharpest_turn(line[:, :3], 0.015)[0] > 20 > 5 > ax.sharpest_turn(line, 0.015)[0], "the line of the crests turns, the straight edge does not"
+    flat, corner = ax.measure(V, T, FRAME, ARM), ax.measure(*flat_fold(True), FRAME, ARM)
+    assert flat["arch_back_deg"] < 5 and flat["arch_front_deg"] < 5
+    assert corner["arch_back_deg"] == pytest.approx(104, abs=10) and verdict("arch_deg", corner["arch_back_deg"]) == "fail"
+    assert corner["arch_front_deg"] == pytest.approx(104, abs=10), "here the corner goes through the whole armpit"
+    assert abs(corner["at"]["arch_back"][2]) < 0.012
+
+
+def test_an_edge_that_bends_forward_is_a_corner_too():
+    """A fold whose edge stays equally deep but turns forward sharply: on a slanting wall the skin does drop away there."""
+    o = np.arange(0, 0.080, 0.004)
+    fore = np.abs(o - 0.040) * 1.4
+    line = np.column_stack([o, np.full(len(o), 0.1), fore, np.full(len(o), -1.0)])
+    assert ax.sharpest_turn(line[:, :3], 0.015)[0] < 1 and verdict("arch_deg", ax.sharpest_turn(line, 0.015)[0]) == "fail"
+
+
 def test_the_corner_behind_needs_no_fold():
     """Trunk and arm without any hollow between them, as with a low arm: no edge of a fold to follow, but the corner is still there."""
     def body(r):

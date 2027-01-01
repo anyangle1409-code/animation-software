@@ -2,7 +2,8 @@
 
     python3 tools/build_app_player.py OUT.js
 
-The module exports ``hgptRenderer(canvas, {bytes, asset})``, the function the app registers for its renderer contract 1. It holds the same reader
+The module exports ``hgptRenderer(canvas, {bytes, asset})``, the function the app registers for its renderer contract 1.
+``hgptOpen(person, exercise)`` turns the two files of docs/SHARED_MODEL.md into what hgptRenderer takes as ``bytes``. It holds the same reader
 and the same graphics code as the viewer, so what was checked there is what the app shows. It holds no model and is safe to share.
 """
 from __future__ import annotations
@@ -11,7 +12,7 @@ import sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "viewer" / "src"
-CODE = ("model.js", "measure.js", "render.js")
+CODE = ("model.js", "shared.js", "measure.js", "render.js")
 
 
 def module() -> str:

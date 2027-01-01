@@ -25,7 +25,7 @@ def main(a):
     d = json.loads(Path(opt.get("definition", HERE / "exercises/standing_dumbbell_shoulder_press_v4.json")).read_text())
     sk = case.stage.sk
     r = build(case, rep, Case.load(opt["solved"]) if "solved" in opt else None, d["fps"], spec=opt.get("muscles", "v3"), timeline=d["timeline"],
-              balance=Balance(sk, sk.meta["sex"], case.stage.rest()) if "HJC_R" in sk.landmarks else None)
+              balance=Balance(sk, sk.meta["sex"], case.stage.rest(), soles=[case.stage.rest(m) for m in case.stage.pkg.meshes if m.role == "footwear"]) if "HJC_R" in sk.landmarks else None)
     Path(a[1]).write_text(json.dumps(r, separators=(",", ":")))
     print("saved", a[1], round(Path(a[1]).stat().st_size / 1e6, 2), "MB", r["summary"], "poses", len(r["pose_frames"]), "phases", len(r["phases"]))
 

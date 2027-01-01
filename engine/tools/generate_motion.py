@@ -152,7 +152,7 @@ def main(a):
     ch.grip = {s: json.loads((Path(out) / f"grip_{s}.json").read_text()) for s in held}
     follow = cfg.get("ownership", {}).get("engine_follower", {}).get("follows", {})
     legs = LegChain(sk) if d.get("modules", {}).get("legs") == "planted" else None
-    stand = Balance(sk, sk.meta["sex"], pkg.body.with_keys(ev.static_values(pkg.body))) if legs else None
+    stand = Balance(sk, sk.meta["sex"], pkg.body.with_keys(ev.static_values(pkg.body)), soles=[m.with_keys(ev.static_values(m)) for m in pkg.meshes if m.role == "footwear"]) if legs else None
     back = _back(pkg, ev, sk) if d.get("support") else None
     one = held_by_both(d)
     hold = GobletHold(sk, ch, ev, pkg, DumbbellSolid(one), d["hold"]) if one else None

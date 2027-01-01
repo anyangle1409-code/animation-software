@@ -118,6 +118,31 @@ def test_a_mirrored_hand_gets_the_mirrored_grip(grips):
     assert np.linalg.norm(np.subtract(r["handle_centre_hand"], l["handle_centre_hand"])) < 0.0005
 
 
+def test_fingers_lie_side_by_side_and_the_handle_stays_where_it_is_held(grips):
+    """A hand closed anew under a movement that exists: the handle keeps its place exactly, the fingers close to a fist without gaps between them."""
+    h = grips["R"]
+
+    def gaps(S, q):
+        D = S.h.motions(S.decode(q)[2])
+        sp = {d: S._shapes(D, d) for d in FINGERS}
+        return [float(S._apart(sp[a], sp[b])[:, S._free(b):].min(0).max() * 1000) for a, b in zip(FINGERS[:-1], FINGERS[1:])]
+    old = GripSolver(h.hand, h.solid, {"fixed": {f"{d}_spread": v for d, v in zip(FINGERS, (-9.0, -3.0, 3.0, 9.0))}})            # fingers held apart on purpose
+    first = old.solve()
+    apart = dict(zip(old.keys, first))
+    assert [apart[f"{d}_spread"] for d in FINGERS] == [-9.0, -3.0, 3.0, 9.0]
+    hold = {k: float(apart[k]) + d for k, d in (("c0", 0.5), ("c1", 0.0), ("c2", 0.0), ("e_x", 1.0), ("e_z", 0.0))}
+    G = GripSolver(h.hand, h.solid, {"beside": 2.0, "spread_limit": 6.0, "fixed": hold})
+    q = G.solve()
+    now = dict(zip(G.keys, q))
+    assert all(now[k] == v for k, v in hold.items())                                                           # held exactly where the movement has it
+    assert max(abs(now[f"{d}_spread"]) for d in FINGERS) <= 6.0
+    rep, _, dh, dp = G.result(q)
+    r, was, is_ = contact_report(h.hand, dh, dp), gaps(old, first), gaps(G, q)
+    print("largest gap beside a neighbour, mm", np.round(was, 2), "->", np.round(is_, 2), "too deep", r["too_deep"], "deepest", r["deepest_mm"])
+    assert r["too_deep"] == 0 and all(rep["joint_angles"][f"{d}_{j}"] > 15 for d in FINGERS for j in ("mcp", "pip", "dip"))
+    assert max(is_) < max(was) and max(is_) < 1.5
+
+
 def test_the_report_sees_an_open_hand_and_a_handle_pushed_into_the_palm(grips):
     h = grips["R"]
     away = np.full(len(h.dh), 0.02)

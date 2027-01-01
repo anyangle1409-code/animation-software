@@ -260,7 +260,7 @@
   },
   {
    "ids": "balance.over_feet",
-   "measures": "where the plumb line through the centre of mass of body and weights meets the feet, from heel to toes",
+   "measures": "where the plumb line through the centre of mass of body and weights meets the feet, from heel to toes; for a person in shoes the part of the soles that touches the floor",
    "basis": "definition",
    "why": "a standing body falls when the line leaves the feet; 0.2 of the length is kept as reserve",
    "sources": [],
@@ -996,6 +996,72 @@
    "why": "the jaw stays closed in every exercise here, so nothing may move against the skull; 3 mm are about the least that changes the chin's outline visibly",
    "sources": [],
    "blind": "finds the chin on the profile of the standing body; with a beard, a mask or an open jaw the place would be wrong. The tenth largest value counts"
+  },
+  {
+   "ids": "life.eyes_close",
+   "measures": "what stays open between the edge of the upper lid and the line of the lower lid in the frame of full closure, over the middle eight tenths of the eye",
+   "basis": "definition",
+   "why": "a blink that leaves the eye open looks like a fault; 0.1 mm is a tenth of a picture point when the whole body fills a phone, 0.5 mm shows when the face is enlarged",
+   "sources": [],
+   "blind": "the line of the lower lid was read from the painted eye"
+  },
+  {
+   "ids": "life.lid_in_front",
+   "measures": "least distance of the lowered lid in front of the eye behind it, every frame and half frame of a blink",
+   "basis": "definition",
+   "why": "skin lies in front of the eye; nearer than 0.02 mm the two surfaces may flicker on a phone",
+   "sources": [],
+   "blind": "measured along the viewing direction of the standing face"
+  },
+  {
+   "ids": "life.lids_cross",
+   "measures": "triangle pairs near the eyes that cross during a blink and not in the standing model",
+   "basis": "definition",
+   "why": "solid bodies cannot share space",
+   "sources": [],
+   "blind": "triangles that hang on the same point of the seam count as neighbours; there the distance in front of the eye decides"
+  },
+  {
+   "ids": "life.blink_time.*",
+   "measures": "time for which the eye is more than half covered",
+   "basis": "published",
+   "why": "measured blinks cover the eye for about 40 to 200 ms and are over within half a second",
+   "sources": [
+    "blink_review_2023"
+   ],
+   "blind": "a blink shorter than a frame cannot be shown at 20 frames per second"
+  },
+  {
+   "ids": "life.only_lids_move",
+   "measures": "largest way of any point further than the reach of the lids from the eyes, with and without the blink",
+   "basis": "definition",
+   "why": "a blink moves the lids and nothing else",
+   "sources": [],
+   "blind": "brows and cheeks that move a little with a real blink are left still on purpose"
+  },
+  {
+   "ids": "life.eyes_open",
+   "measures": "largest way the lid shapes give any point outside the blinks",
+   "basis": "definition",
+   "why": "between two blinks the face must be the approved face",
+   "sources": [],
+   "blind": "-"
+  },
+  {
+   "ids": "life.breath",
+   "measures": "largest way a point takes by breathing alone",
+   "basis": "assumption",
+   "why": "no published values in millimetres for standing people were found; the amount is a design choice and is only kept small",
+   "sources": [],
+   "blind": "says nothing about whether a person breathes like this under load"
+  },
+  {
+   "ids": "life.chest_lift",
+   "measures": "largest way the supported chest takes upwards with the arms, against the trunk",
+   "basis": "assumption",
+   "why": "read from the height of the fullest place in the reference models of this person; no published values in millimetres were found",
+   "sources": [],
+   "blind": "a design choice guided by reference models, not a measurement on people"
   }
  ]
 }

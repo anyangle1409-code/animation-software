@@ -2,8 +2,16 @@
 // No timers, no controls, no network, no storage. All of it is first-party.
 const FOV = 26 * Math.PI / 180, BACK = [0.039, 0.039, 0.039];      // the app's own dark ground
 
+const plain = b => b instanceof ArrayBuffer ? b : b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+// A person's file and an exercise's file as they were downloaded (docs/SHARED_MODEL.md) -> what hgptRenderer takes as bytes.
+// The person can stay in memory as hgptOpen(person) and be used for every exercise: hgptOpen(thatPerson, exercise).
+export async function hgptOpen(person, exercise) {
+  const get = f => f.json ? f : H.shared.open(plain(f)), p = await get(person);
+  return exercise ? H.shared.join(p, await get(exercise)) : p;
+}
+
 export function hgptRenderer(canvas, { bytes, asset }) {
-  const data = bytes instanceof ArrayBuffer ? bytes : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const data = bytes.json ? bytes : plain(bytes);
   const R = new H.Renderer(canvas), model = new H.Model(data, asset.modelId);
   if (model.frames !== asset.frameCount) throw new Error("the file and its record do not agree about the number of frames");
   let gone = false, now = { frame: 0, yaw: 0, zoom: 1 };

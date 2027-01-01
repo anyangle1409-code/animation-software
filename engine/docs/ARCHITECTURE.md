@@ -67,7 +67,7 @@ and a test proves that a doubled shoulder-blade movement is found. No bone that 
 
 **The standing model is sacred.** Every layer that changes skin is exactly zero in the standing pose, and that is measured, not assumed.
 
-**The judge never sees the guide.** The movement is made from one set of sources and judged by another. Both roles are recorded in `data/evidence_v1.json` to `evidence_v3.json`, and a table can be used as one or the other, never as both.
+**The judge never sees the guide.** The movement is made from one set of sources and judged by another. Both roles are recorded in `data/evidence_v1.json` to `evidence_v4.json`, and a table can be used as one or the other, never as both.
 
 **Say what was looked at.** Every check carries its coverage: frames, half-frames, vertices, triangles, layers, both repetitions. Only two modes exist.
 *Full* means all 160 frames, both repetitions, all four phases, the last frame, the change between the repetitions and every moment half-way between two frames. *Fast* is labelled **sampled and incomplete** in every row.

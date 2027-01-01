@@ -15,6 +15,7 @@ import numpy as np
 
 from .gltf import CT, Glb, read_accessor, read_glb
 from .player import GlbPlayer
+from .shared import OWN
 
 DROP_MM, DROP_N = 0.01, 0.002        # a shape's correction that never exceeds this (millimetres, change of the unit surface direction) is left out
 
@@ -75,6 +76,17 @@ def points_needed(src, mm=None, poses=8, turn=18.0, light=6.0, longest=0.016, mo
     if not mm:
         return {d["of"]: pieces(d["P"], np.asarray(d["T"]), most) for d in A.meshes}
     from .thin import thin
+    moments = _moments(A, poses)
+    out = {}
+    for k, d in enumerate(A.meshes):
+        if d["of"] not in out:
+            X = np.stack([d["P"], *(m[k]["P"] for m in moments)])
+            out[d["of"]] = pieces(d["P"], thin(X, d["T"], mm / 1000, turn=turn, light=light, uv=d["uv"], longest=longest)[1], most)
+    return out
+
+
+def _moments(A, poses):
+    """The surfaces at the ``poses`` moments of an exercise that differ most from standing and from each other."""
     some = [np.unique(np.linspace(0, len(d["P"]) - 1, 300).astype(int)) for d in A.meshes]
     T = A.times[:: max(1, len(A.times) // 40)]
     look = np.stack([np.concatenate([s["P"][i] for s, i in zip(A.surfaces(float(t), normals=False), some)]) for t in T])
@@ -82,12 +94,34 @@ def points_needed(src, mm=None, poses=8, turn=18.0, light=6.0, longest=0.016, mo
     while len(pick) < min(poses, len(T)) and far.max() > 1e-5:
         pick.append(int(far.argmax()))
         far = np.minimum(far, np.linalg.norm(look - look[pick[-1]], axis=2).max(1))
-    moments = [A.surfaces(float(T[i]), normals=False) for i in pick]
-    out = {}
-    for k, d in enumerate(A.meshes):
-        if d["of"] not in out:
-            X = np.stack([d["P"], *(m[k]["P"] for m in moments)])
-            out[d["of"]] = pieces(d["P"], thin(X, d["T"], mm / 1000, turn=turn, light=light, uv=d["uv"], longest=longest)[1], most)
+    return [A.surfaces(float(T[i]), normals=False) for i in pick]
+
+
+def points_for_all(files, mm=None, poses=8, turn=18.0, light=6.0, longest=0.016, most=COUNT) -> list:
+    """:func:`points_needed` for several exercises of one person, one result per file. A surface that hangs on the skeleton keeps the same points in all of
+    them, chosen so that they are enough for every one of these exercises: then the phone copies still share one person (shared.py)."""
+    from .thin import thin
+    A = [GlbPlayer(f) for f in files]
+    M = [_moments(a, poses) if mm else [] for a in A]
+    out, where = [{} for _ in A], {}
+    for f, a in enumerate(A):
+        for k, d in enumerate(a.meshes):
+            where.setdefault((d["name"], d["of"][1], None if "J" in d else f), []).append((f, k))      # equipment belongs to its own exercise
+    for (name, *_), at in where.items():
+        if all(A[f].meshes[k]["of"] in out[f] for f, k in at):
+            continue                                             # two things made of the same piece (a pair of dumbbells)
+        d = A[at[0][0]].meshes[at[0][1]]
+        for f, k in at[1:]:
+            q = A[f].meshes[k]
+            if not all(np.array_equal(d[c], q[c]) for c in ("P", "T", "J", "W")):
+                raise ValueError(f"{name} is not the same surface in all of these files")
+        tri = np.asarray(d["T"])
+        if mm:
+            X = np.stack([d["P"], *(m[k]["P"] for f, k in at for m in M[f])])
+            tri = thin(X, d["T"], mm / 1000, turn=turn, light=light, uv=d["uv"], longest=longest)[1]
+        cut = pieces(d["P"], tri, most)
+        for f, k in at:
+            out[f][A[f].meshes[k]["of"]] = cut
     return out
 
 
@@ -154,9 +188,10 @@ def compress(src, dst, picture=None, needed=None) -> dict:
                         v = get(p["indices"]) if keep is None else np.searchsorted(keep, tri.ravel())
                         seen["tri", p["indices"], own] = G.put(v.astype("<u2" if n <= COUNT else "<u4"), "SCALAR", target=34963)
                     p["indices"] = seen["tri", p["indices"], own]
-                s = most.get(k)
+                s, names = most.get(k), (m.get("extras") or {}).get("targetNames", [])
                 for q, t in enumerate(p.get("targets", [])):
-                    g = max(float(s[q]), 1e-6) if s is not None else 1.0
+                    his = q < len(names) and names[q].startswith(OWN)                  # a shape of the person is the same in every exercise, however strong it gets in this one
+                    g = max(float(s[q]), 1e-6) if s is not None and not his else 1.0
                     for name in list(t):
                         t[name] = G.few(some(get(t[name])), (DROP_MM / 1000 if name == "POSITION" else DROP_N) / g)
         m["primitives"] = written

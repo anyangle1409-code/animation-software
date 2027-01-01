@@ -14,12 +14,15 @@ PARTS = {"head": ("VERTEX", "CHIN", (6.94, 6.68), (59.76, 58.94)), "trunk": ("IJ
          "hand": ("WJC", "KNUCKLE", (0.61, 0.56), (79.00, 74.74)), "thigh": ("HJC", "KJC", (14.16, 14.78), (40.95, 36.12)),
          "shin": ("KJCS", "AJC", (4.33, 4.81), (44.59, 44.16)), "foot": ("HEEL", "TOES", (1.37, 1.29), (44.15, 40.14))}
 LIMBS = ("upper_arm", "forearm", "hand", "thigh", "shin", "foot")
+CONTACT_M = 0.005                                                # a sole carries weight where it lies within this height of its lowest point; the tip of a shoe is turned up
 
 
 class Balance:
-    """``sex``: "male" or "female". ``foot``: {"R": (heel, tips of the toes), "L": ...} in the standing pose, armature space (from the skin of the foot)."""
+    """``sex``: "male" or "female". ``foot``: {"R": (heel, tips of the toes), "L": ...} in the standing pose, armature space: from the skin of
+    the foot, or, for a person in shoes (``soles``: the points of each shoe), from the part of the sole that touches the floor. The skin inside a shoe may be shaped to
+    its lining and then says nothing about the length a person stands on."""
 
-    def __init__(self, sk, sex, skin):
+    def __init__(self, sk, sex, skin, soles=()):
         self.sk, self.col = sk, {"male": 0, "female": 1}[sex]
         P, up = sk.fk({}), np.asarray(sk.up, float)
         X = np.asarray(skin, float)
@@ -38,6 +41,9 @@ class Balance:
             d /= np.linalg.norm(d)
             side = np.cross(up, d)
             near = X[((X - ankle) @ up < 0.02) & (np.abs((X - ankle) @ side) < 0.075)]
+            worn = [np.asarray(V, float) for V in soles if np.linalg.norm((np.mean(V, 0) - ankle) - ((np.mean(V, 0) - ankle) @ up) * up) < 0.12]
+            if worn:
+                near = np.concatenate([V[V @ up < (V @ up).min() + CONTACT_M] for V in worn])
             t = (near - ankle) @ d
             base = ankle - ((ankle @ up) - self.floor) * up
             self.foot[s] = (base + d * t.min(), base + d * t.max())

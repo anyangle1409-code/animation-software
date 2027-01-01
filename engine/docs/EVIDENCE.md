@@ -1,6 +1,6 @@
 # Where the movement comes from, and what judges it
 
-Data: `data/evidence_v1.json` and `data/evidence_v2.json` (all sources; the second file adds those of version 0.4), `data/girdle_prior_v2.json` (the guide for the shoulder),
+Data: `data/evidence_v1.json` to `data/evidence_v4.json` (all sources; every later file adds records: v2 and v3 those of version 0.4, v4 those of the blink), `data/girdle_prior_v2.json` (the guide for the shoulder),
 `data/upper_back_v1.json` (the guide for the upper back). Code: `hgpt_engine/girdle.py` and `hgpt_engine/upper_back.py` (use the guides), `hgpt_engine/reference.py` and `hgpt_engine/body_checks.py` (the judges).
 Which rule rests on which source: `docs/RULES.md`. Tests: `tests/test_shoulder.py`, `tests/test_upper_back.py`, `tests/test_conventions.py`, `tests/test_rules.py`.
 
@@ -382,7 +382,7 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 
 ### Normal active range of forearm rotation and of the wrist
 
-`forearm_wrist_range` · **LIMIT: normal range of a joint, a movement beyond it is reported**
+`forearm_wrist_range` · **LIMIT: normal range of a joint or of a blink, a movement beyond it is reported**
 
 | | |
 |---|---|
@@ -522,7 +522,7 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 
 ### Range of motion measurements: reference values and a database for comparison studies
 
-`soucie_2011_rom` · **LIMIT: normal range of a joint, a movement beyond it is reported**
+`soucie_2011_rom` · **LIMIT: normal range of a joint or of a blink, a movement beyond it is reported**
 
 | | |
 |---|---|
@@ -543,7 +543,7 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 
 ### Ankle bend under body weight in the general population
 
-`weight_bearing_dorsiflexion` · **LIMIT: normal range of a joint, a movement beyond it is reported**
+`weight_bearing_dorsiflexion` · **LIMIT: normal range of a joint or of a blink, a movement beyond it is reported**
 
 | | |
 |---|---|
@@ -884,6 +884,63 @@ With the full papers the ranges in `evidence_v1.json` can be replaced without to
 | Values |  |
 | Spread | not in the excerpt |
 | What it says about a standing dumbbell press | a weight in front goes with a more upright trunk and the same knee movement; therefore the goblet squat leans 26 degrees against 32 without a weight. No study of the goblet squat itself was found |
+| Confidence | medium |
+
+### Eye blinks: review article (its title is not shown in the excerpts)
+
+`blink_review_2023` · **LIMIT: normal range of a joint or of a blink, a movement beyond it is reported**
+
+| | |
+|---|---|
+| Authors | Willett, Maenner, Mayo |
+| Year | 2023 |
+| Where | https://www.frontiersin.org/articles/10.3389/fnsys.2023.1242654 |
+| How it was measured | review |
+| Who | healthy people, many studies |
+| Movement | blink |
+| Load | none |
+| Zero position | open eye |
+| Values | `closing_ms` 75 / 100; `fully_closed_ms` 10 / 50; `eye_covered_ms` 40 / 200; `whole_blink_ms` 250 / 450; `closing_against_opening` about twice as fast |
+| Spread | differs with the kind of blink; the closing phase is what distinguishes the kinds |
+| What it says about a standing dumbbell press | limit for the time the eye is covered. The times of the blink in the models (100 ms down, 50 ms closed, 200 ms up) were chosen from the same review, so the check proves that the models do what was intended, not more |
+| Confidence | medium |
+
+### Spontaneous blinking in healthy persons: an optoelectronic study of eyelid motion
+
+`blink_healthy_2008` · **GUIDE: shapes the movement, may not judge it**
+
+| | |
+|---|---|
+| Authors | not in the excerpt |
+| Year | 2008 |
+| Where | https://pubmed.ncbi.nlm.nih.gov/18565090/ |
+| How it was measured | optoelectronic movement analysis |
+| Who | 25 younger adults (20 to 30 years) and 19 older adults (over 50) |
+| Movement | spontaneous blinks at rest |
+| Load | none |
+| Zero position | open eye |
+| Values | `blinks_per_minute_women` 19; `blinks_per_minute_men` 11; `closing_faster_than_opening_percent` 40 / 47 |
+| Spread | small groups; a study of 1997 (pubmed.ncbi.nlm.nih.gov/9399231) found a difference between women and men only while reading. Many natural blinks, above all those of women, close the eye only by half to three quarters |
+| What it says about a standing dumbbell press | order of size for the rhythm of the blinks and for closing faster than opening; the models close the eye fully at every blink (chosen) |
+| Confidence | medium |
+
+### High-speed camera characterization of voluntary eye blinking kinematics
+
+`blink_phases` · **BACKGROUND: not used by any rule**
+
+| | |
+|---|---|
+| Authors | not in the excerpt |
+| Year | not in the excerpt |
+| Where | https://www.repository.cam.ac.uk/handle/1810/245779 |
+| How it was measured | high-speed camera |
+| Who | not in the excerpt |
+| Movement | voluntary blinks |
+| Load | none |
+| Zero position | open eye |
+| Values | `phases` closing, closed, early opening, late opening |
+| Spread | not in the excerpt |
+| What it says about a standing dumbbell press | shape of the course: the eye opens in a quicker and a slower part |
 | Confidence | medium |
 
 <!-- end of sources -->

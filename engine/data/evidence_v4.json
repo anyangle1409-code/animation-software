@@ -1,0 +1,102 @@
+{
+ "id": "hgpt_evidence_v4",
+ "format": "hgpt.evidence/1",
+ "status": "UNVERIFIED_AGAINST_FULL_TEXT",
+ "extends": "hgpt_evidence_v3",
+ "not_obtained": [
+  "how many millimetres the chest wall of a standing person moves with calm breathing (the excerpts of pubmed.ncbi.nlm.nih.gov/30967355 and /28210033 give none for standing); the amount in the models is a design choice",
+  "how many millimetres a supported chest rises with raised arms; the amount in the models is read from the reference models of the person"
+ ],
+ "records": [
+  {
+   "id": "blink_review_2023",
+   "role": "limit",
+   "title": "Eye blinks: review article (its title is not shown in the excerpts)",
+   "authors": "Willett, Maenner, Mayo",
+   "year": "2023",
+   "location": "https://www.frontiersin.org/articles/10.3389/fnsys.2023.1242654",
+   "method": "review",
+   "population": "healthy people, many studies",
+   "movement": "blink",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "open eye",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "closing_ms": [
+     75,
+     100
+    ],
+    "fully_closed_ms": [
+     10,
+     50
+    ],
+    "eye_covered_ms": [
+     40,
+     200
+    ],
+    "whole_blink_ms": [
+     250,
+     450
+    ],
+    "closing_against_opening": "about twice as fast"
+   },
+   "variability": "differs with the kind of blink; the closing phase is what distinguishes the kinds",
+   "applicability": "limit for the time the eye is covered. The times of the blink in the models (100 ms down, 50 ms closed, 200 ms up) were chosen from the same review, so the check proves that the models do what was intended, not more",
+   "confidence": "medium",
+   "access": "search-engine excerpts; the full text could not be opened in this session"
+  },
+  {
+   "id": "blink_healthy_2008",
+   "role": "generator_prior",
+   "title": "Spontaneous blinking in healthy persons: an optoelectronic study of eyelid motion",
+   "authors": "not in the excerpt",
+   "year": "2008",
+   "location": "https://pubmed.ncbi.nlm.nih.gov/18565090/",
+   "method": "optoelectronic movement analysis",
+   "population": "25 younger adults (20 to 30 years) and 19 older adults (over 50)",
+   "movement": "spontaneous blinks at rest",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "open eye",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "blinks_per_minute_women": 19,
+    "blinks_per_minute_men": 11,
+    "closing_faster_than_opening_percent": [
+     40,
+     47
+    ]
+   },
+   "variability": "small groups; a study of 1997 (pubmed.ncbi.nlm.nih.gov/9399231) found a difference between women and men only while reading. Many natural blinks, above all those of women, close the eye only by half to three quarters",
+   "applicability": "order of size for the rhythm of the blinks and for closing faster than opening; the models close the eye fully at every blink (chosen)",
+   "confidence": "medium",
+   "access": "search-engine excerpts; the full text could not be opened in this session"
+  },
+  {
+   "id": "blink_phases",
+   "role": "context",
+   "title": "High-speed camera characterization of voluntary eye blinking kinematics",
+   "authors": "not in the excerpt",
+   "year": "not in the excerpt",
+   "location": "https://www.repository.cam.ac.uk/handle/1810/245779",
+   "method": "high-speed camera",
+   "population": "not in the excerpt",
+   "movement": "voluntary blinks",
+   "plane": "-",
+   "loading": "none",
+   "reference_posture": "open eye",
+   "convention": "-",
+   "angle_type": "-",
+   "values": {
+    "phases": "closing, closed, early opening, late opening"
+   },
+   "variability": "not in the excerpt",
+   "applicability": "shape of the course: the eye opens in a quicker and a slower part",
+   "confidence": "medium",
+   "access": "search-engine excerpts; the full text could not be opened in this session"
+  }
+ ]
+}

@@ -23,6 +23,7 @@ DIGITS = ("thumb",) + FINGERS
 LIMITS = {"mcp": (-10, 95), "pip": (0, 112), "dip": (0, 82), "spread": (-12, 12),
           "thumb_flex": (-40, 50), "thumb_out": (-50, 50), "thumb_roll": (-15, 40), "thumb_mcp": (-5, 60), "thumb_ip": (-10, 80)}
 
+BESIDE_M = 0.0005                                       # fingers that lie side by side leave this much air (option ``beside``)
 PULL = {"mcp": 1.0, "pip": 0.8, "dip": 0.45}            # share of the closing pull at each joint: roughly the lever arms of the finger flexors
 
 
@@ -233,7 +234,8 @@ class GripSolver:
     def __init__(self, hand: HandModel, solid, options=None):
         self.h, self.solid = hand, solid
         self.o = {"skin_give": 0.0008, "palm_give": 0.0015, "palm_press": 0.0008, "head_clearance": 0.004, "handle_place": 0.70, "tilt_prior": 8.0, "tilt_weight": 0.15,
-                  "inflate": {}, "thumb_over": "index", "oval": False, "thumb_last": False, "close": 0.0, "touch": 0.0003, "place_weight": 0.10, "habit": 1.0, **(options or {})}
+                  "inflate": {}, "thumb_over": "index", "oval": False, "thumb_last": False, "close": 0.0, "touch": 0.0003, "place_weight": 0.10, "habit": 1.0,
+                  "beside": 0.0, "spread_limit": LIMITS["spread"][1], "fixed": {}, **(options or {})}
         f = hand
         self.keys = ["c0", "c1", "c2", "e_x", "e_z"] + [f"{d}_{q}" for d in FINGERS for q in ("mcp", "spread", "pip", "dip")] + \
                     ["thumb_flex", "thumb_out", "thumb_roll", "thumb_mcp", "thumb_ip"]
@@ -243,6 +245,7 @@ class GripSolver:
         for d in FINGERS:
             q.update({f"{d}_mcp": 62.0, f"{d}_pip": 72.0, f"{d}_dip": 42.0})
         q.update(thumb_flex=10.0, thumb_out=20.0, thumb_mcp=20.0, thumb_ip=25.0)
+        q.update(self.o["fixed"])
         self.q0 = np.array([q[k] for k in self.keys])
         self.scale = np.array([1.0, 1.0, 1.0, 1.5, 1.5] + [3.0] * (len(self.keys) - 5))
         self.at = {k: i for i, k in enumerate(self.keys)}
@@ -270,9 +273,12 @@ class GripSolver:
         for d in FINGERS:
             for k in ("mcp", "pip", "dip", "spread"):
                 i = self.at[f"{d}_{k}"]
-                q[i] = np.clip(q[i], *LIMITS[k])
+                lim = (-self.o["spread_limit"], self.o["spread_limit"]) if k == "spread" else LIMITS[k]
+                q[i] = np.clip(q[i], *lim)
         for k in ("thumb_flex", "thumb_out", "thumb_roll", "thumb_mcp", "thumb_ip"):
             q[self.at[k]] = np.clip(q[self.at[k]], *LIMITS[k])
+        for k, v in self.o["fixed"].items():                     # a hand closed anew under a movement that exists: the handle stays where that movement holds it
+            q[self.at[k]] = v
         return q
 
     def _spheres(self, D, d, js=(1, 2, 3), step=4):
@@ -308,6 +314,10 @@ class GripSolver:
             r.append(m)
             H.append(np.concatenate([along[:, None], across], 1) @ R.T)
         return np.vstack(C), np.concatenate(r), np.vstack(H)
+
+    def _free(self, d):
+        """Number of the first piece of a finger (see ``_shapes``) beyond its first segment; the first one still hangs together with its neighbour."""
+        return max(2, int(round(self.h.length[f"{d}_1"] / 0.007)))
 
     @staticmethod
     def _apart(A, B):
@@ -348,6 +358,8 @@ class GripSolver:
         for a, b in zip(FINGERS[:-1], FINGERS[1:]):
             g = self._apart(sp[a], sp[b]) - o["inflate"].get(f"{a}/{b}", 0.0)
             r.append(np.minimum(g.min(1) - rest[(a, b)], 0) * 1000 * 1.0)
+            if o["beside"]:                                      # a firm fist: the free parts of the fingers lie side by side, none stands off
+                r.append(o["beside"] * np.maximum(g[:, self._free(b):].min(0) - BESIDE_M, 0) * 1000)
         # finger ends stay out of the palm and the ball of the thumb
         soft = X[h.dom <= 1]
         for d in FINGERS:
@@ -479,6 +491,7 @@ class GripSolver:
     def _descend(self, q, stages, iterations, only=None):
         lam = 1e-2
         free = np.arange(len(q)) if only is None else np.asarray(only)
+        free = free[[self.keys[i] not in self.o["fixed"] for i in free]]
         for stage in stages:
             r = self.residual(q, stage)
             f = r @ r

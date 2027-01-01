@@ -47,6 +47,7 @@ class RuntimeMesh:
         self.shapes = self.turns = np.zeros((0, 0, 3))
         self.curve = np.zeros((1, 0))                          # (frames, K)
         self.rest_pairs, self.defect, self.report = set(), None, {}
+        self.share = None                                      # see leave_out
 
     def matrices(self, S):
         return np.einsum("vk,vkij->vij", self.weights.astype(float), S[self.bones])
@@ -54,7 +55,17 @@ class RuntimeMesh:
     def at(self, t):
         a = int(np.floor(t))
         u = t - a
-        return self.curve[a] if u < 1e-9 else self.curve[a] * (1 - u) + self.curve[a + 1] * u
+        v = self.curve[a] if u < 1e-9 else self.curve[a] * (1 - u) + self.curve[a + 1] * u
+        return v if self.share is None else v * self.share
+
+    def leave_out(self, names=()):
+        """Play without these named signs of life (:mod:`life`; they are the last shapes of the mesh); ``()`` plays all again. Returns what was found."""
+        mine, k = self.report.get("life_shapes", []), self.curve.shape[1]
+        found = [q for q in names if q in mine]
+        self.share = np.ones(k) if found else None
+        for q in found:
+            self.share[k - len(mine) + mine.index(q)] = 0
+        return found
 
     def shaped(self, t):
         X = self.base.copy()
@@ -231,6 +242,17 @@ def within_unit_range(curve, shapes, turns):
     return np.clip(curve / m, 0, 1), shapes * m[:, None, None], turns * m[:, None, None] if len(turns) else turns
 
 
+def rest_light(mesh, base):
+    """(light directions of the standing model, those that follow from the surface alone). They differ only where a piece brings its own on purpose
+    (``own_light`` in the package): hair whose border takes over the light of the scalp, so that no line shows where it comes out of the skin."""
+    plain = mo.vertex_normals(base, mesh.tris)
+    if not getattr(mesh, "own_light", False):
+        return plain, plain
+    N = np.stack([np.bincount(mesh.tris.ravel(), mesh.corner_normals[mesh.tri_loops.ravel(), ax], minlength=len(base)) for ax in range(3)], 1)
+    length = np.linalg.norm(N, axis=1)
+    return np.where(length[:, None] > 1e-9, N / np.maximum(length, 1e-30)[:, None], plain), plain
+
+
 def build_mesh(stage, mesh, reps, index, options=None, weights=None):
     """Reduce every distinct pose of one mesh of a finished case to a :class:`RuntimeMesh`.
 
@@ -244,7 +266,8 @@ def build_mesh(stage, mesh, reps, index, options=None, weights=None):
     base, n = stage.rest(mesh), len(reps)
     still = stage.pkg.order.index(next(q for q in stage.pkg.order if stage.pkg.bones[q].parent is None))
     b, w = strongest_weights(stage.weighted(mesh), 4, still) if weights is None else checked_weights(mesh, *weights)
-    r = RuntimeMesh(mesh.name, mesh.role, base, mesh.tris, b, w, mo.vertex_normals(base, mesh.tris))
+    light, plain = rest_light(mesh, base)
+    r = RuntimeMesh(mesh.name, mesh.role, base, mesh.tris, b, w, light)
     S = {t: skin_matrices(stage.pkg, stage.pose(t)) for f in reps for t in (f, f + 0.5) if t <= stage.n - 1}
     D, want = [], []
     for f in reps:
@@ -299,6 +322,10 @@ def build_mesh(stage, mesh, reps, index, options=None, weights=None):
     for f, X in zip(reps, played):
         N.append(mo.vertex_normals(X, mesh.tris))
         M.append(r.matrices(S[f])[:, :, :3])
+        if light is not plain:                                                   # what the piece added on purpose keeps its place on the turned surface
+            as_it_bends = np.einsum("vij,vj->vi", M[-1], plain)
+            N[-1] = np.einsum("vij,vj->vi", M[-1], light) + N[-1] - as_it_bends / np.maximum(np.linalg.norm(as_it_bends, axis=1, keepdims=True), 1e-30)
+            N[-1] /= np.maximum(np.linalg.norm(N[-1], axis=1, keepdims=True), 1e-30)
     q = np.stack([np.linalg.solve(m + 1e-9 * np.eye(3), v[:, :, None])[:, :, 0] for m, v in zip(M, N)])
     q /= np.maximum(np.linalg.norm(q, axis=2, keepdims=True), 1e-30)
     off = np.stack([mo.angle_deg(np.einsum("vij,vj->vi", m, r.n0), v) for m, v in zip(M, N)])

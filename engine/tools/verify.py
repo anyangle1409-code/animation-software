@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hgpt_engine import causes, check_register, uncertainty                 # noqa: E402
+from hgpt_engine.life_checks import LIDS, WITHOUT_LIDS, check_life           # noqa: E402
 from hgpt_engine import mesh_checks as mc                                   # noqa: E402
 from hgpt_engine.adapter import thorax_of                                   # noqa: E402
 from hgpt_engine.axilla import check_armpit                                 # noqa: E402
@@ -44,7 +45,7 @@ from hgpt_engine.standing_checks import check_standing                      # no
 from hgpt_engine.transfer_checks import check_transfer                      # noqa: E402
 
 HERE = Path(__file__).resolve().parent.parent
-PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "contours", "transfer", "smooth", "standing", "hands", "face")
+PARTS = ("skeleton", "muscles", "skin", "armpit", "clothes", "equipment", "contours", "transfer", "smooth", "standing", "hands", "face", "life")
 
 
 def named(motion):
@@ -74,7 +75,7 @@ def main(argv=None):
     st, version, model = c.stage, c.version, c.stage.pkg.meta["name"]
     definition = json.loads(Path(o.definition or named(c.motion)).read_text())
     legs = "HJC_R" in st.sk.landmarks and "modules" in definition
-    stand = Balance(st.sk, st.sk.meta["sex"], st.rest()) if legs else None
+    stand = Balance(st.sk, st.sk.meta["sex"], st.rest(), soles=[st.rest(m) for m in st.pkg.meshes if m.role == "footwear"]) if legs else None
 
     def bones(sk, audit):
         cl, series = check_skeleton(sk, c.motion, definition, thorax_of(sk), mode=mode, audit=audit, version=version)
@@ -84,7 +85,8 @@ def main(argv=None):
             series.update({k: v for k, v in s2.items() if k not in series})
         return cl, series
     lists, extra = [], {}
-    for part in o.parts.split(","):
+    def examine(part):
+        """One part of the list: measured, explained, written and told."""
         t0 = time.time()
         if part == "skeleton":
             au = audit(st.pkg, st.cfg, [st.bases[f] for f in range(0, min(46, st.n), 5)], st.ev)
@@ -92,7 +94,7 @@ def main(argv=None):
             extra["ownership"] = au
         elif part == "muscles":
             if not st.tissue and not st.runtime:                 # nothing in this version is shaped by the modelled muscles
-                continue
+                return
             cl, series = check_muscles(st, mode=mode, model=model, version=version, workers=o.workers)
         elif part == "skin":
             rest = st.rest()
@@ -103,7 +105,7 @@ def main(argv=None):
             cl, series = check_armpit(st, mode=mode, model=model, version=version, workers=o.workers, layer_hint=o.layer)
         elif part == "clothes":
             if not c.others:
-                continue
+                return
             cl, series = check_clothes(st, mode=mode, version=version, workers=o.workers)
         elif part == "equipment":
             cl, series = check_equipment(st, c.motion, mode=mode, version=version, extra=c.others)
@@ -120,7 +122,11 @@ def main(argv=None):
         elif part == "face":
             cl, series = check_face(st, mode, model=model, version=version, layer_hint=o.layer)
             if not cl.rows:
-                continue
+                return
+        elif part == "life":
+            cl, series = check_life(st, mode, model=model, version=version, fps=c.motion.get("fps", 20.0), layer_hint=o.layer)
+            if not cl.rows:
+                return
         else:
             sys.exit(f"unknown part {part!r}")
         if not o.no_review:
@@ -131,6 +137,9 @@ def main(argv=None):
             uncertainty.repeat(st, cl.rows, o.workers, again)
             causes.explain(st, cl.rows, o.workers)
             t0, spent = t0 + time.time() - t1, time.time() - t1
+        if left_out:
+            for r in cl.rows:
+                r["note"] = (r["note"] + "; " if r["note"] else "") + "measured without the blink, which has checks of its own"
         check_register.annotate(cl.rows)
         lists.append(cl)
         (out / f"{part}.json").write_text(json.dumps(cl.to_json(), indent=1))
@@ -141,6 +150,10 @@ def main(argv=None):
             if r["level"] == "fail":
                 u = (r.get("uncertainty") or {}).get("plus_minus")
                 print(f"   FAIL {r['title']} [{r['side']}] frame {r['frame']}: {r['value']}{'' if u is None else f' +- {u:.2g}'} {r['unit']} (expected {r['expected']}); cause: {(r.get('cause') or {}).get('text', '-')}", flush=True)
+
+    for part in o.parts.split(","):
+        with st.without(LIDS if part in WITHOUT_LIDS else ()) as left_out:
+            examine(part)
     rows = merge(*lists)
     done = {f.stem: json.loads(f.read_text()) for f in (out / f"{p}.json" for p in PARTS) if f.exists()}
     rows = merge(*done.values())

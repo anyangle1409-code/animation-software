@@ -169,6 +169,29 @@ def test_the_weight_of_a_standing_body_lies_in_the_pelvis_over_the_feet(body, se
     assert heel < c @ FORWARD < toes and toes - heel == pytest.approx(0.25, abs=0.01)
 
 
+def test_a_person_in_shoes_stands_on_the_soles(body):
+    """The skin inside the shoe may be drawn back to fit its lining; the length on which the weight rests is that of the sole where it touches the floor."""
+    sk, X, _ = body
+    bare = bl.Balance(sk, "male", X)
+    heel, toes = bare.support()
+    P, drawn = sk.fk({}), np.asarray(X, float).copy()
+    k = drawn[:, 2] < 0.10
+    drawn[k] -= np.maximum(0, drawn[k] @ FORWARD - 0.05)[:, None] * FORWARD                                            # the front of the foot drawn back into the shoe
+    short = bl.Balance(sk, "male", drawn)
+    assert np.ptp(short.support()) < 0.6 * (toes - heel)
+    shoes = []
+    for s in "RL":
+        a = P[sk.side_bone("foot", s)][:3, 3]
+        l, w = np.meshgrid(np.linspace(heel - 0.02, toes + 0.03, 60), np.linspace(-0.045, 0.045, 9))
+        V = np.zeros((l.size, 3)) + l.ravel()[:, None] * FORWARD
+        V[:, 0], V[:, 2] = a[0] + w.ravel(), -0.03 + np.maximum(0, l.ravel() - (toes - 0.01)) * 0.6                     # thick sole, tip turned up
+        shoes.append(V)
+    B = bl.Balance(sk, "male", drawn, soles=shoes)
+    lo, hi = B.support()
+    assert lo == pytest.approx(heel - 0.02, abs=0.002) and toes - 0.012 < hi < toes + 0.002                             # without the turned-up tip
+    assert lo < B.centre(sk.fk({})) @ FORWARD < hi
+
+
 def test_leaning_forward_and_holding_something_moves_the_weight(body):
     sk, X, _ = body
     B, rest = bl.Balance(sk, "male", X), sk.fk({})

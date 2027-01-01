@@ -45,6 +45,7 @@ class MeshData:
         self.poly_mat = np.asarray(arrays[p + "poly_mat"])
         self.uv = np.asarray(arrays[p + "uv"]) if p + "uv" in arrays else None
         self.corner_normals = np.asarray(arrays[p + "corner_normals"]) if p + "corner_normals" in arrays else None
+        self.own_light = bool(rec.get("own_light")) and self.corner_normals is not None     # the piece brings its light directions on purpose
         self.tris, self.tri_loops, self.tri_poly = triangulate(self.co, self.loop_v, self.poly_start, self.poly_total)
         self.edges = polygon_edges(self.loop_v, self.poly_start, self.poly_total)
         self.groups = rec["vertex_groups"]

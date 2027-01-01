@@ -29,6 +29,7 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 DIRS = ("fwd", "back", "up", "down", "lat", "med")
 WRIST_DIRS = ("palm", "dorsal", "radial", "ulnar")
 SPECS = {"v2": "muscle_layer_v2.json", "v3": "muscle_layer_v3.json"}
+TIP_FLESH, TIP_ROUND, TIP_WIDE = 0.006, 0.035, 3.0               # lower tip of the shoulder blade under a muscle: flesh over it; how far beside it the muscle still lies higher, at least (metres on a man) and in heights of the rise
 
 
 def load_spec(path=None):
@@ -185,8 +186,6 @@ class MuscleLayer:
                 X[sl[n]] = _over_rod(X[sl[n]], gh + 0.08 * (ejc - gh), ejc, self.shaft_r + clear[sl[n]], v)
             if rod.any():
                 X = _out_of_rod(X, gh + 0.08 * (ejc - gh), ejc, self.shaft_r + clear, rod)
-            if flags[:, 3].any():
-                X = _out_of_sphere(X, tip, 0.006 * self.scale + clear, flags[:, 3], away=self.dirs["back"])
             if len(rib) and (it % 2 == 0 or it > iterations - 6):
                 Y = X[rib][:, 1:-1]
                 R = self.thorax.to_rest(pose, Y.reshape(-1, 3))
@@ -198,7 +197,30 @@ class MuscleLayer:
                 Z[:, 1:-1] += push.reshape(Y.shape)
                 X[rib] = Z
             X[:, [0, -1]] = ends
+        if flags[:, 3].any():
+            X[flags[:, 3]] = self._over_tip(X[flags[:, 3]], clear[flags[:, 3]], pose, Sc, tip)
         return {n: X[c] for n, c in sl.items()}
+
+    def _over_tip(self, X, clear, pose, blade, tip):
+        """Lines over the lower tip of the shoulder blade are lifted over it, straight off the blade, the closer they pass the more.
+
+        The lift depends only on where a line runs without the tip. As an obstacle the tip let a line rest beside it in one moment and on top of it in the
+        next; so nothing can slip off, and a little further beside the tip means a little lower."""
+        out = blade[:3, :3] @ self._blade_back()
+        high = float(np.clip(self.thorax.gap(pose, tip[None])[0], 0, 0.03)) + TIP_FLESH * self.scale
+        v = X - tip
+        off = v @ out                                            # how far the line already lies over the tip
+        beside = np.linalg.norm(v - off[:, :, None] * out, axis=2)
+        s = np.linspace(0, 1, X.shape[1])
+        free = _bump(1 - np.minimum(np.minimum(s, 1 - s) / 0.22, 1))                     # the ends stay where they are attached
+        lift = np.maximum(TIP_FLESH * self.scale + clear - off, 0) * _bump(beside / max(TIP_ROUND * self.scale, TIP_WIDE * high)) * free
+        return X + lift[:, :, None] * out
+
+    def _blade_back(self):
+        """Direction that looks backwards out of the plate of the shoulder blade, in the standing body."""
+        a, b, c = self.W("AA"), self.W("TS"), self.W("AI")
+        n = np.cross(b - c, a - c)
+        return unit(n * np.sign(n @ self.dirs["back"]))
 
     def state(self, pose) -> dict:
         """Paths, relative length and belly stretch of every fibre."""
@@ -375,14 +397,17 @@ def _resample(P, fu, su):
     return Q[:, j] * (1 - b) + Q[:, j + 1] * b
 
 
-def _out_of_sphere(X, c, r, rows, away=None):
+def _out_of_sphere(X, c, r, rows):
     v = X - c
-    d = np.linalg.norm(v, axis=2)
-    if away is not None:                                         # the tip is passed on its outer side only
-        v = v + away * np.maximum(r - (v @ away), 0)[:, :, None] * (d < r)[:, :, None]
-        d = np.maximum(np.linalg.norm(v, axis=2), 1e-9)
-    hit = rows[:, None] & (np.linalg.norm(X - c, axis=2) < r)
-    return np.where(hit[:, :, None], c + v / np.maximum(d, 1e-9)[:, :, None] * r[:, :, None], X)
+    d = np.maximum(np.linalg.norm(v, axis=2), 1e-9)
+    hit = rows[:, None] & (d < r)
+    return np.where(hit[:, :, None], c + v / d[:, :, None] * r[:, :, None], X)
+
+
+def _bump(u):
+    """1 in the middle, 0 from ``u`` = 1 on, without an edge: the shape in which flesh lies over the lower tip of the shoulder blade."""
+    u = np.clip(u, 0, 1)
+    return (1 - u * u) ** 2
 
 
 def _tent(P, s, c, r, w):

@@ -62,6 +62,16 @@ Adding the ball alone was not enough: the lines then slipped to the wrong side o
 | ball passed on the inner lower side | jumps of 8 to 70 mm |
 | **ball on the outer lower side, shaft on the inner side** | **no cut, no jump: in use** |
 
+**The lower tip of the shoulder blade (v0.4, January 2027).** Latissimus and teres major run over the lower tip of the blade or beside it. The tip was a small ball these lines had to pass.
+As the blade slides out from under them, a line lies on the ball in one frame and beside it in the next: jumps of 17.3 and 18.2 mm on the slim woman (limit 12), 3.8 and 3.5 mm on the man.
+The lines are now laid over the ribs as if the tip were not there. Then every point is lifted straight off the flat of the blade: at the tip by as much as it still needs for 6 mm of flesh
+under it, and smoothly less beside it. The lift reaches 35 mm to the side, or three times as far as the tip stands off the ribs if that is more (both are assumptions). Nothing is an obstacle any more, so no
+line can flip from one side to the other. On the same movements the largest jump is now 2.5 mm on the woman and 3.4 mm on the man.
+
+Tried on the way and dropped: a low rise of the ribs as an obstacle (woman 7.4 mm, man 10.3 mm: his tip stands 29 mm off the ribs, so the rise is as steep as a wall), a wider rise (man 9.4 mm),
+and the same lift along the direction of the ribs (up to 44 mm, because that direction turns abruptly near the tip). `tests/test_muscles.py` slides a blade out from under a line in steps of 2 mm
+and checks that a line over the tip keeps its ends.
+
 **Where this holds:** on the test skeleton the lines stay steady (steps of 2 to 5 mm) for lifts from straight sideways to 60° forward with the arm turned up to 60° either way.
 At 60° forward *and* turned fully outward they jump by up to 19 mm; at 90° straight forward and turned outward by about 70 mm. A front raise would need another rule for these two muscles. The jump check reports it.
 
@@ -78,6 +88,11 @@ and moves steadily from pose to pose. A crease of the standing model is forgotte
 Nothing here is sculpted and no vertex is named. The same rules, with the same numbers, run on both characters and both sides.
 
 **In the standing pose all of this is exactly zero.** Measured leakage: 0.000002 mm.
+
+**The skull carries its own skin (`neck.py`, January 2027).** Weights made by a program for a standing model let the neck carry a part of the face (on the woman's source 45 % at the mouth, 15 % at
+the eyes). As soon as an exercise makes her nod, the chin gets shorter and the face looks smaller, in both models. The share of the head now follows a rule: everything above a plane from the
+floor of the mouth to the base of the skull at the nape belongs to the head alone, below it the share fades out evenly over 48 mm down the neck. Places are found from the surface and
+the joints, so the rule needs no numbers of a model. `tests/test_face_checks.py` tests it on a made-up head; the check `face.follows_the_skull` measures the result.
 
 ## 4. The model's own corrective shapes
 
@@ -96,10 +111,23 @@ inner wall, outer wall, hollow and its deepest point, and the transitions to che
 | skin between joint and armpit, compared with the standing arm | webbing between arm and trunk |
 | the sharpest inward corner, air between facing walls, crossings | V-shaped pinches, skin bridges |
 | outline running back under itself | hooks |
+| the edge of each fold from trunk to arm: height of a straight edge laid across the hollow, followed from cut to cut | corners in a fold that should be an arch |
 | sharp outward and inward edges the standing model does not have | artificial ridges and creases |
 | stretch and squeeze along the way blade → back fold and deltoid → front fold | torn or crowded transitions |
 
 All limits are provisional: no published norm for them was available. Every fault in this list was built on purpose in a test, and is found.
+
+**A measuring rule that was corrected (January 2027).** The edge of a fold used to be the line through the points where the straight edge touches. On the soft, flat back fold of a slim
+woman it touches over 1 to 3 cm, and the point jumped from one end to the other: readings of up to 157° on a fold without any corner. Now the height of the straight edge itself is
+followed at the place of the crest. The limits stayed the same. Largest readings over one repetition (every second frame; † every fourth):
+
+| Version | front, old → new | back, old → new |
+|---|---|---|
+| man v12 | 32.7 / 30.3 → 23.4 / 23.0 | 68.3 / 70.2 → 68.2 / 68.5: the real bend of this fold is still reported |
+| man v11 † | 74.7 / 54.6 → 53.0 / 50.0 | 56.8 / 25.3 → 23.2 / 23.2 |
+| man v10 † | 55.7 / 56.6 → 24.6 / 49.2 | 25.8 / 35.1 → 34.6 / 23.6 |
+| older body of the woman † | 27.2 / 39.6 → **78.4 / 80.2** | 36.1 / 24.5 → 60.7 / 58.9: bends forward that the old rule did not see |
+| slim woman, round v1c | 15.5 / 14.0 → 34.0 / 24.9 | 157.5 / 110.5 → 44.7 / 44.7 |
 
 ## 6. What was tried, and what it did
 

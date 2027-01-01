@@ -26,10 +26,11 @@
   async function openFiles(list, second) {
     tasks++;
     try {
-      const f = [...list], g = f.filter(x => /\.glb$/i.test(x.name)), js = f.filter(x => /\.json$/i.test(x.name)), im = f.find(x => /^(image|video)\//.test(x.type) || /\.(mp4|mov|m4v|webm|png|jpe?g|heic|webp)$/i.test(x.name));
-      if (!g.length && !js.length && !im) throw new Error("please choose a .glb, .json, picture or video file");
-      if (g[0]) { say("Opening " + g[0].name + " \u2026"); await new Promise(r => setTimeout(r, 20)); await openModel(await g[0].arrayBuffer(), g[0].name, second); }
-      if (g[1]) await openModel(await g[1].arrayBuffer(), g[1].name, true);
+      const f = [...list], g = f.filter(x => /\.(glb|hgpk)$/i.test(x.name)), js = f.filter(x => /\.json$/i.test(x.name)), im = f.find(x => /^(image|video)\//.test(x.type) || /\.(mp4|mov|m4v|webm|png|jpe?g|heic|webp)$/i.test(x.name));
+      if (!g.length && !js.length && !im) throw new Error("please choose a .glb, .hgpk, .json, picture or video file");
+      if (g[0]) { say("Opening " + g[0].name + " \u2026"); await new Promise(r => setTimeout(r, 20)); }
+      const whole = []; for (const x of g) whole.push({ name: x.name, buffer: await x.arrayBuffer() });       // whole exercises, or a person together with exercises
+      const ready = await H.shared.gather(whole); if (ready[0]) await openModel(ready[0].file, ready[0].name, second); if (ready[1]) await openModel(ready[1].file, ready[1].name, true);
       for (const x of js) openInspection(JSON.parse(await x.text()), second && !g.length ? true : second);
       if (im) openReference(URL.createObjectURL(im), /^video/.test(im.type) || /\.(mp4|mov|m4v|webm)$/i.test(im.name));
     } catch (e) { $("drop").style.display = S.A ? "none" : ""; say("Could not open this: " + e.message); if (!S.A) $("drop").querySelector("p").textContent = "Could not open this: " + e.message; tab("files"); }

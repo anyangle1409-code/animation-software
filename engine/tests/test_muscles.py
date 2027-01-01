@@ -198,3 +198,46 @@ def test_a_broken_muscle_file_is_refused(tmp_path):
         (tmp_path / "m.json").write_text(json.dumps(q))
         with pytest.raises(ValueError, match=word):
             load_spec(tmp_path / "m.json")
+
+
+def test_a_line_comes_down_little_by_little_when_the_blade_slides_out_from_under_it(body, monkeypatch):
+    """The lower tip of the blade is led sideways under the broad back muscle, 2 mm from one moment to the next, close to the ribs and far off them.
+    Taken as a small ball the tip let a fibre fall by 17 mm at once in a press; as a mound under the line it did so by 10 mm where the tip stood far off."""
+    from hgpt_engine import muscle_layer as ml
+    sk, M = body
+    L, pose, n = M["R"], placed(sk, M, 90), ["latissimus_dorsi"]
+    tip, W = L.W("AI"), L.W
+    lat = sk.anatomical_right
+    for off in (0.0, 0.02):
+        X = []
+        for side in np.arange(-.06, .0601, .002):
+            monkeypatch.setattr(L, "W", lambda q, side=side, off=off: tip + side * lat + off * L.dirs["back"] if q == "AI" else W(q))
+            X.append(L.paths(pose, only=n)[n[0]])
+        monkeypatch.setattr(L, "W", W)
+        X = np.array(X)
+        jump = np.linalg.norm(X[2:] - 2 * X[1:-1] + X[:-2], axis=3).max() * 1000
+        lift = np.linalg.norm(X - X[0], axis=3).max() * 1000
+        print("tip further off mm", off * 1000, "largest jump mm", jump.round(2), "largest way mm", lift.round(1))
+        assert jump < 2 and lift > 3                                             # it does go over the tip, and comes down evenly
+    u = np.linspace(0, 1.2, 241)
+    b = ml._bump(u)
+    assert b[0] == 1 and b[u >= 1].max() == 0 and (np.diff(b) <= 0).all() and abs(b[1] - 1) < 2e-4 and b[u < 1][-1] < 2e-4
+
+
+def test_a_line_passes_over_the_tip_of_the_blade_and_keeps_its_ends(body):
+    sk, M = body
+    L = M["R"]
+    pose = placed(sk, M, 90)
+    k = [m["name"] for m in L.m].index("latissimus_dorsi")
+    X = L.paths(pose, only=["latissimus_dorsi"])["latissimus_dorsi"]
+    blade = pose[L._bone("scapula")] @ np.linalg.inv(sk.bones[L._bone("scapula")].rest)
+    tip, out = blade[:3, :3] @ L.W("AI") + blade[:3, 3], blade[:3, :3] @ L._blade_back()
+    v = X - tip
+    over, beside = v @ out, np.linalg.norm(v - (v @ out)[..., None] * out, axis=2)
+    near = beside < 0.008
+    print("points right over the tip", near.sum(), "lowest mm", (over[near].min() * 1000).round(1))
+    assert near.any() and over[near].min() > 0.004                                # no line runs through the tip
+    m = L.m[k]
+    for end, bone, at in ((0, m["ob"], m["O"]), (-1, m["ib"], m["I"])):
+        T = pose[bone] @ np.linalg.inv(sk.bones[bone].rest)
+        assert np.abs(X[:, end] - (at @ T[:3, :3].T + T[:3, 3])).max() < 1e-9

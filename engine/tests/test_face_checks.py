@@ -86,3 +86,23 @@ def test_a_border_can_only_shrink():
     from hand_over import shrink
     w = shrink(np.array([2, 5, 7]), np.array([1.0, 0.4, 0.8]), np.array([1, 2, 5]), np.array([1.0, 0.3, 0.9]))
     assert np.allclose(w, [0.3, 0.4, 0.0])
+
+
+def test_the_skull_hangs_on_the_head_alone_and_the_neck_shares(head):
+    from hgpt_engine.neck import FADE, give, skull_share
+    sk, P, IJ = head
+    joint = IJ + [0, 0, 0.14] - 0.06 * np.asarray(sk.forward, float)
+    s = skull_share(P, sk, joint)
+    assert s[find_face(P, sk)[0]].min() == 1.0                            # face, jaw and the floor under the chin
+    h = P[:, 2] - IJ[2]
+    assert s[h > 0.16].min() == 1.0 and s[h < 0.10 - 0.02 - FADE - 0.01].max() == 0.0
+    line = np.abs((P - IJ) @ np.cross([0, 0, 1.0], np.asarray(sk.forward, float))) < 1e-9          # the middle line of the front, from the throat pit upwards
+    step = np.diff(s[line][np.argsort(h[line])])
+    assert line.sum() == 80 and step.min() >= -1e-9 and step.max() < 1.6 * 0.004 / FADE          # rises evenly, no jump
+    W = np.random.default_rng(1).random((len(P), 3))
+    G = give(W, 2, s)
+    assert np.abs(G.sum(1) - 1).max() < 1e-12 and np.abs(G[:, 2] - s).max() < 1e-12
+    part = s < 0.999
+    assert np.abs(G[part, 0] / G[part, 1] - W[part, 0] / W[part, 1]).max() < 1e-9                # the others keep their proportion
+    with pytest.raises(ValueError):
+        give(np.array([[0, 0, 1.0]]), 2, np.array([0.5]))

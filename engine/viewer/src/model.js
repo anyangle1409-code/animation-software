@@ -68,7 +68,7 @@ globalThis.HGPT = globalThis.HGPT || {};
 
   class Model {
     constructor(buffer, name = "") {
-      const { json: j, bin } = parse(buffer);
+      const { json: j, bin } = buffer.json ? buffer : parse(buffer);      // a file as it was read, or one put together by shared.js
       this.name = name; this.json = j; this.bin = bin; this.extras = (j.asset && j.asset.extras) || {};
       const N = j.nodes.length, id = {};
       this.nodeNames = j.nodes.map(n => n.name || ""); this.nodeNames.forEach((n, i) => { id[n] = i; }); this.id = id;

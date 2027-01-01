@@ -11,7 +11,7 @@ from .equipment_checks import equipment_pose
 from .gltf import C, Glb, continuous, xyzw
 from .reference_clip import refuse
 
-SKIN = {"body": ((.72, .53, .42), .62), "garment": ((.035, .037, .042), .8), "footwear": ((.05, .05, .055), .6), "hair": ((.09, .055, .035), .75)}
+SKIN = {"body": ((.72, .53, .42), .62), "garment": ((.035, .037, .042), .8), "footwear": ((.05, .05, .055), .6), "hair": ((.09, .055, .035), .62)}                 # hair shines like the skin: the hairline is painted on the scalp, and where both meet a different gloss would show as a line
 
 
 def local_transforms(stage, frames):

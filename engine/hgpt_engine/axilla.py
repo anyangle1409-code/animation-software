@@ -25,6 +25,13 @@ at least 30 in v11. All other rows still count every hollow, and the numbers of 
 degrees minus half the angle between them from cut to cut (55 degrees for an arm raised by 70), and a fold that is perfectly round can fail. The rows
 are kept with their old limits, so that all versions stay comparable. ``arch_*`` measures what was meant: how sharply the edge of a fold itself bends.
 
+``arch_*`` was corrected once more with the first slim woman, whose back fold is soft and flat. A crest is where a straight edge laid across the hollow touches the skin. On a
+round fold that is a point, on a flat one a stretch of 1 to 3 cm, and the cut took one end of it or the other by chance: the line jumped to and fro by up to 2 cm from one cut to
+the next while the skin itself ran on evenly (readings up to 157 degrees on a fold without any corner). What is followed now is the height of the straight edge itself, at the
+place of the crest (:func:`sharpest_turn`): it does not depend on where along the flat the edge touches, and a real corner lifts or lowers it just the same. v12 of the man reads
+as before (68.2 and 68.5 against 68.3 and 70.2 degrees). Two other ideas were dropped after trials: to take from each stretch the point with which the line bends least
+softened real corners, and the middle of the stretch still jumped where the edge lies on two places of a slightly wavy wall. The limits are the same.
+
 ``arch_back`` in turn says nothing while the arm is only just raised far enough: the back fold has no crest of its own yet, and a hard square corner between trunk
 and arm went unseen (v08b). ``corner_back`` looks at that place from behind instead, with the limit of ``arch_*``.
 """
@@ -257,7 +264,8 @@ def cuts(P, tris, fr, offsets=OFFSETS):
 
 
 def fold_lines(P, tris, fr, step=0.004, span=(-0.20, 0.12), leap=0.025, own=None):
-    """The edge of each fold from the trunk to the arm, from cuts 4 mm apart: {side: [piece, ...]}, piece = points (from trunk to arm, into the armpit, forward).
+    """The edge of each fold from the trunk to the arm, from cuts 4 mm apart: {side: [piece, ...]}, piece = points (from trunk to arm, into the armpit, forward, slope of the
+    straight edge laid across the hollow: how much further into the armpit per step forward).
 
     A new piece begins where the edge moves by more than ``leap`` from one cut to the next although the outline itself hardly changes: there the cuts
     have changed over to another fold. A real break, where the skin itself drops, stays in one piece and shows as a corner."""
@@ -270,30 +278,46 @@ def fold_lines(P, tris, fr, step=0.004, span=(-0.20, 0.12), leap=0.025, own=None
         if h is None or h["depth"] <= 0.003:
             last = None
             continue
+        edge = h["crest_back"] - h["crest_front"]
         for side in out:
             p = np.asarray(h[f"crest_{side}"], float)
             far = np.inf if last is None else float(np.linalg.norm(p - last[side]))
             if far > leap and (last is None or _to_outline(xy, last[side]) < 0.5 * far):
                 out[side].append([])
-            out[side][-1].append([o, p[1], p[0]])
+            out[side][-1].append([o, p[1], p[0], edge[1] / edge[0]])
         last = {side: np.asarray(h[f"crest_{side}"], float) for side in out}
     return {k: [np.array(q) for q in v] for k, v in out.items()}
 
 
-def sharpest_turn(line, leg):
-    """Largest turn in degrees between a piece of the line of length ``leg`` and the next one, seen from the front or back, and its place on the line."""
+def sharpest_turn(line, leg, step=0.001):
+    """Largest turn in degrees between a piece of a fold's edge of length ``leg`` and the next one, seen from the front or back, and its place on the line.
+
+    ``line``: one piece from :func:`fold_lines`; the fourth column may be missing (0). For every cut the height of the straight edge is followed through the other cuts at the place
+    where it touches the fold in this one. On a round fold that is the line of the crests; on a flat one it does not matter which end of the flat the crest fell on."""
+    line = np.asarray(line, float)
+    k, worst, at = int(round(leg / step)), np.nan, None
     if len(line) < 3:
-        return np.nan, None
-    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line[:, :2], axis=0), axis=1))]
-    n = int(s[-1] / 0.001)
-    k = int(round(leg / 0.001))
-    if n < 2 * k + 1:
-        return np.nan, None
-    p = np.column_stack([np.interp(np.linspace(0, s[-1], n + 1), s, line[:, j]) for j in range(3)])
-    u, v = (p[k:-k] - p[:-2 * k])[:, :2], (p[2 * k:] - p[k:-k])[:, :2]
-    a = np.abs(np.degrees(np.arctan2(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0], np.einsum("ij,ij->i", u, v))))
-    i = int(a.argmax())
-    return float(a[i]), p[k + i]
+        return worst, at
+    o, u, f = line[:, :3].T
+    slope = line[:, 3] if line.shape[1] > 3 else np.zeros(len(line))
+    half = 0.5 * float(np.median(np.diff(o))) + 1e-9
+    for i in range(len(line)):
+        h = u + slope * (f[i] - f)
+        s = np.r_[0, np.cumsum(np.hypot(np.diff(o), np.diff(h)))]
+        n = int(s[-1] / step)
+        if n < 2 * k + 1:
+            continue
+        t = np.linspace(0, s[-1], n + 1)
+        p = np.column_stack([np.interp(t, s, o), np.interp(t, s, h)])
+        j = np.arange(k, n + 1 - k)
+        j = j[np.abs(p[j, 0] - o[i]) <= half]                    # each cut answers for its own surroundings
+        if len(j):
+            v, w = p[j] - p[j - k], p[j + k] - p[j]
+            a = np.abs(np.degrees(np.arctan2(v[:, 0] * w[:, 1] - v[:, 1] * w[:, 0], np.einsum("ij,ij->i", v, w))))
+            m = int(a.argmax())
+            if not a[m] <= worst:
+                worst, at = float(a[m]), np.array([p[j[m], 0], p[j[m], 1], f[i]])
+    return worst, at
 
 
 def corner_behind(P, tris, fr, behind=BEHIND, leg=ARCH_LEG):

@@ -1,5 +1,6 @@
 // Plays an exercise in the real viewer page in a real browser and writes down what its graphics memory holds at every moment.
 //   node viewer/record.cjs PAGE.html FILE.glb OUT_DIR [moments per frame, default 2]
+// FILE.glb may also be a person's file and an exercise's file with a comma between them (docs/SHARED_MODEL.md).
 // Needs Node and Playwright (development only; the viewer itself needs neither). Equal geometry is stored once.
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path");
 (async () => {
@@ -7,7 +8,7 @@ const { chromium } = require("playwright"), fs = require("fs"), path = require("
   const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })).newPage(); const errors = []; p.on("pageerror", e => errors.push(e.message));
   await p.goto("file://" + path.resolve(page)); await p.waitForFunction("window.__hgpt && __hgpt.ready", null, { timeout: 15000 });
-  await p.setInputFiles("#pick", glb); await p.waitForFunction("__hgpt.state.A && !__hgpt.busy()", null, { timeout: 60000 });
+  await p.setInputFiles("#pick", glb.split(",")); await p.waitForFunction("__hgpt.state.A && !__hgpt.busy()", null, { timeout: 60000 });
   const info = await p.evaluate(() => {
     const h = __hgpt, A = h.state.A, gl = h.renderer.gl; window.__seen = new Map();
     window.__b64 = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };

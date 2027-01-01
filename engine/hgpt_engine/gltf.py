@@ -149,7 +149,8 @@ class Glb:
         m = {"name": r.name, "primitives": [prim]}
         if K:
             m["weights"] = [0.0] * K
-            m["extras"] = {"targetNames": [f"HGPT_SHAPE_{k + 1:02d}" for k in range(K)]}
+            own = (r.report or {}).get("life_shapes", [])                # shapes with a meaning of their own come last and keep their names
+            m["extras"] = {"targetNames": [f"HGPT_SHAPE_{k + 1:02d}" for k in range(K - len(own))] + own}
         self.j["meshes"].append(m)
         node = self.node(name=r.name, mesh=len(self.j["meshes"]) - 1, skin=skin)
         self.j["scenes"][0]["nodes"].append(node)

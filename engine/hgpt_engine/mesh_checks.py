@@ -31,7 +31,8 @@ class SurfaceContext:
     def __init__(self, rest, tris, edges, regions, name="body"):
         self.rest, self.tris, self.edges, self.regions, self.name = np.asarray(rest, float), np.asarray(tris), np.asarray(edges), regions, name
         self.volume = mo.signed_volume(self.rest, self.tris)
-        self.base, self.defect = mo.source_crossings(self.rest, self.tris, self.edges)
+        self.same = mo.same_place(self.rest)
+        self.base, self.defect = mo.source_crossings(self.rest, self.tris, self.edges, same=self.same)
         self.n0 = mo.vertex_normals(self.rest, self.tris)
         self.patch = mo.PatchStrain(self.rest, self.tris, PATCH)
         group_by_region(self)
@@ -104,7 +105,7 @@ def measure(ctx, X, rotation=None, crossings=True) -> dict:
         d = mo.angle_deg(c, n1)
         out["normal_change_deg"] = {"p99": float(np.percentile(d, 99)), "max": float(d.max())}
     if crossings:
-        p, pt = mo.intersecting_triangles(X, ctx.tris)
+        p, pt = mo.intersecting_triangles(X, ctx.tris, same=ctx.same)
         new = [(i, j, q) for (i, j), q in zip(p.tolist(), pt) if tuple(sorted((i, j))) not in ctx.base]
         by = {}
         for i, j, q in new:

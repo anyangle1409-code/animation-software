@@ -55,6 +55,16 @@ def test_the_viewer_shows_what_the_engine_meant_between_frames_too(setup):
     assert max(r["value"] for r in cl.rows if r["id"] == "export.positions") < 0.01
 
 
+def test_a_person_and_an_exercise_in_two_files_show_the_same(setup):
+    from hgpt_engine import shared
+    case, d = setup
+    for name, data in zip(("person", "exercise"), shared.split(d / "a.glb")):
+        (d / f"{name}.hgpk").write_bytes(shared.pack(data))
+    subprocess.run(["node", str(HERE / "viewer/record.cjs"), str(d / "page.html"), f"{d / 'person.hgpk'},{d / 'exercise.hgpk'}", str(d / "two")], check=True, capture_output=True, timeout=100)
+    cl, _ = check_export(case, RecordedViewer(d / "two"), stage_name="viewer")
+    assert {r["level"] for r in cl.rows} == {"ok"} and cl.summary()["coverage"] == "COMPLETE"
+
+
 def broken(d, name, old, new):
     t = (d / "page.html").read_text()
     assert t.count(old) == 1, old

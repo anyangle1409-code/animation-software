@@ -5,6 +5,8 @@ single deformation layer are always measured with the same code, cameras and def
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import numpy as np
 
 from .adapter import load_config, thorax_of
@@ -103,6 +105,16 @@ class Stage:
 
     def matrices(self, mesh, t):
         return blend_matrices(self.weighted(mesh), skin_matrices(self.pkg, self.pose(t)))
+
+    @contextmanager
+    def without(self, names):
+        """Inside the block the played surfaces do without these named signs of life; yields the names that are really left out."""
+        meshes = list(self.runtime.meshes.values()) if self.runtime is not None else []
+        try:
+            yield sorted({q for m in meshes for q in m.leave_out(names)})
+        finally:
+            for m in meshes:
+                m.leave_out()
 
     def rest(self, mesh=None):
         """The standing surface: resting skeleton, keys as they evaluate there."""

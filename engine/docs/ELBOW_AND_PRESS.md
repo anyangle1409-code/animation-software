@@ -118,6 +118,14 @@ The hand has this one shape for the whole exercise.
 
 **Tried and not adopted:** pressing the handle 5, 9 and 13 mm into the man's palm (right hand), so that his fingers reach further round. At 5 mm they reached 7 to 21° further, but the thumb lifted 4 mm off the handle. At 13 mm the skin of the hand crossed itself.
 
+**Options added in January 2027** (all off unless asked for, so every hand solved before stays as it was; `tests/test_grip.py`):
+
+| Option | What it does |
+|---|---|
+| `beside` | the free parts of the four fingers lie side by side with half a millimetre of air, as in a firm fist; before, slim fingers stood 8 mm apart (test hand: 8.2 → 0.8 mm) |
+| `spread_limit` | how far the knuckles may spread for that (degrees; 12 unless given) |
+| `fixed` | values that must not change. A hand can be closed anew under a movement that already exists: the handle stays exactly where that movement holds it |
+
 **What still does not look like a real fist**
 - The man's fingertips end at the front of the handle instead of curling back towards the palm. One cause is in the source: the bones of his ring and little fingers lie close to the back of the hand, with 33 to 41 mm of flesh between them and the palm (woman: 6 to 20 mm). The knuckle joint of the little finger lies outside the skin altogether, by about 17 mm on the right and 12 mm on the left. A finger that turns about such a point swings too wide. The cure is a corrected turning point in the model adapter, as the shoulder already has; the source stays as it is. That is not done yet.
 - The woman's left thumb stays a short stump below the handle. In the source it grows from the back of the wrist.

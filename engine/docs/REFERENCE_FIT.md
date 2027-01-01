@@ -43,3 +43,13 @@ Within a 25 mm search radius, the fitter rejects incompatible normals, limits si
 Apply the saved fields in Python using hgpt_engine.reference_fit.apply(poses[i], faces, progress[i], result['knots'], result['offsets']). Recompute normals for display. The input skeleton, UVs, weights and topology remain separate. Keep the original model intact.
 
 The output is a draft correction field. Inspect all frames, seams, armpits, section shapes, clothing, equipment and contact distances before export. Check the exported player separately. Existing full engine checks and owner review remain required. The solver cannot infer hidden anatomy, resolve existing rig errors or approve an exercise.
+
+## Optional skin sliding
+
+Use this mode when corresponding points are known. The correction can move along the surface as well as normal to it. The default scalar job remains available. Run tests/test_surface_guides.py with the same Blender command as the other tests.
+
+* For reviewed pairs, supply guide_indices (M distinct editable welded vertex IDs) and guide_targets (K × M × 3). Targets must already be aligned in the posed rig coordinates. Each key uses the same body IDs.
+* For previously fitted key shapes with confirmed identical vertex order, supply guide_rest (N × 3), guide_zones (disjoint boolean rows of N editable vertices), guides_per_zone (positive integer), aligned_keys (K × N × 3) and aligned_faces (identical connectivity to faces). The tool chooses evenly spread IDs once on the rest body and reuses them. Confirm identity before use. Connectivity alone cannot establish matching anatomy. Never use this shortcut with raw generated meshes.
+* Supply guide_width_m for either mode. This is the Gaussian influence width in metres. Choose it for the model and zone. The kernel uses straight-line distance, so keep opposing folds under review. Exclude inaccessible areas in weights.
+
+The tool rejects guide discrepancies above 25 mm and caps the combined correction at 12 mm multiplied by the edit weight. The limiter tapers local reductions along mesh edges. Guided offsets are K × N × 3 posed-space vectors. Use apply with the original motion and coordinate system. Refit after a rig or exercise change. Do not reuse these vectors on another pose path. Review guide_error_m and check the complete export. A lower vertex error does not guarantee improved visible shape or timing.

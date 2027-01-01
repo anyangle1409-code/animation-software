@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from hgpt_engine.region_fit import regional_fit, skin_regions
 from hgpt_engine.reference_fit import fit, limit_motion, register, apply, flipped
 
 
@@ -56,24 +57,61 @@ def solve(job, folder=None):
         raise ValueError('Expected at least two valid key indices')
     knots = progress[keys]
     fields, masks, errors = [], [], []
-    for j, index in enumerate(keys):
-        if f'points_{j}' in job:
-            points, triangles = job[f'points_{j}'], job[f'triangles_{j}']
+    regions = job.get('regions')
+    if 'joint_groups' in job:
+        if regions is not None:
+            raise ValueError('Supply either joint groups or explicit regions')
+        ids = job['joint_groups']
+        if ids.ndim != 2 or ids.dtype.kind not in 'iu' or np.any(ids < -1):
+            raise ValueError('Expected a joint group table with optional -1 padding')
+        groups = [row[row >= 0] for row in ids]
+        regions = skin_regions(job['skin_joints'], job['skin_weights'], groups)
+
+    if regions is not None and (regions.ndim != 2 or regions.shape[1] != poses.shape[1]):
+        raise ValueError('Region weights must match the welded surface')
+    shared = job.get('shared_reference', False)
+    if np.ndim(shared) or np.asarray(shared).dtype.kind != 'b':
+        raise ValueError('Use a scalar boolean for shared_reference')
+    if shared and regions is None:
+        raise ValueError('Shared mode needs regions or joint groups')
+
+    def geometry(tag):
+        if f'points_{tag}' in job:
+            points, triangles = job[f'points_{tag}'], job[f'triangles_{tag}']
         else:
-            points, triangles = clay(folder / f'reference_{j}.glb')
-        q, err = register(points, job[f'anchors_{j}'], job[f'rig_{j}'])
-        if err.max() > tolerance:
-            raise ValueError(f'Key {j} alignment outside tolerance')
-        d, valid = fit(poses[index], faces, q, triangles, job['weights'])
+            points, triangles = clay(folder / f'reference_{tag}.glb')
+        return points, triangles
+
+    def patch(tag, common=None):
+        points, triangles = geometry(tag) if common is None else common
+        return points, triangles, job[f'anchors_{tag}'], job[f'rig_{tag}']
+
+    for j, index in enumerate(keys):
+        if regions is None:
+            points, triangles, anchors, rig = patch(j)
+            q, err = register(points, anchors, rig)
+            if err.max() > tolerance:
+                raise ValueError(f'Key {j} alignment outside tolerance')
+            d, valid = fit(poses[index], faces, q, triangles, job['weights'])
+            errors.append(err.max())
+        else:
+            common = geometry(j) if shared else None
+            patches = [patch(f'{j}_{r}', common) for r in range(len(regions))]
+            d, valid, residuals = regional_fit(
+                poses[index], faces, job['weights'], regions, patches, tolerance,
+                shared=common is not None)
+            errors.append(residuals)
         fields.append(d)
         masks.append(valid)
-        errors.append(err.max())
     bounded, gain = limit_motion(poses, faces, progress, knots, fields, check_contacts=True)
     for i, p in enumerate(poses):
         out = apply(p, faces, progress[i], knots, bounded).astype(np.float32)
         if len(flipped(p, out, faces)):
             raise ValueError(f'Face inversion after float32 conversion at pose {i}')
+    support = job['weights'] if regions is None else regions * job['weights']
+    fractions = (np.array(masks)*support).sum(axis=-1)/support.sum(axis=-1)
     return dict(knots=knots, offsets=bounded, gain=gain, accepted=np.array(masks),
+                coverage=fractions,
                 max_residual_m=np.array(errors), status='draft_requires_collision_review')
 
 

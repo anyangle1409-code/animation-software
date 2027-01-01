@@ -320,6 +320,8 @@ The reference was first brought to the chosen build (it is about 13 % larger); t
 - no production approval, no test on a real iPhone or Windows machine, no comparison with measured people;
 - v11, v10, v09 and v08b stay as rollback checkpoints, v06b stays the app testing candidate.
 
+**Saved and proven (2027-01-01).** The complete package of the approved man lies in the private models repository on a new branch, `assets/male-a43-v12-approved-visual-baseline-20270101` (commit `3f2b4cbf`, 891 files; the proof beside it in commit `51c946ea`). No older branch was touched. It was downloaded afresh and tested with the work folder and this repository hidden from it: all 890 checksums agree; standing model and press, both in full quality and as phone copy, come out bit for bit the same; the editable Blender source agrees with the played form within 0.0011 mm; the complete check gives the same value in every row, the five failures included; and the whole movement, built again from the fitted key shapes in 24 steps, agrees within 0.001 mm.
+
 `tools/export_standing.py` writes the standing model of a case as its own rigged file without a movement (test: it is exactly the standing surface, and it refuses a played form that starts from another surface). It is the first half of sharing one body file between exercises.
 
 ### Shoulder press, woman (engine's copy of r78, a test source)
@@ -366,8 +368,10 @@ What blocks a release is in `LIMITATIONS.md`.
 
 Next, in this order:
 
-1. The package of the approved man in the private models repository: models, sources, references, scripts, checks, documents; downloaded afresh and the model built again from it.
-2. The woman: reference models for standing, bottom, half-way and overhead (generated from pictures of her own skeleton in exactly these positions, never from the man); her mesh laid over them; standing body with a natural armpit; movement; sports bra, shorts and hair fitted to the new body. The same level of detail as the man, athletic and not bulky, a slightly fuller bust (owner, 2027-01-01). The body under the bra is inspected by itself.
+1. *Done on 2027-01-01:* the package of the approved man is saved in the private models repository and proven from a fresh download (section 4).
+2. **The woman, in work.** Owner's wishes of 2027-01-01: reference models made the same way as for the man; a slightly fuller bust; not as muscular as the man but slim, with subtle detail; the sports bra runs straight across the middle of the chest and does not follow the valley under it.
+   - *Done:* reference models for standing, bottom, half-way and overhead in that slim build, made from pictures of her own skeleton in exactly these positions, never from the man. The clothes are taken off the references by following the edge of the cloth, so that the body under the bra exists as a surface of its own and can be inspected by itself. Her upper body has a new, even, mirror-symmetrical net of four-cornered faces, joined to her own head, hands and legs. It lies within 0.1 mm (95 % of the points) on the references in all four positions. Where a reference leans differently from her skeleton, the difference is spread as one smooth shift between trunk and arm; the skeleton stays as it is.
+   - *Next:* the standing armpit with its hidden reserve of skin, the movement through the positions, the compact form, a new even skin picture with her own face kept, then bra, shorts and hair.
 3. All 160 frames, comparison with the references and with the man, one review package for the owner.
 4. One body file for each person and one small file for each exercise, with the same picture as the complete file.
 5. The tools that lay a body over a reference become general code of the engine. Every further exercise needs them.
@@ -377,4 +381,4 @@ Next, in this order:
 
 Known open points of v12, recorded and not worked on (the owner wants no further cosmetic change): the step in the crook of the elbow (7.7 and 7.5 mm, limit 8), the slope from neck to shoulder at full overhead, soft lines at the lower edge of the front shoulder, the navel, the place of the nipples.
 
-Private sources are stored in the private models repository, one branch for each version: `assets/male-a43-shoulder-press-v06b-20261229` (frozen) to `assets/male-a43-shoulder-press-v12-trial-20261231`, and `assets/paused-exercise-work-20261229`. Each version has a script that makes the same file again, bit for bit; the one of v12 was tested from a fresh download.
+Private sources are stored in the private models repository, one branch for each version: `assets/male-a43-shoulder-press-v06b-20261229` (frozen) to `assets/male-a43-shoulder-press-v12-trial-20261231`, the approved man complete on `assets/male-a43-v12-approved-visual-baseline-20270101`, and `assets/paused-exercise-work-20261229`. Each version has a script that makes the same file again, bit for bit; the one of v12 was tested from a fresh download.

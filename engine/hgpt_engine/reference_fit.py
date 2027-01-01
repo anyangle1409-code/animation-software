@@ -76,17 +76,19 @@ def fit(vertices, faces, reference, ref_faces, weights, *, radius=.025, cap=.012
 
 
 def apply(vertices, faces, progress, knots, offsets):
-    """Transport scalar corrections along the current posed surface normals."""
+    """Apply scalar normal offsets or three-component posed-space fields."""
     p, f = mesh(vertices, faces)
     t, d = np.asarray(knots, float), np.asarray(offsets, float)
     if (t.ndim != 1 or len(t) < 2 or not np.isfinite(t).all()
             or np.any(np.diff(t) <= 0) or not t[0] <= progress <= t[-1]
-            or d.shape != (len(t), len(p)) or not np.isfinite(d).all()):
+            or d.shape not in ((len(t), len(p)), (len(t), len(p), 3)) or not np.isfinite(d).all()):
         raise ValueError("Incompatible pose keys")
     i = min(len(t)-2, np.searchsorted(t, progress, side='right')-1)
     u = (progress-t[i])/(t[i+1]-t[i])
     blend = u*u*(3-2*u)
     shift = d[i]*(1-blend) + d[i+1]*blend
+    if shift.ndim == 2:
+        return p + shift
     moved = shift != 0
     out = p.copy()
     out[moved] += normals(p, f)[moved]*shift[moved,None]
@@ -114,8 +116,17 @@ def limit_motion(poses, faces, progress, knots, offsets, *, check_contacts=False
     if check_contacts:
         from mathutils.bvhtree import BVHTree
         triangles = f.tolist()
-        editable = np.flatnonzero(np.any(np.any(d != 0, axis=0)[f],axis=1))
+        editable = np.flatnonzero(np.any(np.any(d != 0, axis=0)[f],axis=tuple(range(1, d.ndim))))
         region = f[editable].tolist()
+    if d.ndim == 3:
+        # A sharp change of gain across a short edge can itself invert faces.
+        # Spread attenuation over a fixed neighbourhood on the original mesh.
+        edges = np.concatenate([f[:,[0,1]], f[:,[1,2]], f[:,[2,0]]])
+        a, b = edges.T
+        moving = np.any(d != 0, axis=(0,2))
+        use = moving[a] & moving[b]
+        a, b = a[use], b[use]
+        costs = np.clip(np.linalg.norm(scans[0][0][a]-scans[0][0][b],axis=1)/.032, .025, 1.)
     for step in range(12):
         affected = np.zeros(len(gain), bool)
         for p, delta, active in scans:
@@ -131,7 +142,14 @@ def limit_motion(poses, faces, progress, knots, offsets, *, check_contacts=False
                         affected[region[i]] = True
                         affected[triangles[j]] = True
         if not affected.any():
-            return d*gain, gain
+            return d*(gain[:,None] if d.ndim == 3 else gain), gain
         gain[affected] *= .5 if step < 8 else 0
+        if d.ndim == 3:
+            for _ in range(40):
+                prev = gain.copy()
+                np.minimum.at(gain, a, prev[b]+costs)
+                np.minimum.at(gain, b, prev[a]+costs)
+                if np.array_equal(gain, prev):
+                    break
     # Fail closed if touching a neighbouring face introduced another fold.
     raise ValueError("Unresolved triangle inversions or self-contacts")

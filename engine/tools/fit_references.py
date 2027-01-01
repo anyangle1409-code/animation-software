@@ -5,7 +5,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from hgpt_engine.region_fit import regional_fit, skin_regions
-from hgpt_engine.reference_fit import fit, limit_motion, register, apply, flipped
+from hgpt_engine.surface_guides import guide_shift, combine, matched_guides
+from hgpt_engine.reference_fit import normals, fit, limit_motion, register, apply, flipped
 
 
 def clay(path):
@@ -86,21 +87,44 @@ def solve(job, folder=None):
         points, triangles = geometry(tag) if common is None else common
         return points, triangles, job[f'anchors_{tag}'], job[f'rig_{tag}']
 
+    manual = {'guide_indices','guide_targets'}
+    auto = {'guide_rest','guide_zones','guides_per_zone','aligned_keys','aligned_faces'}
+    fields_present = set(job) & (manual | auto | {'guide_width_m'})
+    guided = bool(fields_present)
+    if guided:
+        fields_present.discard('guide_width_m')
+        if 'guide_width_m' not in job or fields_present not in (manual, auto):
+            raise ValueError('Incomplete or conflicting surface guide settings')
+        if fields_present == auto:
+            ids, targets = matched_guides(
+                job['guide_rest'], faces, job['guide_zones'],
+                job['guides_per_zone'].item(), job['aligned_keys'], job['aligned_faces'])
+        else:
+            ids, targets = job['guide_indices'], job['guide_targets']
+        if ids.ndim != 1 or targets.shape != (len(keys), len(ids), 3):
+            raise ValueError('Supply one set of corresponding points per key')
     for j, index in enumerate(keys):
+        surface = poses[index].astype(float)
+        if guided:
+            guide = guide_shift(surface, job['weights'], ids,
+                                targets[j], float(job['guide_width_m']))
+            surface += guide
         if regions is None:
             points, triangles, anchors, rig = patch(j)
             q, err = register(points, anchors, rig)
             if err.max() > tolerance:
                 raise ValueError(f'Key {j} alignment outside tolerance')
-            d, valid = fit(poses[index], faces, q, triangles, job['weights'])
+            d, valid = fit(surface, faces, q, triangles, job['weights'])
             errors.append(err.max())
         else:
             common = geometry(j) if shared else None
             patches = [patch(f'{j}_{r}', common) for r in range(len(regions))]
             d, valid, residuals = regional_fit(
-                poses[index], faces, job['weights'], regions, patches, tolerance,
+                surface, faces, job['weights'], regions, patches, tolerance,
                 shared=common is not None)
             errors.append(residuals)
+        if guided:
+            d = combine(guide, d, normals(surface, faces), job['weights'])
         fields.append(d)
         masks.append(valid)
     bounded, gain = limit_motion(poses, faces, progress, knots, fields, check_contacts=True)
@@ -110,7 +134,12 @@ def solve(job, folder=None):
             raise ValueError(f'Face inversion after float32 conversion at pose {i}')
     support = job['weights'] if regions is None else regions * job['weights']
     fractions = (np.array(masks)*support).sum(axis=-1)/support.sum(axis=-1)
-    return dict(knots=knots, offsets=bounded, gain=gain, accepted=np.array(masks),
+    details = {}
+    if guided:
+        details['guide_indices'] = ids
+        details['guide_error_m'] = np.linalg.norm(
+            poses[keys][:,ids] + bounded[:,ids] - targets, axis=2)
+    return dict(**details, knots=knots, offsets=bounded, gain=gain, accepted=np.array(masks),
                 coverage=fractions,
                 max_residual_m=np.array(errors), status='draft_requires_collision_review')
 

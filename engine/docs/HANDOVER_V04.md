@@ -1,6 +1,6 @@
 # Handover, engine v0.4
 
-Status: **DRAFT.** No model, movement or file is approved. Only the owner approves (`APPROVALS.md`).
+Status: **DRAFT.** No model, movement or file is approved for production; only the owner approves (`APPROVALS.md`). One thing is approved for its appearance: version 12 of the man (owner, 2026-12-31, section 4).
 This repository is **public**. Characters, movements with coordinates, `.glb` files, films and full reports are not in it; the owner has them as files.
 
 ## 1. Which version is which
@@ -11,7 +11,7 @@ This repository is **public**. Characters, movements with coordinates, `.glb` fi
 | a36 | the rollback. Untouched |
 | a39, a40, a41, a42, a43 | later experiments of the model work, not approved. Read for their findings only |
 | base of a43 | the standing man of that series in shorts and shoes. **The engine's main man**; it uses the standing model, never the baked press |
-| man of v12 | the base of a43 laid over generated reference models, in the slimmer build the owner chose; same skeleton, hands and face. **Working version of the man's press since 2026-12-31**, not approved for production |
+| man of v12 | the base of a43 laid over generated reference models, in the slimmer build the owner chose; same skeleton, hands and face. **Approved by the owner on 2026-12-31 as the final visual version of the man** (visual baseline). Not approved for production |
 | Male 07c | second man, approved standing appearance, locked. Used to prove that nothing is fitted to one body |
 | Female r78 | test source for the woman. The engine works on a separately named copy |
 | v0.2, v0.3 | earlier engines, kept with their results (`COMPARISON_V02_V03.md`, `README_V03.md`, `LIMITATIONS_V03.md`) |
@@ -314,6 +314,14 @@ The reference was first brought to the chosen build (it is about 13 % larger); t
 
 **Owner's decision (2026-12-31):** "Make v12 the new working version, not approved for production". v12 replaces v11 as the working development version of the man's press. It is **not** approved for production. v11, v10, v09 and v08b stay as rollback checkpoints, v06b stays the app testing candidate, the woman stays paused.
 
+**Owner's visual approval (2026-12-31, later the same day):** "I am approving v12 as the final visual version of the male model. I am happy with its appearance and do not want any further cosmetic refinement." From then on v12 is the **approved visual baseline of the man** and the benchmark for the woman. What the approval does not cover, and what stays open:
+
+- the five failed checks and 159 warnings stay as they are in the report; none was accepted or taken out;
+- no production approval, no test on a real iPhone or Windows machine, no comparison with measured people;
+- v11, v10, v09 and v08b stay as rollback checkpoints, v06b stays the app testing candidate.
+
+`tools/export_standing.py` writes the standing model of a case as its own rigged file without a movement (test: it is exactly the standing surface, and it refuses a played form that starts from another surface). It is the first half of sharing one body file between exercises.
+
 ### Shoulder press, woman (engine's copy of r78, a test source)
 
 | Check | ok / warning / failure |
@@ -346,22 +354,27 @@ All 21 came from the same seven exercise files, without a correction for a singl
 
 What blocks a release is in `LIMITATIONS.md`.
 
-**The owner has set one goal: the man's shoulder press working in the app. No other exercise and no female work until that is reached.**
+**The owner's order of 2026-12-31: save the approved man completely, prove the backup, then bring the woman to the same standard with the method of v12 and with reference models of her own; then all 160 frames, one review package, and a file layout that shares one body between exercises. No other exercise.**
 
-| State on 2026-12-31 | |
+| State on 2027-01-01 | |
 |---|---|
-| working version | v12, not approved for production |
+| man, visual baseline | v12, approved by the owner for its appearance; not approved for production |
+| woman | in work again; her existing checkpoints stay untouched |
 | rollback checkpoints | v11, v10, v09, v08b (older ones are kept too) |
 | app testing candidate | v06b |
 | approved for production | none |
 
 Next, in this order:
 
-1. The open points of v12: the step in the crook of the elbow (7.7 and 7.5 mm, limit 8), the slope from neck to shoulder at full overhead, the soft lines at the lower edge of the front shoulder, the navel, the place of the nipples; and the check of the back armpit fold, which has to tell front from back.
-2. The owner decides whether a later version replaces v06b as the app testing candidate. `swap_v06b_to_v12.patch` in the v12 package does the exchange (the entry in the list of demonstrations and six lines of the app's player) and, reversed, gives v06b back exactly.
-3. The chosen package goes into the app following its README; the entry stays `pending` until the owner has approved.
-4. Test on a real iPhone.
+1. The package of the approved man in the private models repository: models, sources, references, scripts, checks, documents; downloaded afresh and the model built again from it.
+2. The woman: reference models for standing, bottom, half-way and overhead (generated from pictures of her own skeleton in exactly these positions, never from the man); her mesh laid over them; standing body with a natural armpit; movement; sports bra, shorts and hair fitted to the new body. The same level of detail as the man, athletic and not bulky, a slightly fuller bust (owner, 2027-01-01). The body under the bra is inspected by itself.
+3. All 160 frames, comparison with the references and with the man, one review package for the owner.
+4. One body file for each person and one small file for each exercise, with the same picture as the complete file.
 5. The tools that lay a body over a reference become general code of the engine. Every further exercise needs them.
-6. Only then: the paused exercises and the woman. Deadlift, curl and lateral raise are solved and exported; squat is solved but not played; row and bench are partly solved. All of them still with the former man.
+6. The check of the back armpit fold learns to tell front from back.
+7. The owner decides whether a later version replaces v06b as the app testing candidate. `swap_v06b_to_v12.patch` in the v12 package does the exchange (the entry in the list of demonstrations and six lines of the app's player) and, reversed, gives v06b back exactly. The entry stays `pending` until the owner has approved. Then the test on a real iPhone.
+8. Only then the paused exercises. Deadlift, curl and lateral raise are solved and exported; squat is solved but not played; row and bench are partly solved. All of them still with the former man.
+
+Known open points of v12, recorded and not worked on (the owner wants no further cosmetic change): the step in the crook of the elbow (7.7 and 7.5 mm, limit 8), the slope from neck to shoulder at full overhead, soft lines at the lower edge of the front shoulder, the navel, the place of the nipples.
 
 Private sources are stored in the private models repository, one branch for each version: `assets/male-a43-shoulder-press-v06b-20261229` (frozen) to `assets/male-a43-shoulder-press-v12-trial-20261231`, and `assets/paused-exercise-work-20261229`. Each version has a script that makes the same file again, bit for bit; the one of v12 was tested from a fresh download.

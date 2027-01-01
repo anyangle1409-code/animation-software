@@ -241,3 +241,35 @@ def test_sampled_mode_says_so_and_misses_what_it_did_not_look_at(good):
     row = lambda cl: next(r for r in cl.rows if r["id"] == "export.positions")
     assert row(fast)["level"] == "ok" and "COMPLETE" != fast.summary()["coverage"]
     assert row(full)["level"] == "fail" and row(full)["frame"] == 7
+
+
+def test_standing_file_is_the_bare_standing_surface(good, tmp_path):
+    """The standing model carries no shape of the movement, no animation, the same skeleton and weights, and the source model's own surface."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    from export_standing import export_standing
+    case, d, rec = good
+    out = export_standing(case, tmp_path / "standing.glb")
+    j, b = gltf.read_glb(tmp_path / "standing.glb")
+    assert not j.get("animations") and out["bones"] == rec["bones"] and all(m["shapes"] == 0 for m in out["meshes"])
+    names = {m["name"]: m["primitives"][0] for m in j["meshes"]}
+    for r in case.stage.runtime.meshes.values():
+        p = names[r.name]
+        assert "targets" not in p
+        vid = gltf.read_accessor(j, b, p["attributes"]["_HGPT_VID"]).reshape(-1).astype(int)
+        X = gltf.read_accessor(j, b, p["attributes"]["POSITION"])
+        assert np.abs(X @ gltf.C - case.stage.rest(case.stage.pkg.mesh(r.name))[vid]).max() < 1e-6
+    assert out["bytes"] < rec["bytes"]
+
+
+def test_standing_file_refuses_a_form_that_starts_elsewhere(good, tmp_path):
+    import copy
+    from export_standing import export_standing
+    case, _, _ = good
+    moved = copy.copy(case)
+    moved.stage = copy.copy(case.stage)
+    moved.stage.runtime = copy.deepcopy(case.stage.runtime)
+    next(iter(moved.stage.runtime.meshes.values())).base[0] += .001
+    with pytest.raises(ValueError, match="does not start from the standing surface"):
+        export_standing(moved, tmp_path / "x.glb")

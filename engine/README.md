@@ -1,6 +1,6 @@
 # Home Gym PT exercise engine
 
-**Version 0.4, DRAFT. Kept apart from the Home Gym PT app and from every approved model.** Nothing it makes is approved. Only the owner can approve, in `APPROVALS.md`.
+**Version 0.4, DRAFT. Kept apart from the Home Gym PT app and from every approved model.** Nothing it makes is approved for production. Only the owner can approve, in `APPROVALS.md`.
 
 The engine turns a written exercise and a rigged character into a finished exercise: movement, flesh, skin, hands, clothes, equipment, a file for the phone, and a full report on what is right and wrong with it.
 It is our own code: Python with numpy, and a viewer in plain JavaScript in one HTML file. No React, no npm packages, no cloud.

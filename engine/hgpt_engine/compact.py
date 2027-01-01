@@ -86,27 +86,50 @@ def follow_weights(co, tris, W, S, P, points, softness_m=SOFTNESS_M, rounds=SPRE
     return used[b].astype(np.int32), w
 
 
-def few_courses(D, count, emphasis=None):
+def few_courses(D, count, emphasis=None, fair=0, power=0.5):
     """Time courses (poses, count) and shapes (count, n, 3) that come closest to the displacements ``D`` (poses, n, 3).
 
     The first course is constant (a point may sit elsewhere during the whole movement than at rest: a closed hand, skin that has
     come out of a fold); the others are the best possible ones. ``emphasis``: weight of each pose (reference positions higher).
+
+    Closest means the smallest sum over all points, so a small place with a movement of its own (the crook of the elbow) is outvoted
+    by the large surfaces around it. With ``fair`` rounds the points that are still furthest off count more each time (``power``: how much
+    more); the round with the smallest largest error is kept.
     """
     n = len(D)
     r = np.sqrt(np.ones(n) if emphasis is None else np.asarray(emphasis, float))[:, None]
     one = r / np.linalg.norm(r)
     A = D.reshape(n, -1).astype(np.float32) * r.astype(np.float32)
     R = A - (one @ (one.T @ A)).astype(np.float32)
-    G = (R @ R.T).astype(float)
-    U = np.linalg.eigh(G - (np.trace(G) + 1) * (one @ one.T))[1][:, ::-1][:, :count - 1]      # the constant course is kept out of the others
-    B = np.column_stack([one, U])
+
+    def courses(Q):
+        G = (Q @ Q.T).astype(float)
+        U = np.linalg.eigh(G - (np.trace(G) + 1) * (one @ one.T))[1][:, ::-1][:, :count - 1]      # the constant course is kept out of the others
+        return np.column_stack([one, U])
+
+    B = courses(R)
+    if fair:
+        def furthest(B):
+            e = ((R - B.astype(np.float32) @ (B.T.astype(np.float32) @ R)) / r.astype(np.float32)).reshape(n, -1, 3)
+            return np.sqrt((e ** 2).sum(2).max(0))
+        off = furthest(B)
+        best, g = (off.max(), B), np.ones(len(off))
+        for _ in range(fair):
+            g = g * (off / max(off.max(), 1e-12) + 1e-3) ** power
+            g /= g.mean()
+            B = courses(R * np.repeat(np.sqrt(g), 3).astype(np.float32))
+            off = furthest(B)
+            if off.max() < best[0]:
+                best = (off.max(), B)
+        B = best[1]
     return B / r, (B.T.astype(np.float32) @ A).reshape(count, -1, 3)
 
 
-def compact(co, tris, W, S, P, count, points=None, given=None, emphasis=None, **follow):
+def compact(co, tris, W, S, P, count, points=None, given=None, emphasis=None, fair=0, **follow):
     """The movement ``P`` (poses, n, 3) as four bones per point and ``count`` shapes.
 
-    ``points``: the points that get new weights (all others keep the strongest four of ``W``); ``given`` replaces them altogether.
+    ``points``: the points that get new weights (all others keep the strongest four of ``W``); ``given`` replaces them altogether;
+    ``fair``: see ``few_courses``.
     Returns a dict: bones, weights, moved (points with shapes), curves, shapes, positions (the rewritten movement), off_mm (n,).
     """
     b, w = strongest(np.asarray(W, float)) if given is None else (given[0].copy(), given[1].copy())
@@ -118,7 +141,7 @@ def compact(co, tris, W, S, P, count, points=None, given=None, emphasis=None, **
         m = M(k)
         D[k] = np.linalg.solve(m[:, :, :3] + 1e-12 * np.eye(3), (np.asarray(P[k], float) - m[:, :, 3])[:, :, None])[:, :, 0] - co
     moved = np.where(np.abs(D).max(axis=(0, 2)) > 2e-6)[0]
-    curves, shapes = few_courses(D[:, moved], count, emphasis)
+    curves, shapes = few_courses(D[:, moved], count, emphasis, fair)
     Q, off = np.zeros_like(D), np.zeros(len(co))
     for k in range(len(P)):
         X = co.copy()

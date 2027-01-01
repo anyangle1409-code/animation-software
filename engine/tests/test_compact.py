@@ -87,6 +87,25 @@ def test_first_course_is_constant_and_emphasis_brings_a_pose_closer(bent):
     assert err(*cp.few_courses(D, N_POSES))[6] < 1e-6    # as many as poses: nothing is lost
 
 
+def test_a_small_place_is_not_outvoted_when_points_far_off_count_more():
+    """A wide surface with seven strong courses and twelve points with a course of their own: with seven shapes the small place loses."""
+    rng = np.random.default_rng(11)
+    poses, n, own = 30, 4000, 12
+    courses, _ = np.linalg.qr(rng.normal(size=(poses, 8)))
+    D = np.einsum("pc,cnk->pnk", courses[:, :7] * np.linspace(1, .4, 7), rng.normal(0, 2e-3, (7, n, 3)))
+    D[:, :own] = np.einsum("p,nk->pnk", courses[:, 7], rng.normal(0, 8e-3, (own, 3)))
+    off = lambda c, s: np.linalg.norm(np.tensordot(c, s, axes=(1, 0)) - D, axis=2).max(0) * 1000
+    plain, fair = cp.few_courses(D, 7), cp.few_courses(D, 7, fair=6)
+    a, b = off(*plain), off(*fair)
+    print("largest error mm, plain and fair: small place", a[:own].max().round(3), b[:own].max().round(3), "elsewhere", a[own:].max().round(3), b[own:].max().round(3))
+    assert a[:own].max() > 2 * a[own:].max()             # the plain solution gives the small place up
+    assert b.max() < 0.7 * a.max()
+    for rounds in (1, 3):                                # never worse than the plain solution, whatever the number of rounds
+        assert off(*cp.few_courses(D, 7, fair=rounds)).max() <= a.max() + 1e-4
+    again = cp.few_courses(D, 7, fair=0)                 # the option switched off changes nothing at all
+    assert all(np.array_equal(x, y) for x, y in zip(plain, again))
+
+
 def test_points_without_a_bone_nearby_are_refused(bent):
     co, tris, W, S, P, z = bent
     far = np.r_[co, [[5.0, 0, 0]]]

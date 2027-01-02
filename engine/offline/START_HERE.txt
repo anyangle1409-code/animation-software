@@ -1,0 +1,51 @@
+HOME GYM PT   /   LOOP STUDIO 01
+Private draft for offline use
+
+VIEW AND EXPORT THE INCLUDED SET
+Extract the download first. Open LoopStudio.html on a computer in Edge or Chrome.
+No account, installation or network is needed for the included examples.
+Choose a demonstration, select Compact or Detail and press Play if necessary.
+Check last second starts just before the join. Test 30 s set keeps one video
+loaded, repeats it and pauses when the active timer ends. The timer pauses
+when the tab is hidden. Press Play to resume.
+Export MP4 saves the selected file. Export collection saves all exercises in
+the current quality and manifest.json. Search only filters the display.
+The browser may ask where to save downloads. Keep the studio private.
+
+BUILD FROM NEW RENDERS
+This tool accepts finished exercise movies. It does not load a rig or create
+movement from a model. The model and exercise renderer stay upstream.
+On Windows, prepare Python 3.9 or later with Tk and FFmpeg with libx264 and
+FFprobe on PATH before going offline. Extract all files. In the exporter
+folder, open export_folder.pyw with Python. Select quality, then the folder
+of renders and the parent folder for the results. A fresh dated folder opens
+in the browser after success. Existing exports will not be replaced.
+
+Command line from the exporter folder, with Python and FFmpeg installed
+python compile_loops.py "path/to/renders" "path/to/new-output" --profile both
+
+Use compact or detail in place of both for one quality. Supply one 30 fps
+constant-frame-rate MP4 per exercise, 1–30 seconds, square pixels, upright,
+preferably 3:5 portrait. Use simple file stems with letters, numbers, hyphens
+or underscores. Keep consistent exercise IDs across updates. To customise
+titles or IDs, add catalog.json in the source folder using this format.
+
+[{"id":"alternating_curl","title":"Alternating curl","source":"curl.mp4"}]
+
+A cycle includes both arms for alternating movements. Start and finish in
+matching motion. Omit a duplicate end key. Do not include titles or a timer.
+The exporter keeps the duration, removes sound, scales with padding, then
+checks format, frame count, fast start and three decoded repeats. It flags
+large image jumps at the join. Inspect the loop by eye too. These checks
+cannot prove correct technique or guarantee gapless phone playback.
+The studio embeds the videos, so split large libraries into small batches.
+
+APP HANDOFF
+Use only the required MP4 files and matching manifest for one quality.
+The studio, master assets, tools and 3D files do not belong in the app.
+The manifest records local file names, IDs, sizes, hashes and frame counts.
+Draft status must stay until review. For the active exercise keep a single
+muted inline looping player alive. Keep the workout timer and rep count
+separate. Stop playback on exercise exit and release unused clips.
+Test on the target iPhone offline across several joins, pauses, app switches
+and exercise changes before shipping.

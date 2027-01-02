@@ -31,3 +31,18 @@ class CurlTests(unittest.TestCase):
     def test_missing_collision_log(self):
         with self.assertRaisesRegex(ValueError,'Missing Blender checks'):
             verify(None,None,[])
+
+    def test_wrist_alignment_through_roll(self):
+        from build_curl import calibrate
+        from verify_curl import alignment_error
+        recipe=json.loads((root/'recipes/dumbbell_curl.json').read_text())
+        for side in (-1,1):
+            arm=np.array([side*.115,-.26,.024])
+            grasp=np.array([-side*.035,-.082,0])
+            self.assertGreater(alignment_error(arm,grasp),40)
+            for i in range(41):
+                hinge,bend,roll=chain(recipe,side,phase(i))
+                align,grip=calibrate(arm,grasp,np.array([.2,.1,.97]),hinge)
+                motion=rot(hinge,bend)@align@rot(arm/np.linalg.norm(arm),roll)
+                self.assertLess(alignment_error(motion@arm,motion@grip@grasp),.001)
+                self.assertAlmostEqual(np.linalg.det(motion@grip),1.)

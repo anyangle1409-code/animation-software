@@ -1,0 +1,8 @@
+{
+  "status":"DRAFT",
+  "source":"V12 Raise Trial05 grip frame 0",
+  "bend_degrees":[9,116],
+  "roll_degrees":[8,111],
+  "axis_tilt_degrees":12,
+  "arms":[[-1,7,87,5],[1,36,90,7]]
+}

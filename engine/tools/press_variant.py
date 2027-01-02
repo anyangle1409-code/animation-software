@@ -82,11 +82,20 @@ def build(raw, recipe):
         width = {'SCALAR':1,'VEC3':3,'VEC4':4}[acc['type']]
         return np.frombuffer(buf,'<f4',acc['count']*width,
                              view.get('byteOffset',0)+acc.get('byteOffset',0)).reshape(-1,width)
+    # Independent face, eye and helper tracks can have their own sample rates.
+    needed = set()
+    for side in recipe['arms']:
+        names = [v for k,v in side.items() if k != 'twists']+[k for k,_ in side['twists']]
+        for name in names:
+            node = ids[name]
+            while node is not None and node not in needed:
+                needed.add(node)
+                node = parents.get(node)
     tracks = {}
     times = None
     for c in anim['channels']:
         target = c['target']
-        if target['path'] == 'weights':
+        if target['path'] == 'weights' or target['node'] not in needed:
             continue
         sampler = anim['samplers'][c['sampler']]
         t = array(sampler['input'])

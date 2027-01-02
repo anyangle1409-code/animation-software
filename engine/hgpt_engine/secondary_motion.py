@@ -18,10 +18,13 @@ def influence(joints, weights):
     return np.column_stack([group(range(7,32)),group(range(36,61)),group([64]),group([2,3,4,5,6,34,35,32,61,63,65,66,67,68])]).astype('f')
 
 
-def frame(number, index, data, masks):
+def frame(number, index, data, masks, *, emphasis=1.0):
     """Two reps at 30 Hz. The caller owns fresh position and normal arrays."""
     if number not in ('06','09','11'):
         raise ValueError('No secondary motion for this movement')
+    if not 1.0 <= emphasis <= 1.4:
+        raise ValueError("Emphasis outside preview range")
+    extra = emphasis-1.
     press = number=='11'
     alternate = number=='06'
     floor = 0 if alternate else -.3517
@@ -43,6 +46,10 @@ def frame(number, index, data, masks):
     ],degrees=True).as_matrix().astype('f')
     rise = np.array([0,.004*breath+.002*effort,0],dtype='f')
     anchor = spine+rot@(neck-spine)+rise
+    # Blend the extra chest motion out towards the neck. Keep the original head trajectory.
+    forward = (.002 if press else .010)*(1-effort)
+    lift_delta = .007*breath+.002*effort
+    boost = extra*np.array([-.006*side if alternate else 0.,lift_delta,forward],dtype='f')
     offsets=[]
     for sign in (-1,1):
         active = (.5+sign*.5*side) if alternate else 1.
@@ -51,6 +58,7 @@ def frame(number, index, data, masks):
         else:
             offsets.append(np.array([sign*.0015*breath,.007*active*effort,
                                      .009*active*lift+.003*breath],dtype='f'))
+    offsets=[v*emphasis+boost for v in offsets]
     for j,(p,n) in enumerate(data[:9]):
         if j in (2,3,4):
             continue
@@ -70,7 +78,8 @@ def frame(number, index, data, masks):
         q=(p-spine)@rot.T+spine+rise
         q+=(q-anchor)@(head.T-np.eye(3,dtype='f'))*face[:,None]
         delta=(q-p)*blend[:,None]+l[:,None]*offsets[0]+r[:,None]*offsets[1]
-        chest=b*smooth((y-1.11)/.14)*smooth((1.55-y)/.17)*breath
+        delta+=((1-arm)*trunk*(1-face))[:,None]*boost
+        chest=emphasis*b*smooth((y-1.11)/.14)*smooth((1.55-y)/.17)*breath
         delta[:,0]+=p[:,0]*.021*chest
         delta[:,2]+=.006*chest*smooth((p[:,2]+.035)/.116)
         p+=delta

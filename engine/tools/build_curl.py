@@ -25,6 +25,22 @@ def chain(c,side,t):
     return hinge,bend,roll
 
 
+def basis(direction, handle):
+    along = direction / np.linalg.norm(direction)
+    normal = np.cross(along, handle)
+    if np.linalg.norm(normal) < 1e-6:
+        raise ValueError('Degenerate grip reference')
+    normal /= np.linalg.norm(normal)
+    return np.column_stack([along, np.cross(normal, along), normal])
+
+
+def calibrate(forearm, grasp, handle, hinge):
+    # Calibrate once in the unbent frame. Forearm roll then carries the grasp.
+    neutral = basis(np.cross(hinge,[0,0,-1]), np.array([0.,0.,1.]))
+    rest = basis(forearm, np.array([0.,0.,1.]))
+    return neutral @ rest.T, rest @ basis(grasp,handle).T
+
+
 def build(src,c,out,selected):
     sizes=[m['n'] for m in json.loads((src/'scene.json').read_text())['meshes']]
     if len(sizes)!=9 or sizes[:2]!=[50584,46809]:
@@ -57,17 +73,15 @@ def build(src,c,out,selected):
             axis=w[k+4,:3,3]-elbow
             axis/=np.linalg.norm(axis)
             hinge,bend,roll=chain(c,side,phase(i))
-            R=rot(hinge,bend)@rot(axis,roll)
-            # Level the handle around the wrist, keeping the whole grasp rigid.
-            wrist=R@(w[k+4,:3,3]-elbow)
-            handle=R@w[d,:3,2]
-            flat=handle*[1,0,1]
-            flat/=np.linalg.norm(flat)
-            correction=Rotation.from_quat(np.r_[np.cross(handle,flat),1+handle@flat])
-            C=correction.as_matrix()
+            origin=w[k+4,:3,3]-elbow
+            align,grip=calibrate(axis,w[d,:3,3]-w[k+4,:3,3],w[d,:3,2],hinge)
+            R=rot(hinge,bend)@align@rot(axis,roll)
+            wrist=R@origin
+            C=R@grip@R.T
+            correction=Rotation.from_matrix(C)
             for j in [*range(k+1,k+24),d,d+1,d+2]:
                 fraction={k+1:0,k+2:.25,k+3:.68}.get(j,1)
-                r=rot(hinge,bend)@rot(axis,roll*fraction)
+                r=rot(hinge,bend)@align@rot(axis,roll*fraction)
                 ws[j,:3,:3]=r@w[j,:3,:3]
                 ws[j,:3,3]=elbow+r@(w[j,:3,3]-elbow)
                 if fraction==1:
@@ -79,6 +93,8 @@ def build(src,c,out,selected):
             ids=np.flatnonzero((side*p[:,0]>np.where(p[:,1]<.99,.241,.196))&(p[:,1]<1.265)&(p[:,1]>.65))
             v=p[ids]-elbow
             v=Rotation.from_rotvec((roll*smooth((v@axis-.014)/.204))[:,None]*axis).apply(v)
+            blend=smooth(((p[ids]-elbow)@axis+.051)/.142)
+            v=Rotation.from_rotvec(blend[:,None]*Rotation.from_matrix(align).as_rotvec()).apply(v)
             up=np.cross(hinge,[0,0,1])
             y=v@up
             z=v[:,2]
@@ -87,10 +103,13 @@ def build(src,c,out,selected):
             u*=smooth((1.225-p[ids,1])/.043)
             u+= (1-u)*smooth((1.04-p[ids,1])/.06)
             bent=Rotation.from_rotvec((u*bend)[:,None]*hinge).apply(v)
-            share=smooth(((p[ids]-elbow)@axis-.145)/.104)
+            share=smooth((.145-np.linalg.norm(p[ids]-w[d,:3,3],axis=1))/.064)
             q[ids]=elbow+wrist+Rotation.from_rotvec(share[:,None]*correction.as_rotvec()).apply(bent-wrist)
-            weight=smooth((.114-np.linalg.norm(v,axis=1))/.073)
+            weight=smooth((.114-np.linalg.norm(v,axis=1))/.073)*smooth((1.226-p[ids,1])/.038)
             b=a[ids]
+            cuff=smooth((.306-(p[ids]-elbow)@axis)/.05)*smooth((np.linalg.norm(p[ids]-w[d,:3,3],axis=1)-.081)/.026)*smooth(((p[ids]-elbow)@axis-.116)/.095)
+            for _ in range(12):
+                q[ids]+=(b@q-q[ids])*(cuff*.48)[:,None]
             for _ in range(12):
                 q[ids]+=(b@q-q[ids])*(weight*.44*phase(i))[:,None]
         normal=base[0][1]+(normals(q,f)-n0)[inv]

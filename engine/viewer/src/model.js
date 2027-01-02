@@ -66,6 +66,144 @@ globalThis.HGPT = globalThis.HGPT || {};
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[oo + c * 4 + r] = a[ao + r] * b[bo + c * 4] + a[ao + 4 + r] * b[bo + c * 4 + 1] + a[ao + 8 + r] * b[bo + c * 4 + 2] + a[ao + 12 + r] * b[bo + c * 4 + 3];
   }
 
+  // The rack mask stays fixed. Original skin and expression tracks remain
+  // separate from the alternate arm and equipment transforms.
+  function pressTransfer(model, spec) {
+    if (spec.version !== 1 || spec.chains.length !== 2) throw Error("Unsupported press transfer");
+    const original = model.curves, variant = original.slice();
+    for (const track of spec.curves) {
+      const i = original.findIndex(c => c.node === track.node && c.path === track.path);
+      if (i < 0 || !["translation","rotation"].includes(track.path)) throw Error("Invalid press curve");
+      const values = read(model.json, model.bin, track.accessor);
+      if (values.length !== original[i].values.length) throw Error("Invalid press sample count");
+      variant[i] = {...original[i], values};
+    }
+    const body = model.meshes.filter(d => d.node === spec.body);
+    if (!body.length || body.some(d => !d.N)) throw Error("Missing press surface");
+    const count = body.reduce((sum,d)=>sum+d.count,0);
+    const weld = new Uint32Array(count), before = new Float64Array(model.world.length);
+    const p = new Float64Array(count*3), q = new Float64Array(p.length);
+    const n = new Float64Array(p.length), m = new Float64Array(p.length);
+    const smooth = v => v<=0 ? 0 : v>=1 ? 1 : v*v*(3-2*v);
+    function gather() {
+      let j=0;
+      for (const d of body) {
+        for (let i=0;i<d.P.length;i+=3) {
+          const a=3*weld[j++];
+          p[a]=d.P[i]; p[a+1]=d.P[i+1]; p[a+2]=d.P[i+2];
+        }
+      }
+    }
+    model.pose(0);
+    const lookup=new Map();
+    let offset=0;
+    for (const d of body) {
+      model._deform(d);
+      for (let i=0;i<d.P.length;i+=3) {
+        const key=d.P[i]+","+d.P[i+1]+","+d.P[i+2];
+        if (!lookup.has(key)) lookup.set(key,lookup.size);
+        weld[offset++]=lookup.get(key);
+      }
+    }
+    const size=lookup.size;
+    lookup.clear();
+    gather();
+    const point = (w,id) => w.subarray(id*16+12,id*16+15);
+    const length = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+    const active=new Uint8Array(size);
+    const arms=spec.chains.map(([u,f,h])=>{
+      const s=point(model.world,u), e=point(model.world,f), l=length(s,e);
+      const ids=[], weights=[];
+      for (let k=0;k<size;k++) {
+        const a=smooth((p[3*k]*Math.sign(s[0])-.60*Math.abs(s[0]))/(.45*l));
+        const b=smooth((p[3*k+1]-Math.min(s[1],e[1])+.65*l)/(.35*l));
+        if (a*b>0) {
+          if (active[k]) throw Error("Overlapping press masks");
+          active[k]=1; ids.push(k*3); weights.push(a*b);
+        }
+      }
+      return {u,f,h,ids,weights};
+    });
+    function visitFaces(fn) {
+      let start=0;
+      for(const d of body) {
+        for(let i=0;i<d.idx.length;i+=3) {
+          fn(weld[start+d.idx[i]],weld[start+d.idx[i+1]],weld[start+d.idx[i+2]]);
+        }
+        start+=d.count;
+      }
+    }
+    // Include the neighbours at the edge of the moving region for shading.
+    const shading=active.slice(), triangles=[];
+    visitFaces((a,b,c)=>{if(active[a]||active[b]||active[c]) shading[a]=shading[b]=shading[c]=1;});
+    visitFaces((a,b,c)=>{if(shading[a]||shading[b]||shading[c]) triangles.push(3*a,3*b,3*c);});
+    function yaw(id) {
+      const i=16*id, w=model.world;
+      let x=0,z=0;
+      for(let a=i;a<i+12;a+=4) {x+=w[a]*before[a+2];z+=w[a+2]*before[a+2];}
+      return Math.atan2(x,z);
+    }
+    function transport({u,f,h,ids,weights}) {
+      const s=point(before,u),e=point(before,f),w=point(before,h);
+      const l=length(s,e), r=length(w,e), upper=yaw(u), lower=yaw(h)-upper;
+      const dx=(w[0]-e[0])/(r*r),dy=(w[1]-e[1])/(r*r),dz=(w[2]-e[2])/(r*r);
+      for(let j=0;j<ids.length;j++) {
+        const i=ids[j], x=p[i], y=p[i+1], z=p[i+2], weight=weights[j];
+        const radius=Math.sqrt((x-s[0])**2+(y-s[1])**2+(z-s[2])**2)/l;
+        const a=upper*smooth((radius-.19)/.61)*weight;
+        const t=(x-e[0])*dx+(y-e[1])*dy+(z-e[2])*dz;
+        const b=lower*smooth((t-.03)/.71)*smooth((radius-.54)/.36)*weight;
+        const X=e[0]+Math.cos(b)*(x-e[0])+Math.sin(b)*(z-e[2])-s[0];
+        const Z=e[2]-Math.sin(b)*(x-e[0])+Math.cos(b)*(z-e[2])-s[2];
+        q[i]=s[0]+Math.cos(a)*X+Math.sin(a)*Z;
+        q[i+2]=s[2]-Math.sin(a)*X+Math.cos(a)*Z;
+      }
+    }
+    function area(v,out) {
+      out.fill(0);
+      for (let k=0;k<triangles.length;k+=3) {
+        const a=triangles[k], b=triangles[k+1], c=triangles[k+2];
+        const x=v[b]-v[a], y=v[b+1]-v[a+1], z=v[b+2]-v[a+2];
+        const X=v[c]-v[a], Y=v[c+1]-v[a+1], Z=v[c+2]-v[a+2];
+        const nx=y*Z-z*Y, ny=z*X-x*Z, nz=x*Y-y*X;
+        for(let j=k;j<k+3;j++) {
+          const i=triangles[j];
+          out[i]+=nx; out[i+1]+=ny; out[i+2]+=nz;
+        }
+      }
+    }
+    model.curves=variant;
+    return function evaluatePress(frame) {
+      if (model.frame===frame) { model.pose(frame); return model.meshes; }
+      model.curves=original;
+      try {
+        model.pose(frame); before.set(model.world);
+        for(const d of body) { d.last=null; model._deform(d); }
+      } finally { model.curves=variant; }
+      model.pose(frame);
+      for(const d of model.meshes) if(d.node!==spec.body) model._deform(d);
+      gather(); q.set(p);
+      for (const arm of arms) transport(arm);
+      area(p,n); area(q,m);
+      let index=0;
+      for (const d of body) {
+        for (let k=0;k<d.P.length;k+=3) {
+          const id=weld[index++];
+          if (!shading[id]) continue;
+          const i=3*id;
+          d.P[k]=q[i]; d.P[k+2]=q[i+2];
+          const a=1/Math.max(1e-15,Math.sqrt(n[i]**2+n[i+1]**2+n[i+2]**2));
+          const b=1/Math.max(1e-15,Math.sqrt(m[i]**2+m[i+1]**2+m[i+2]**2));
+          const x=d.N[k]+m[i]*b-n[i]*a,y=d.N[k+1]+m[i+1]*b-n[i+1]*a,z=d.N[k+2]+m[i+2]*b-n[i+2]*a;
+          const t=1/Math.max(1e-10,Math.sqrt(x*x+y*y+z*z));
+          d.N[k]=x*t; d.N[k+1]=y*t; d.N[k+2]=z*t;
+        }
+      }
+      model.frame=frame;
+      return model.meshes;
+    };
+  }
+
   class Model {
     constructor(buffer, name = "") {
       const { json: j, bin } = buffer.json ? buffer : parse(buffer);      // a file as it was read, or one put together by shared.js
@@ -91,6 +229,7 @@ globalThis.HGPT = globalThis.HGPT || {};
       this.fps = this.extras.fps || (keys > 1 && this.duration > 0 ? Math.round((keys - 1) / this.duration) : 20);
       this.weights = {}; this.meshes = [];
       j.nodes.forEach((n, i) => { if (n.mesh !== undefined) for (const p of j.meshes[n.mesh].primitives) if (p.mode === undefined || p.mode === 4) this.meshes.push(this._mesh(n, i, j.meshes[n.mesh], p)); });
+      if (j.extensions?.HGPT_press_transfer) this.evaluate = pressTransfer(this,j.extensions.HGPT_press_transfer);
       this.evaluate(0);
     }
     _mesh(n, node, m, p) {

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src data:; object-src 'none'">
+<title>Home Gym PT · Loop Studio</title>
+<style>
+*{box-sizing:border-box}body{background:#101416;color:#f3f6f5;font:15px/1.5 system-ui;margin:auto;max-width:1140px;padding:24px}header,.line,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #303a3e;padding-bottom:20px;margin-bottom:24px;font-size:14px}b,button{font-weight:650}small,.muted{color:#a9b9bb}small{letter-spacing:1.4px;font-weight:650;font-size:11px}em{font-style:normal;color:#84e6c3}main{display:grid;grid-template-columns:minmax(255px,32%) 1fr;gap:24px}h1{font-size:clamp(21px,3vw,30px);letter-spacing:-.8px;margin:4px 0 16px}button,select,input{font:inherit;border-radius:9px;color:inherit;border:1px solid #374348;background:#1c2428;padding:10px 14px;cursor:pointer}button:hover,button:focus-visible,select:hover{border-color:#84e6c3}button:disabled{opacity:.55}#list button{width:100%;text-align:left;display:flex;gap:12px;border-color:transparent;background:transparent}#list button[aria-pressed=true]{background:#213c35;color:#91e9cb}#list{max-height:68vh;overflow:auto;margin:10px 0 16px}#list span{color:#8b9b9e;font-variant-numeric:tabular-nums}input{width:100%;cursor:text}#stage{border-radius:16px;overflow:hidden;background:#0a0a0a;position:relative}video{display:block;height:clamp(320px,53vh,620px);width:100%;object-fit:contain}#badge{position:absolute;top:14px;left:15px;font-size:12px;color:#84e6c3}progress{display:block;width:100%;height:4px;accent-color:#84e6c3;border:none}.controls{padding:12px 0}.primary{background:#8ce6c7;color:#10231c;font-weight:700}.export{border-top:1px solid #303a3e;padding:16px 0;margin-top:8px}p{margin:7px 0;font-size:13px}#clock{font-variant-numeric:tabular-nums}aside small{display:block;margin-bottom:12px}#status{color:#f5bd76}#pack{width:100%}
+@media(max-width:760px){body{padding:14px}main{display:flex;flex-direction:column-reverse;gap:12px}header{margin-bottom:12px;padding-bottom:10px}video{height:43vh}#list{max-height:none}button,select{padding:9px 10px;font-size:14px}h1{margin:0}#badge{top:6px;left:8px;font-size:10px}}
+</style>
+<header><b><em>HOME GYM PT</em>　 /　 Loop Studio</b><small>OFFLINE　·　DRAFT 01</small></header>
+<main><aside><small id="total"></small><input aria-label="Filter exercises" id="filter" placeholder="Find an exercise">
+<div id="list"></div><button id="pack">Export collection</button><p class="muted" id="summary"></p></aside>
+<section><div class="line"><h1 id="title"></h1><select id="profile" aria-label="Export quality"></select></div>
+<div id="stage"><video id="player" playsinline muted loop autoplay preload="auto"></video><span id="badge">↻ LOOP</span><progress id="progress" max="1" value="0"></progress></div>
+<div class="controls"><button id="play">Play</button><span id="clock" class="muted"></span><button id="set">Test 30 s set</button><button id="join">Check last second ↻</button></div>
+<div class="line export"><div><b id="spec"></b><p id="weight" class="muted"></p></div><button class="primary" id="save">Export MP4 ↓</button></div>
+<p id="status" role="status"></p><p class="muted">Test a 30-second set or let the silent video repeat until paused. Export one clip or the full collection for the selected quality. Only the collection includes the app manifest.</p></section></main>
+<script>
+'use strict';
+const library=/*CATALOG*/;
+const byId=id=>document.getElementById(id);
+const player=byId('player'),profile=byId('profile');
+let index=0,url='',last=0,loops=0;
+const size=n=>n>=1000000?(n/1000000).toFixed(2)+' MB':Math.round(n/1000)+' KB';
+function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+function download(blob,name){
+ const link=document.createElement('a'),loc=URL.createObjectURL(blob);
+ link.href=loc;link.download=name;document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(loc),60000);
+}
+// Store already-compressed MP4s unchanged inside a ZIP32 archive.
+function archive(files){
+ const enc=new TextEncoder(),body=[],central=[];
+ const u16=x=>[x&255,x>>>8&255],u32=x=>[...u16(x),...u16(x>>>16)];
+ let pos=0,dir=0;
+ if(files.length>65535)throw Error('Split this collection into smaller batches.');
+ for(const [name,data] of files){
+  const path=enc.encode(name);let crc=-1;
+  for(const b of data){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+  const fields=[...u16(20),...u16(2048),0,0,0,0,33,0,...u32(~crc),...u32(data.length),...u32(data.length),...u16(path.length),0,0];
+  const local=Uint8Array.of(...u32(0x04034b50),...fields,...path);
+  const rec=Uint8Array.of(...u32(0x02014b50),20,0,...fields,...new Array(10).fill(0),...u32(pos),...path);
+  body.push(local,data);central.push(rec);dir+=rec.length;pos+=local.length+data.length;
+  if(pos+dir>=2**32)throw Error('Split this collection into smaller batches.');
+ }
+ const end=Uint8Array.of(...u32(0x06054b50),0,0,0,0,...u16(files.length),...u16(files.length),...u32(dir),...u32(pos),0,0);
+ return new Blob([...body,...central,end],{type:'application/zip'});
+}
+const active=()=>library[profile.value];
+function showList(){
+ const list=byId('list');list.replaceChildren();
+ const query=byId('filter').value.toLowerCase();
+ active().manifest.clips.forEach((c,i)=>{
+  if(!c.title.toLowerCase().includes(query))return;
+  const b=document.createElement('button'),num=document.createElement('span');
+  num.textContent=String(i+1).padStart(2,'0');b.append(num,c.title);
+  b.setAttribute('aria-pressed',String(i===index));b.onclick=()=>select(i);list.append(b);
+ });
+ if(!list.childElementCount)list.textContent='No matching exercises';
+}
+function play(){
+ player.play().catch(e=>{if(e.name!=='AbortError')byId('status').textContent='Press Play to start. If playback is unavailable, export the MP4.'});
+}
+// The set clock consumes playback time. The video element owns repetition.
+let remaining=0,previous=0,animation=0;
+function stopSet(){
+ if(animation)cancelAnimationFrame(animation);
+ remaining=previous=animation=0;
+ byId('set').textContent='Test 30 s set';byId('join').disabled=false;
+}
+function tick(now){
+ if(!remaining)return;
+ if(previous&&!player.paused&&!player.seeking&&player.readyState>=3)
+  remaining=Math.max(0,remaining-(now-previous));
+ previous=now;
+ if(!remaining){
+  stopSet();player.pause();byId('badge').textContent='SET COMPLETE';return;
+ }
+ byId('set').textContent='End set · '+Math.ceil(remaining/1000)+' s';
+ animation=requestAnimationFrame(tick);
+}
+byId('set').onclick=()=>{
+ if(remaining){stopSet();player.pause();return}
+ player.currentTime=0;last=loops=0;remaining=30000;
+ byId('badge').textContent='↻ LOOP';byId('join').disabled=true;
+ play();animation=requestAnimationFrame(tick);
+};
+document.onvisibilitychange=()=>{if(document.hidden&&remaining){previous=0;player.pause()}};
+function select(i){
+ stopSet();
+ index=i;last=loops=0;player.pause();if(url)URL.revokeObjectURL(url);
+ const {manifest,media}=active(),c=manifest.clips[i];
+ byId('title').textContent=c.title;byId('status').textContent='';
+ byId('spec').textContent=c.width+' × '+c.height+'　·　'+c.fps+' fps';
+ byId('weight').textContent=size(c.bytes)+'　·　H.264 MP4　·　'+c.seconds+' s';
+ byId('total').textContent=manifest.clips.length+' EXERCISES';
+ byId('summary').textContent=size(manifest.clips.reduce((a,c)=>a+c.bytes,0))+' of video plus manifest';
+ byId('badge').textContent='↻ LOOP';showList();
+ player.src=url=URL.createObjectURL(new Blob([bytes(media[i])],{type:'video/mp4'}));
+ player.muted=true;player.load();play();
+}
+player.onplay=()=>{previous=0;byId('play').textContent='Pause';byId('status').textContent=''};
+player.onpause=()=>byId('play').textContent='Play';
+player.ontimeupdate=()=>{
+ const t=player.currentTime,d=player.duration;
+ if(!Number.isFinite(d))return;
+ if(last>d-.6&&t<.6)byId('badge').textContent='↻ '+(++loops)+' COMPLETE';
+ last=t;byId('progress').value=t/d;byId('clock').textContent=t.toFixed(1)+' / '+d.toFixed(1)+' s';
+};
+byId('play').onclick=()=>player.paused?play():player.pause();
+byId('join').onclick=()=>{if(Number.isFinite(player.duration)){player.currentTime=Math.max(0,player.duration-1);play()}};
+byId('filter').oninput=showList;
+byId('save').onclick=()=>download(new Blob([bytes(active().media[index])],{type:'video/mp4'}),active().manifest.clips[index].file);
+byId('pack').onclick=()=>{
+ try{
+ const {manifest,media}=active(),files=manifest.clips.map((c,i)=>[c.file,bytes(media[i])]);
+ files.push(['manifest.json',new TextEncoder().encode(JSON.stringify(manifest,null,2))]);
+ download(archive(files),'HGPT_'+profile.value+'.zip');
+ }catch(e){byId('status').textContent=e.message}
+};
+for(const key of Object.keys(library))profile.add(new Option(key==='compact'?'Compact':'Detail',key));
+profile.onchange=()=>select(index);select(0);
+</script></html>
